@@ -683,7 +683,13 @@ defineExpose({ openTripForm })
       </div>
     </section>
 
-    <van-popup v-model:show="showPassengerForm" teleport="body" position="bottom" round safe-area-inset-bottom>
+    <van-popup
+      v-model:show="showPassengerForm"
+      teleport="body"
+      position="bottom"
+      round
+      safe-area-inset-bottom
+    >
       <form class="sheet-form" @submit.prevent="savePassenger">
         <div class="sheet-header">
           <div>
@@ -734,7 +740,13 @@ defineExpose({ openTripForm })
       </form>
     </van-popup>
 
-    <van-popup v-model:show="showTripForm" teleport="body" position="bottom" round safe-area-inset-bottom>
+    <van-popup
+      v-model:show="showTripForm"
+      teleport="body"
+      position="bottom"
+      round
+      safe-area-inset-bottom
+    >
       <form class="sheet-form" @submit.prevent="saveTrip">
         <div class="sheet-header">
           <div>
@@ -841,7 +853,13 @@ defineExpose({ openTripForm })
         </div>
       </form>
     </van-popup>
-    <van-popup v-model:show="showPaymentForm" teleport="body" position="bottom" round safe-area-inset-bottom>
+    <van-popup
+      v-model:show="showPaymentForm"
+      teleport="body"
+      position="bottom"
+      round
+      safe-area-inset-bottom
+    >
       <form class="sheet-form" @submit.prevent="savePayment">
         <h2>{{ t('trips.paymentTitle') }}</h2>
         <p>{{ t('trips.remaining', { amount: formatAud(paymentRemainingCents) }) }}</p>

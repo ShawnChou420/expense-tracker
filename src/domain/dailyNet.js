@@ -244,3 +244,49 @@ export function formatDailyNet(netCents, rate = 1) {
       : formatCalendarAmount(absolute)
   return value > 0 ? { text: `+${body}`, sign: 'positive' } : { text: `−${body}`, sign: 'negative' }
 }
+
+/**
+ * 日曆月曆下方「收支」列的預覽：先露出看得懂的項目（支出優先，再來收入、車資），
+ * 其餘以「查看當日收支」展開。金額是 AUD cents，支出為負數。
+ * @param {DailyNet | null | undefined} day
+ * @param {number} [limit]
+ * @returns {{ items: Array<{ key: string, kind: 'expense' | 'income' | 'fare' | 'loss' | 'gain', title: string, signedCents: number, category?: string }>, moreCount: number }}
+ */
+export function getDayMoneyPreview(day, limit = 2) {
+  if (!day) return { items: [], moreCount: 0 }
+  const all = [
+    ...day.expenseItems.map((/** @type {any} */ item) => ({
+      key: `expense-${item.occurrenceId}`,
+      kind: /** @type {const} */ ('expense'),
+      title: item.title,
+      category: item.category,
+      signedCents: -item.amountCents,
+    })),
+    ...day.incomeItems.map((/** @type {any} */ item) => ({
+      key: `income-${item.entryId}`,
+      kind: /** @type {const} */ ('income'),
+      title: item.title,
+      category: item.category,
+      signedCents: item.amountCents,
+    })),
+    ...day.fareItems.map((/** @type {any} */ item, /** @type {number} */ index) => ({
+      key: `fare-${item.tripId}-${item.passengerId}-${index}`,
+      kind: /** @type {const} */ ('fare'),
+      title: item.passengerName || '',
+      signedCents: item.amountCents,
+    })),
+    ...day.investmentLossItems.map((/** @type {any} */ item) => ({
+      key: `loss-${item.occurrenceId}`,
+      kind: /** @type {const} */ ('loss'),
+      title: item.title,
+      signedCents: -item.amountCents,
+    })),
+    ...day.investmentGainItems.map((/** @type {any} */ item) => ({
+      key: `gain-${item.entryId}`,
+      kind: /** @type {const} */ ('gain'),
+      title: item.title,
+      signedCents: item.amountCents,
+    })),
+  ]
+  return { items: all.slice(0, limit), moreCount: Math.max(0, all.length - limit) }
+}

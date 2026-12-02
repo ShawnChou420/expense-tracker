@@ -350,7 +350,15 @@
     "unconverted": "외화 {count}건은 환율이 없어 당일 순액에 포함하지 않았습니다.",
     "dayActions": "이날 할 일",
     "editShift": "근무 수정",
-    "addShift": "근무 추가"
+    "addShift": "근무 추가",
+    "shiftRow": "근무",
+    "moneyRow": "수입·지출",
+    "more": "더보기",
+    "addExpenseShort": "+ 지출 기록",
+    "viewDayMoney": "이날 수입·지출 보기",
+    "hideDayMoney": "이날 수입·지출 닫기",
+    "noMoneyToday": "이날 수입·지출 기록이 아직 없어요.",
+    "onlyWorkEstimate": "예상 급여만 있어요. 펼치면 내역을 볼 수 있어요."
   },
   "today": {
     "tasks": "오늘 할 일",

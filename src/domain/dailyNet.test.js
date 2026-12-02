@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { formatDailyNet, getEstimatedDailyNet, hasDailyNetActivity } from './dailyNet.js'
+import {
+  formatDailyNet,
+  getDayMoneyPreview,
+  getEstimatedDailyNet,
+  hasDailyNetActivity,
+} from './dailyNet.js'
 import { createExpense } from './expenses.js'
 
 const range = { start: '2026-11-01', end: '2026-11-30' }
@@ -236,5 +241,43 @@ describe('formatDailyNet', () => {
     // 韓元等大額幣別：十萬以上不顯示小數，避免日曆格被截斷
     expect(formatDailyNet(15500, 900)).toEqual({ text: '+140K', sign: 'positive' })
     expect(formatDailyNet(-123450, 900)).toEqual({ text: '−1M', sign: 'negative' })
+  })
+})
+
+describe('getDayMoneyPreview', () => {
+  it('沒有資料：空預覽', () => {
+    expect(getDayMoneyPreview(undefined)).toEqual({ items: [], moreCount: 0 })
+  })
+
+  it('支出優先露出「超市 −A$42」，其餘計入「查看當日收支」', () => {
+    const days = getEstimatedDailyNet({
+      range,
+      workRecords: [shift('2026-11-10', 203)],
+      expenses: [
+        expense({ date: '2026-11-10', amountCents: 4200, title: '超市' }),
+        expense({ date: '2026-11-10', amountCents: 500, title: 'Coffee', category: 'COFFEE' }),
+        expense({
+          date: '2026-11-10',
+          amountCents: 900,
+          title: 'Bus',
+          group: 'TRANSPORT',
+          category: 'TRANSIT',
+        }),
+      ],
+    })
+    const preview = getDayMoneyPreview(dayIn(days, '2026-11-10'))
+    expect(preview.items.map((item) => item.signedCents)).toEqual([-4200, -500])
+    expect(preview.items[0]).toMatchObject({ kind: 'expense', title: '超市' })
+    expect(preview.moreCount).toBe(1)
+  })
+
+  it('支出改成 A$45 後，預覽與當日支出同步', () => {
+    const edited = expense({ date: '2026-11-10', amountCents: 4500, title: '超市' })
+    const day = dayIn(
+      getEstimatedDailyNet({ range, workRecords: [], expenses: [edited] }),
+      '2026-11-10',
+    )
+    expect(day.expenseCents).toBe(4500)
+    expect(getDayMoneyPreview(day).items[0].signedCents).toBe(-4500)
   })
 })

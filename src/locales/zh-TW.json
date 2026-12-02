@@ -350,7 +350,15 @@
     "unconverted": "另有 {count} 筆外幣沒有匯率，未計入當日淨額。",
     "dayActions": "這天的操作",
     "editShift": "編輯班表",
-    "addShift": "新增班表"
+    "addShift": "新增班表",
+    "shiftRow": "班表",
+    "moneyRow": "收支",
+    "more": "更多",
+    "addExpenseShort": "＋記支出",
+    "viewDayMoney": "查看當日收支",
+    "hideDayMoney": "收起當日收支",
+    "noMoneyToday": "這天還沒有收支紀錄。",
+    "onlyWorkEstimate": "只有薪資預估，展開可看明細。"
   },
   "today": {
     "tasks": "今日待辦",

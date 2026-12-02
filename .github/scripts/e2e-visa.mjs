@@ -9,14 +9,12 @@ import { createRequire } from 'node:module'
 const require = createRequire(join(process.cwd(), 'package.json'))
 const { chromium } = require('playwright')
 
-// 新版薪資頁：當天的操作在點日期後滑出的面板裡
+// Phase 4：當天的請假、禁休公告等操作在月曆下方摘要的「更多」裡（點日期不開彈窗）
 async function openDaySheet(page) {
-  if (await page.locator('.payroll-day-sheet').isVisible()) return
-  const selected = page.locator('.van-calendar__selected-day').first()
-  if (await selected.count()) {
-    await selected.click()
-    await page.locator('.payroll-day-sheet').waitFor()
-  }
+  const more = page.locator('.day-inline__toggle-more')
+  await more.waitFor()
+  if ((await more.getAttribute('aria-expanded')) !== 'true') await more.click()
+  await page.locator('#day-inline-more').waitFor()
 }
 
 const appUrl = process.env.APP_URL || 'http://127.0.0.1:4174'

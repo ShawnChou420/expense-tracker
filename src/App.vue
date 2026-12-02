@@ -33,7 +33,7 @@ import VisaJourneySetup from './components/VisaJourneySetup.vue'
 import HistoryImportWizard from './components/HistoryImportWizard.vue'
 import BatchLeaveSheet from './components/BatchLeaveSheet.vue'
 import BlackoutNoticeSheet from './components/BlackoutNoticeSheet.vue'
-import { formatDailyNet, getEstimatedDailyNet, hasDailyNetActivity } from './domain/dailyNet.js'
+import { formatDailyNet, getDayMoneyPreview, getEstimatedDailyNet, hasDailyNetActivity } from './domain/dailyNet.js'
 import { useLedgerSnapshot } from './composables/useLedgerSnapshot.js'
 import DayLifeCard from './components/DayLifeCard.vue'
 import FinancialEntrySheet from './components/FinancialEntrySheet.vue'
@@ -630,7 +630,8 @@ const payrollView = ref('schedule')
 // 點日曆日期時打開的當天面板
 const daySheetOpen = ref(false)
 // 3.0：點日期先看當日摘要（工作、收支、生活、操作）；按「編輯班表」才進入時間編輯
-const daySheetMode = ref('summary')
+// 當天面板只用來編輯班表；當日摘要在月曆下方（Phase 4）
+const daySheetMode = ref('edit')
 const monthMenuOpen = ref(false)
 // 底部導航：首頁｜日曆｜收支｜更多（3.0）。內部 id 不變：payroll＝日曆、finances＝收支。
 // 支出、車資是收支的子頁；採買清單、管理後台從「更多」進入。底部分頁亮在所屬的上層。
@@ -842,11 +843,8 @@ const onDateSelect = async (date) => {
   const day = String(date.getDate()).padStart(2, '0')
   const nextDate = `${year}-${month}-${day}`
   if (nextDate === workDate.value) {
-    // 同一天：有未儲存修改就保留，直接打開面板繼續編輯
+    // 同一天：只更新選取與月曆下方的摘要；有未儲存修改就保留
     if (!dayEditorDirty.value) loadSelectedDate()
-    // 有未儲存修改就直接回到編輯，否則先看摘要
-    daySheetMode.value = dayEditorDirty.value ? 'edit' : 'summary'
-    daySheetOpen.value = true
     return
   }
   if (!(await confirmLeaveDayEditor())) {
@@ -858,8 +856,9 @@ const onDateSelect = async (date) => {
   workDate.value = nextDate
   visibleMonth.value = `${year}-${month}`
   loadSelectedDate()
-  daySheetMode.value = 'summary'
-  daySheetOpen.value = true
+  // 點日期不開彈窗：月曆下方的摘要跟著換日；展開的明細收起
+  dayMoneyOpen.value = false
+  dayMoreOpen.value = false
 }
 
 // 首頁今日班表的「工作地點」：存進工作設定（會員寫回帳號，訪客只在這次開啟期間）
@@ -899,20 +898,37 @@ async function closeDaySheet() {
   if (await confirmLeaveDayEditor()) daySheetOpen.value = false
 }
 
-// 從當天面板打開其他表單時，先收起面板，不疊兩層彈窗
+// 月曆下方摘要的展開狀態（同一時間最多一個編輯遮罩：摘要本身不是彈窗）
+const dayMoneyOpen = ref(false)
+const dayMoreOpen = ref(false)
+const dayLifeOpen = ref(false)
+// 生活紀錄第一次展開才載入；之後收起只隱藏，保留未儲存的草稿
+const dayLifeMounted = ref(false)
+function toggleDayLife() {
+  dayLifeMounted.value = true
+  dayLifeOpen.value = !dayLifeOpen.value
+}
+const dayMoneyPreview = computed(() => getDayMoneyPreview(selectedDailyNet.value))
+
+// 打開其他表單：班表編輯面板開著時先確認未儲存修改並收起，不疊兩層彈窗；
+// 從月曆下方摘要打開時直接開（表單關閉後回到同一月份、同一日期）
 async function openFromDaySheet(open) {
-  if (!(await confirmLeaveDayEditor())) return
-  daySheetOpen.value = false
+  if (daySheetOpen.value) {
+    if (!(await confirmLeaveDayEditor())) return
+    daySheetOpen.value = false
+  }
   open()
+}
+// 編輯班表時遇到「尚未設定費率」：收起面板（保留草稿）再開設定精靈，不疊兩層
+function openSetupFromDayEditor() {
+  daySheetOpen.value = false
+  openWorkSetup(1)
 }
 
 // 日期明細的財務項目：連到原本的支出／車資編輯流程；工作項目捲到下方的班表編輯
 async function openDayExpense(sourceId) {
-  await openFromDaySheet(async () => {
-    activeTab.value = 'expenses'
-    await nextTick()
-    expenseTrackerRef.value?.openForm({ sourceId })
-  })
+  // 不切到收支分頁：表單蓋在日曆上，完成或取消都回到原日期
+  await openFromDaySheet(() => expenseTrackerRef.value?.openForm({ sourceId }))
 }
 async function openDayEntry(entryId) {
   const entry = ledger.entries.value.find((item) => item.id === entryId)
@@ -922,20 +938,19 @@ async function openDayEntry(entryId) {
 async function openDayTrip(tripId) {
   const trip = ledger.trips.value.find((item) => item.id === tripId)
   if (!trip) return
-  await openFromDaySheet(async () => {
-    activeTab.value = 'trips'
-    await nextTick()
-    tripTrackerRef.value?.openTripForm(trip)
-  })
+  await openFromDaySheet(() => tripTrackerRef.value?.openTripForm(trip))
 }
 async function scrollToWorkInput() {
-  daySheetMode.value = 'edit'
+  startDayEdit()
   await nextTick()
   workInputSection.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
-// 當日摘要的操作：班表編輯獨立；新增支出／收入／車資預設這一天
+// 當日摘要的操作：班表編輯是單一面板；新增支出／收入／車資預設這一天
 function startDayEdit() {
+  if (!dayEditorDirty.value) loadSelectedDate()
+  ledger.ensureLoaded()
   daySheetMode.value = 'edit'
+  daySheetOpen.value = true
 }
 async function addOnDay(kind) {
   const date = workDate.value
@@ -944,8 +959,6 @@ async function addOnDay(kind) {
       openEntrySheet('INCOME', null, date)
       return
     }
-    activeTab.value = kind === 'expense' ? 'expenses' : 'trips'
-    await nextTick()
     if (kind === 'expense') expenseTrackerRef.value?.openForm(undefined, { date })
     else tripTrackerRef.value?.openTripForm(null, null, { date })
   })
@@ -2042,49 +2055,12 @@ const markDesignatedWorkDate = ({ date, marked }) => {
           @panel-change="onCalendarPanelChange"
         />
       </div>
-    </div>
 
-
-    <BlackoutNoticeSheet
-      v-model:show="showBlackoutEditor"
-      :notices="selectedNotices"
-      :date="workDate"
-      :save="saveBlackoutNotice"
-      :remove="removeBlackoutNotice"
-    />
-    <BatchLeaveSheet v-model:show="batchLeaveOpen" :records="records" :default-date="workDate" @apply="applyLeave" />
-
-    <van-action-sheet
-      v-model:show="monthMenuOpen"
-      :actions="monthMenuActions"
-      :cancel-text="t('common.cancel')"
-      close-on-click-action
-      @select="(action) => action.run()"
-    />
-    <!-- 當天面板：點日曆上的日期就從底部滑出，班別、時間、請假、預估都在這裡完成 -->
-    <van-popup
-      v-model:show="daySheetOpen"
-      position="bottom"
-      round
-      safe-area-inset-bottom
-      teleport="body"
-      class="payroll-day-sheet"
-      :before-close="beforeDaySheetClose"
-    >
-      <div class="pday__body">
-          <div class="calendar-day-actions">
-            <div class="calendar-day-actions__heading">
-              <div>
-                <strong>{{ workDate }} <small>{{ getDayOfWeek(workDate) }}</small></strong>
-                <p v-if="selectedRecord?.shiftType === 'leave'">{{ t('payrollPage.leaveUnpaid', { label: leaveTypeLabel(selectedRecord.leaveType, getLeaveLabel(selectedRecord)) }) }}</p>
-                <p v-else-if="selectedRecord">{{ t('payrollPage.rostered', { start: selectedRecord.startTime, end: selectedRecord.endTime }) }}</p>
-                <p v-else>{{ t('payrollPage.notRostered') }}</p>
-                <button v-for="notice in selectedNotices" :key="notice.id" type="button" class="calendar-day-actions__blackout" @click="openFromDaySheet(openBlackoutEditor)">
-                  {{ t('payrollPage.blackoutNotice') }}{{ notice.title ? `：${notice.title}` : '' }} <span>{{ t('payrollPage.view') }}</span>
-                </button>
-                <p v-if="selectedRecord?.source === 'HISTORICAL_USER_CONFIRMED'" class="calendar-day-actions__source">{{ t('payrollPage.userAdded') }}</p>
-              </div>
-              <strong
+    <!-- 月曆下方的當日摘要：點日期只換摘要，不開彈窗；班表與收支各自進入單一編輯畫面 -->
+    <section class="day-inline" aria-labelledby="day-inline-title" data-testid="day-inline-summary">
+      <header class="day-inline__head">
+        <h2 id="day-inline-title">{{ workDate }} <small>{{ getDayOfWeek(workDate) }}</small></h2>
+        <strong
                 v-if="hasDailyNetActivity(selectedDailyNet)"
                 class="calendar-day-actions__pay"
                 :class="`day-net--${selectedDailyNet.netCents > 0 ? 'positive' : selectedDailyNet.netCents < 0 ? 'negative' : 'zero'}`"
@@ -2092,11 +2068,29 @@ const markDesignatedWorkDate = ({ date, marked }) => {
                 <small>{{ t('payrollPage.estimatedNet') }}</small>
                 {{ signedCalendarMoney(selectedDailyNet.netCents) }}
               </strong>
-              <button type="button" class="pday__close" :aria-label="t('common.close')" @click="closeDaySheet">
-                <van-icon name="cross" />
-              </button>
-            </div>
-            <div class="calendar-day-actions__buttons">
+      </header>
+      <div class="day-inline__row">
+        <span class="day-inline__label">{{ t('calendar.shiftRow') }}</span>
+        <div class="day-inline__value">
+          <p v-if="selectedRecord?.shiftType === 'leave'">{{ t('payrollPage.leaveUnpaid', { label: leaveTypeLabel(selectedRecord.leaveType, getLeaveLabel(selectedRecord)) }) }}</p>
+                <p v-else-if="selectedRecord">{{ t('payrollPage.rostered', { start: selectedRecord.startTime, end: selectedRecord.endTime }) }}</p>
+                <p v-else>{{ t('payrollPage.notRostered') }}</p>
+          <button v-for="notice in selectedNotices" :key="notice.id" type="button" class="calendar-day-actions__blackout" @click="openFromDaySheet(openBlackoutEditor)">
+                  {{ t('payrollPage.blackoutNotice') }}{{ notice.title ? `：${notice.title}` : '' }} <span>{{ t('payrollPage.view') }}</span>
+                </button>
+          <p v-if="selectedRecord?.source === 'HISTORICAL_USER_CONFIRMED'" class="calendar-day-actions__source">{{ t('payrollPage.userAdded') }}</p>
+        </div>
+        <div class="day-inline__actions">
+          <van-button size="small" type="primary" plain data-testid="day-edit-shift" @click="startDayEdit">
+            {{ selectedRecord ? t('calendar.editShift') : t('calendar.addShift') }}
+          </van-button>
+          <button type="button" class="day-inline__toggle day-inline__toggle-more" :aria-expanded="dayMoreOpen" aria-controls="day-inline-more" @click="dayMoreOpen = !dayMoreOpen">
+            {{ t('calendar.more') }} <van-icon :name="dayMoreOpen ? 'arrow-up' : 'arrow-down'" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+      <div v-if="dayMoreOpen" id="day-inline-more" class="day-inline__more">
+        <div class="calendar-day-actions__buttons">
               <van-button v-if="selectedRecord?.shiftType === 'leave'" block plain type="primary" @click="restoreSelectedDateShift">{{ selectedDateHasDefaultShift ? t('payrollPage.restoreShift', { name: selectedPlannedShift.name }) : t('payrollPage.setWorkTime') }}</van-button>
               <van-button v-else block plain type="danger" @click="openFromDaySheet(() => (batchLeaveOpen = true))">{{ t('payrollPage.leaveEllipsis') }}</van-button>
               <van-button v-if="selectedRecord?.replacedWork" block plain type="primary" @click="restoreReplacedWork">{{ t('payrollPage.restoreOriginal', { start: selectedRecord.replacedWork.startTime, end: selectedRecord.replacedWork.endTime }) }}</van-button>
@@ -2105,9 +2099,36 @@ const markDesignatedWorkDate = ({ date, marked }) => {
                 {{ selectedNotices.length ? t('payrollPage.viewBlackout') : t('payrollPage.addBlackout') }}
               </van-button>
             </div>
-            <p v-if="selectedRecord?.shiftType === 'leave'" class="calendar-day-actions__hint">{{ selectedDateHasDefaultShift ? t('payrollPage.restoreHint', { start: selectedPlannedShift.startTime, end: selectedPlannedShift.endTime }) : t('payrollPage.setTimesHint') }}</p>
+        <p v-if="selectedRecord?.shiftType === 'leave'" class="calendar-day-actions__hint">{{ selectedDateHasDefaultShift ? t('payrollPage.restoreHint', { start: selectedPlannedShift.startTime, end: selectedPlannedShift.endTime }) : t('payrollPage.setTimesHint') }}</p>
             <p class="calendar-day-actions__hint">{{ t('payrollPage.reminderOnly') }}</p>
-          </div>
+      </div>
+      <div class="day-inline__row">
+        <span class="day-inline__label">{{ t('calendar.moneyRow') }}</span>
+        <div class="day-inline__value">
+          <ul v-if="dayMoneyPreview.items.length" class="day-inline__preview">
+            <li v-for="item in dayMoneyPreview.items" :key="item.key">
+              <span>{{ item.title || (item.kind === 'income' ? incomeCategoryLabel(item.category) : t('payrollPage.kindExpense')) }}</span>
+              <strong :class="item.signedCents < 0 ? 'is-expense' : 'is-income'">{{ signedCalendarMoney(item.signedCents) }}</strong>
+            </li>
+          </ul>
+          <p v-else-if="!hasDailyNetActivity(selectedDailyNet)" class="day-inline__empty">{{ t('calendar.noMoneyToday') }}</p>
+          <p v-else class="day-inline__empty">{{ t('calendar.onlyWorkEstimate') }}</p>
+        </div>
+        <div class="day-inline__actions">
+          <van-button size="small" type="primary" plain icon="plus" @click="addOnDay('expense')">{{ t('calendar.addExpenseShort') }}</van-button>
+          <button
+            v-if="hasDailyNetActivity(selectedDailyNet)"
+            type="button"
+            class="day-inline__toggle"
+            :aria-expanded="dayMoneyOpen"
+            aria-controls="day-inline-money"
+            @click="dayMoneyOpen = !dayMoneyOpen"
+          >
+            {{ dayMoneyOpen ? t('calendar.hideDayMoney') : t('calendar.viewDayMoney') }}<template v-if="!dayMoneyOpen && dayMoneyPreview.moreCount"> (+{{ dayMoneyPreview.moreCount }})</template>
+          </button>
+        </div>
+      </div>
+      <div v-if="dayMoneyOpen" id="day-inline-money">
         <section class="day-money" aria-labelledby="day-money-title">
           <h2 id="day-money-title">{{ t('payrollPage.dayMoney') }} <small>{{ t('payrollPage.estimateUnit', { currency: dashboardCurrency.code }) }}</small></h2>
           <p v-if="!hasDailyNetActivity(selectedDailyNet)" class="day-money__empty">{{ t('payrollPage.noDayMoney') }}</p>
@@ -2183,13 +2204,58 @@ const markDesignatedWorkDate = ({ date, marked }) => {
             {{ t('payrollPage.salaryDepositNote', { amount: calendarMoney(selectedDailyNet.salaryDeposits.reduce((sum, deposit) => sum + deposit.amountCents, 0)) }) }}
           </p>
         </section>
-        <div class="day-summary-actions" v-show="daySheetMode === 'summary'">
-          <h2>{{ t('calendar.dayActions') }}</h2>
-          <div class="day-summary-actions__grid">
-            <button type="button" @click="addOnDay('expense')"><van-icon name="records" />{{ t('dashboard.addExpense') }}</button>
-            <button type="button" @click="addOnDay('income')"><van-icon name="gold-coin-o" />{{ t('dashboard.addIncome') }}</button>
-            <button type="button" @click="addOnDay('trip')"><van-icon name="logistics" />{{ t('dashboard.addTrip') }}</button>
+      </div>
+      <div class="day-inline__secondary">
+        <button type="button" @click="addOnDay('income')"><van-icon name="gold-coin-o" aria-hidden="true" />{{ t('dashboard.addIncome') }}</button>
+        <button type="button" @click="addOnDay('trip')"><van-icon name="logistics" aria-hidden="true" />{{ t('dashboard.addTrip') }}</button>
+      </div>
+      <button type="button" class="day-inline__toggle day-inline__life" :aria-expanded="dayLifeOpen" aria-controls="day-inline-life" @click="toggleDayLife">
+        {{ t('calendar.dailyLife') }} <van-icon :name="dayLifeOpen ? 'arrow-up' : 'arrow-down'" aria-hidden="true" />
+      </button>
+      <div v-if="dayLifeMounted" v-show="dayLifeOpen" id="day-inline-life">
+        <DayLifeCard ref="dayLifeCard" :key="workDate" :date="workDate" />
+      </div>
+    </section>
+    </div>
+
+
+    <BlackoutNoticeSheet
+      v-model:show="showBlackoutEditor"
+      :notices="selectedNotices"
+      :date="workDate"
+      :save="saveBlackoutNotice"
+      :remove="removeBlackoutNotice"
+    />
+    <BatchLeaveSheet v-model:show="batchLeaveOpen" :records="records" :default-date="workDate" @apply="applyLeave" />
+
+    <van-action-sheet
+      v-model:show="monthMenuOpen"
+      :actions="monthMenuActions"
+      :cancel-text="t('common.cancel')"
+      close-on-click-action
+      @select="(action) => action.run()"
+    />
+    <!-- 當天面板：點日曆上的日期就從底部滑出，班別、時間、請假、預估都在這裡完成 -->
+    <van-popup
+      v-model:show="daySheetOpen"
+      position="bottom"
+      round
+      safe-area-inset-bottom
+      teleport="body"
+      class="payroll-day-sheet"
+      :before-close="beforeDaySheetClose"
+    >
+      <div class="pday__body">
+        <div class="pday__edit-head">
+          <div>
+            <strong>{{ workDate }} <small>{{ getDayOfWeek(workDate) }}</small></strong>
+            <p v-if="selectedRecord?.shiftType === 'leave'">{{ t('payrollPage.leaveUnpaid', { label: leaveTypeLabel(selectedRecord.leaveType, getLeaveLabel(selectedRecord)) }) }}</p>
+                <p v-else-if="selectedRecord">{{ t('payrollPage.rostered', { start: selectedRecord.startTime, end: selectedRecord.endTime }) }}</p>
+                <p v-else>{{ t('payrollPage.notRostered') }}</p>
           </div>
+          <button type="button" class="pday__close" :aria-label="t('common.close')" @click="closeDaySheet">
+            <van-icon name="cross" />
+          </button>
         </div>
         <div v-show="daySheetMode === 'edit'" ref="workInputSection" class="section">
           <h2>{{ t('payroll.editHours') }}</h2>
@@ -2243,6 +2309,7 @@ const markDesignatedWorkDate = ({ date, marked }) => {
                   {{ step > 0 ? t('payrollPage.plusMinutes', { minutes: step }) : t('payrollPage.minusMinutes', { minutes: -step }) }}
                 </button>
               </div>
+              <van-time-picker v-if="showStartTimePicker" class="inline-time-picker" :title="t('payroll.plannedStart')" :model-value="(startTime || '06:00').split(':')" :filter="startPickerFilter" @confirm="onStartTimeConfirm" @cancel="showStartTimePicker = false" />
               <TimeTextField
                 :key="`end-${timeFieldKey}`"
                 v-model="endTime"
@@ -2255,6 +2322,7 @@ const markDesignatedWorkDate = ({ date, marked }) => {
                   {{ step > 0 ? t('payrollPage.plusMinutes', { minutes: step }) : t('payrollPage.minusMinutes', { minutes: -step }) }}
                 </button>
               </div>
+              <van-time-picker v-if="showEndTimePicker" class="inline-time-picker" :title="t('payroll.plannedEnd')" :model-value="(endTime || '15:00').split(':')" :filter="endPickerFilter" @confirm="onEndTimeConfirm" @cancel="showEndTimePicker = false" />
               <!-- 這裡放入新的換裝時間開關 -->
               <van-cell center :title="t('payrollPage.prepTime')">
                 <template #right-icon>
@@ -2293,7 +2361,7 @@ const markDesignatedWorkDate = ({ date, marked }) => {
               <strong>{{ t('payrollPage.noRatesTitle') }}</strong>
               <p>{{ t('payrollPage.noRatesText') }}</p>
             </div>
-            <van-button size="small" type="primary" @click="openWorkSetup(1)">{{ t('payrollPage.setUp') }}</van-button>
+            <van-button size="small" type="primary" @click="openSetupFromDayEditor">{{ t('payrollPage.setUp') }}</van-button>
           </div>
         </div>
         <div class="section" v-else-if="daySheetMode === 'edit' && workSummary && shiftType !== 'leave'">
@@ -2337,14 +2405,8 @@ const markDesignatedWorkDate = ({ date, marked }) => {
             </van-collapse-item>
           </van-collapse>
         </div>
-        <DayLifeCard v-if="daySheetOpen" v-show="daySheetMode === 'summary'" ref="dayLifeCard" :key="workDate" :date="workDate" />
       </div>
-      <div v-if="daySheetMode === 'summary'" class="pday__footer">
-        <van-button type="primary" block data-testid="day-edit-shift" @click="startDayEdit">
-          {{ selectedRecord ? t('calendar.editShift') : t('calendar.addShift') }}
-        </van-button>
-      </div>
-      <div v-else class="pday__footer">
+      <div class="pday__footer">
         <van-button v-if="isEditingRecord" plain type="default" @click="cancelEditingRecord">{{ t('payrollPage.revert') }}</van-button>
         <van-button type="primary" block @click="saveDayFromSheet">
           {{ shiftType === 'leave' ? t('payrollPage.saveLeave') : isEditingRecord ? t('payrollPage.saveChanges') : t('payrollPage.saveDay') }}
@@ -2352,12 +2414,6 @@ const markDesignatedWorkDate = ({ date, marked }) => {
       </div>
     </van-popup>
 
-    <van-popup v-model:show="showStartTimePicker" position="bottom" round>
-      <van-time-picker :title="t('payroll.plannedStart')" :model-value="(startTime || '06:00').split(':')" :filter="startPickerFilter" @confirm="onStartTimeConfirm" @cancel="showStartTimePicker = false" />
-    </van-popup>
-    <van-popup v-model:show="showEndTimePicker" position="bottom" round>
-      <van-time-picker :title="t('payroll.plannedEnd')" :model-value="(endTime || '15:00').split(':')" :filter="endPickerFilter" @confirm="onEndTimeConfirm" @cancel="showEndTimePicker = false" />
-    </van-popup>
     <van-action-sheet
       :show="unsavedPrompt.show"
       :title="t('payrollPage.unsavedDayTitle')"
@@ -2768,14 +2824,132 @@ const markDesignatedWorkDate = ({ date, marked }) => {
 .term-glossary div { display: grid; grid-template-columns: 96px 1fr; gap: 8px; }
 .term-glossary dt { color: var(--color-primary); font-size: 12px; font-weight: 800; }
 .term-glossary dd { margin: 0; color: #4b5b6b; font-size: 12px; line-height: 1.45; }
-.day-summary-actions { margin: 0 16px 16px; }
-.day-summary-actions h2 { margin: 0 4px 8px; font-size: 15px; }
-.day-summary-actions__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.day-summary-actions__grid button { display: grid; justify-items: center; gap: 4px; min-width: 0; min-height: 64px; padding: 10px 4px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); color: var(--color-heading); font: inherit; font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
-.day-summary-actions__grid .van-icon { color: var(--color-primary); font-size: 20px; }
 .sub-page-back { max-width: 820px; margin: 8px auto -4px; padding: 0 max(var(--page-inset), env(safe-area-inset-left, 0px)); }
 .sub-page-back button { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 6px 10px; border: 1px solid var(--color-border); border-radius: 11px; background: #fff; color: var(--color-primary); font: inherit; font-size: 13px; font-weight: 700; }
 /* 薪資頁分段 */
+.day-inline {
+  display: grid;
+  gap: 10px;
+  margin: 12px 16px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-large, 16px);
+  background: var(--color-surface);
+}
+.day-inline__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.day-inline__head h2 {
+  margin: 0;
+  color: var(--color-heading);
+  font-size: 16px;
+}
+.day-inline__head h2 small {
+  color: var(--color-muted);
+  font-weight: 600;
+}
+.day-inline__row {
+  display: grid;
+  grid-template-columns: 3.5em 1fr;
+  gap: 6px 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+}
+.day-inline__label {
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+.day-inline__value p {
+  margin: 0;
+  color: var(--color-heading);
+  font-size: 14px;
+}
+.day-inline__actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.day-inline__toggle {
+  min-height: var(--touch-target, 44px);
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.day-inline__life {
+  justify-self: start;
+}
+.day-inline__preview {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.day-inline__preview li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+.day-inline__preview .is-expense {
+  color: var(--color-expense);
+}
+.day-inline__preview .is-income {
+  color: var(--color-income);
+}
+.day-inline__empty {
+  color: var(--color-muted) !important;
+}
+.day-inline__more {
+  display: grid;
+  gap: 8px;
+}
+.day-inline__secondary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.day-inline__secondary button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--touch-target, 44px);
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.pday__edit-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 16px 4px;
+}
+.pday__edit-head p {
+  margin: 4px 0 0;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+.inline-time-picker {
+  margin: 4px 16px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  overflow: hidden;
+}
 .import-retry {
   display: flex;
   align-items: center;

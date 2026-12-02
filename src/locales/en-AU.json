@@ -350,7 +350,15 @@
     "unconverted": "{count} foreign-currency entries have no rate and are not in the daily net.",
     "dayActions": "For this day",
     "editShift": "Edit shift",
-    "addShift": "Add shift"
+    "addShift": "Add shift",
+    "shiftRow": "Shift",
+    "moneyRow": "Money",
+    "more": "More",
+    "addExpenseShort": "+ Add expense",
+    "viewDayMoney": "See this day's money",
+    "hideDayMoney": "Hide this day's money",
+    "noMoneyToday": "No money recorded for this day yet.",
+    "onlyWorkEstimate": "Only estimated pay — expand to see details."
   },
   "today": {
     "tasks": "Today’s to-dos",

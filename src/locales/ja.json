@@ -350,7 +350,15 @@
     "unconverted": "ほかに外貨 {count} 件はレートがなく、当日の純額に含めていません。",
     "dayActions": "この日の操作",
     "editShift": "シフトを編集",
-    "addShift": "シフトを追加"
+    "addShift": "シフトを追加",
+    "shiftRow": "シフト",
+    "moneyRow": "収支",
+    "more": "その他",
+    "addExpenseShort": "＋支出を記録",
+    "viewDayMoney": "この日の収支を見る",
+    "hideDayMoney": "この日の収支を閉じる",
+    "noMoneyToday": "この日の収支はまだありません。",
+    "onlyWorkEstimate": "給料の見込みだけです。開くと明細を見られます。"
   },
   "today": {
     "tasks": "今日のタスク",

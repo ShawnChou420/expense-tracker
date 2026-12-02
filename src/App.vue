@@ -87,7 +87,10 @@ import {
   createWorkRecord,
 } from './utils/workRecord.js'
 import { clearRecordsInMonth, ensureUniqueRecordIds, getMissingScheduleDates, nextRecordId, recordsInMonth, upsertRecordForDate } from './utils/scheduleRecords.js'
-import { showConfirmDialog, showToast } from 'vant'
+import { closeToast, showConfirmDialog, showLoadingToast, showToast } from 'vant'
+import { planGuestImport, runImportTasks } from './domain/guestImport.js'
+import SignupInvite from './components/SignupInvite.vue'
+import { useSignupHandoff } from './composables/useSignupHandoff.js'
 
 // --- 💰 智慧幣別格式化工具 ---
 
@@ -302,6 +305,34 @@ function openHomeEntry(entry) {
   if (entry) openEntrySheet(entry.type, entry)
 }
 
+// --- 訪客轉會員：註冊邀請與返回原畫面 ---
+const signup = useSignupHandoff()
+const authPanelMode = ref('login')
+function openSignupFromInvite() {
+  signup.handoff.value = { source: signup.invite.value?.source || 'shift', tab: activeTab.value, date: workDate.value }
+  authPanelMode.value = 'register'
+  authPanelOpen.value = true
+}
+function returnToHandoff(target) {
+  activeTab.value = target.tab
+  if (target.tab === 'payroll' && target.date) {
+    workDate.value = target.date
+    visibleMonth.value = target.date.slice(0, 7)
+    payrollCalendar.value?.reset(parseWorkDate(target.date))
+    loadSelectedDate()
+  }
+}
+// 關閉登入面板但沒登入（取消、驗證碼失敗後放棄）：留在原畫面繼續當訪客
+watch(authPanelOpen, (open) => {
+  if (open) return
+  authPanelMode.value = 'login'
+  if (!authToken.value) signup.handoff.value = null
+})
+function retryGuestImport() {
+  if (!authToken.value || guestImportRunning.value) return
+  handleSignedIn({ resume: true })
+}
+
 function openAccount() {
   if (authToken.value) accountSheetOpen.value = true
   else authPanelOpen.value = true
@@ -325,12 +356,53 @@ async function restoreGuestSettings() {
   loadSelectedDate()
 }
 
-async function handleSignedIn() {
+// 訪客資料匯入的進度：綁定登入身分（Email）。部分失敗時保留已完成項目，重試只補缺項；
+// 換成別的帳號登入就重新規劃，不會把待匯資料寫到下一個帳號
+/** @type {import('vue').Ref<null | { owner: string, status: 'failed' | 'done', completed: Set<string>, guestRates: typeof guestRates }>} */
+const guestImportJob = ref(null)
+const guestImportRunning = ref(false)
+const importHandlers = {
+  passenger: (item) => passengerRepository.save(item),
+  trip: (item) => tripRepository.save(item),
+  expense: (item) => expenseRepository.save(item),
+  entry: (item) => financialEntryRepository.save(item),
+  work: (record) => apiRequest(`/work-records/${encodeURIComponent(record.id)}`, { method: 'PUT', body: record }),
+  blackout: (item) => leaveBlackoutRepository.save(item),
+  shopping: (item) => shoppingRepository.add(item),
+  visa: (item) => visaJourneyRepository.save(item),
+  notice: (item) => blackoutNoticeRepository.save(item),
+  savingGoal: (goal) => dashboardSettingsRepository.saveSavingGoal(goal),
+  workDayTarget: (target) => dashboardSettingsRepository.saveWorkDayTarget(target),
+  // 伺服器只在會員尚未設定時寫入，避免覆寫另一台裝置同時設定的金額
+  weeklyBudget: (cents) => dashboardSettingsRepository.saveWeeklyBudget(cents, { ifEmpty: true }),
+  payRates: (rates) => apiRequest('/salary-rates', { method: 'PUT', body: rates }),
+  payProfile: (profile) => workProfileRepository.save(profile),
+  payslip: async (payslip) => {
+    try {
+      const { id: _guestId, depositId: _deposit, ...data } = payslip
+      await payslipImportRepository.create(data, { recordDeposit: false })
+    } catch {
+      // 已匯入過的同一份薪資單會被後端擋下，略過即可
+    }
+  },
+}
+
+/**
+ * 登入／註冊成功（或恢復登入、重試匯入）後載入會員資料，必要時匯入訪客資料。
+ * @param {{ kind?: 'login' | 'register', resume?: boolean }} [options]
+ *   kind＝register 且是從「建立帳號並保留資料」進來：這個 CTA 就是匯入同意，不再詢問
+ */
+async function handleSignedIn(options = {}) {
   const endPerfPhase = startPerfPhase('登入後載入資料')
   switchingAccount = true
   rateWritePaused = true
+  const previousJob = guestImportJob.value?.owner === authEmail.value ? guestImportJob.value : null
+  const resuming = previousJob?.status === 'failed'
+  const handoffTarget = signup.handoff.value
+  const consentFromInvite = options.kind === 'register' && Boolean(handoffTarget)
   try {
-    guestRates = {
+    // 重試時畫面上已是會員費率：沿用第一次登入時記下的訪客費率
+    guestRates = resuming ? previousJob.guestRates : {
       baseRate: baseRate.value,
       ppeAllowance: ppeAllowance.value,
       withholdingTaxRate: withholdingTaxRate.value,
@@ -339,7 +411,7 @@ async function handleSignedIn() {
     const guestWorkSetup = getGuestWorkSetup()
     const guestHasPaySetup =
       guestWorkSetup.profile && guestWorkSetup.profile.payStatus !== PAY_STATUS.NOT_CONFIGURED
-    guestCurrency = currentCurrency.value
+    if (!resuming) guestCurrency = currentCurrency.value
     const guestWork = workPersistence.getGuestRecords()
     const guestLedger = await getGuestLedgerSnapshot()
     const guestSettings = getGuestDashboardSettings()
@@ -368,79 +440,99 @@ async function handleSignedIn() {
     // 會員已有自己的設定（或舊版已存的費率）時，不用訪客的設定覆蓋
     const memberHasPaySetup =
       Boolean(memberProfile) || inferLegacyWorkProfile(existingRates).payStatus !== PAY_STATUS.NOT_CONFIGURED
-    const hasGuestData = guestWork.length || guestLedger.passengers.length || guestLedger.trips.length ||
-      guestLedger.expenses.length || (memberEntries && guestLedger.entries.length) || guestSettings.savingGoal || guestSettings.workDayTarget || (guestSettings.weeklyBudgetCents && memberSettings.weeklyBudgetCents == null) || guestBlackouts.length || (memberShopping && guestShopping.length) ||
-      (guestVisa && memberVisa === null) || (guestNotices.length && memberNotices) ||
-      guestWorkSetup.payslips.length || (guestHasPaySetup && !memberHasPaySetup)
+    const plan = planGuestImport(
+      {
+        passengers: guestLedger.passengers,
+        trips: guestLedger.trips,
+        expenses: guestLedger.expenses,
+        entries: guestLedger.entries,
+        work: guestWork,
+        blackouts: guestBlackouts,
+        shopping: guestShopping,
+        visa: guestVisa,
+        notices: guestNotices,
+        payslips: guestWorkSetup.payslips,
+        savingGoal: guestSettings.savingGoal,
+        workDayTarget: guestSettings.workDayTarget,
+        weeklyBudgetCents: guestSettings.weeklyBudgetCents,
+        paySetup: guestHasPaySetup
+          ? {
+              rates: {
+                ...guestRates.confirmedLoadingRates,
+                baseRate: guestRates.baseRate,
+                ppeAllowance: guestRates.ppeAllowance,
+                withholdingTaxRate: guestRates.withholdingTaxRate,
+              },
+              profile: guestWorkSetup.profile,
+            }
+          : null,
+      },
+      {
+        passengers: memberPassengers,
+        trips: memberTrips,
+        expenses: memberExpenses,
+        entries: memberEntries,
+        work: memberWork,
+        blackouts: memberBlackouts,
+        shopping: memberShopping,
+        visa: memberVisa,
+        notices: memberNotices,
+        savingGoal: memberSettings.savingGoal,
+        workDayTarget: memberSettings.workDayTarget,
+        weeklyBudgetCents: memberSettings.weeklyBudgetCents ?? null,
+        hasPaySetup: memberHasPaySetup,
+      },
+      previousJob?.completed,
+    )
     // 有匯入訪客資料時，下面要重新讀取；沒有匯入就直接重用剛讀到的資料，不重複請求
     let imported = false
     const memberHasData = memberWork.length || memberPassengers.length || memberTrips.length || memberExpenses.length || memberEntries?.length || memberBlackouts.length || memberShopping?.length
-    if (hasGuestData) {
-      try {
-        await showConfirmDialog({
-          title: t('app.importGuestTitle'),
-          message: memberHasData
-            ? t('app.importGuestExisting')
-            : t('app.importGuestEmpty'),
-          confirmButtonText: t('app.import'),
-        })
-        imported = true
-        const missing = (guestItems, memberItems) => guestItems.filter(
-          (item) => !memberItems.some((member) => String(member.id) === String(item.id)),
-        )
-        for (const passenger of missing(guestLedger.passengers, memberPassengers)) await passengerRepository.save(passenger)
-        for (const trip of missing(guestLedger.trips, memberTrips)) await tripRepository.save(trip)
-        for (const expense of missing(guestLedger.expenses, memberExpenses)) await expenseRepository.save(expense)
-        // 通用手動交易：以 client id 比對，後端也是 upsert，重送不會重複
-        if (memberEntries) {
-          for (const entry of missing(guestLedger.entries, memberEntries)) await financialEntryRepository.save(entry)
-        }
-        for (const record of missing(guestWork, memberWork)) await apiRequest(`/work-records/${encodeURIComponent(record.id)}`, { method: 'PUT', body: record })
-        for (const blackout of guestBlackouts.filter((item) =>
-          !memberBlackouts.some((member) => member.date === item.date))) {
-          await leaveBlackoutRepository.save(blackout)
-        }
-        if (memberShopping) {
-          for (const item of guestShopping.filter((guest) =>
-            !memberShopping.some((member) => member.id === guest.id))) {
-            await shoppingRepository.add(item)
-          }
-        }
-        if (guestVisa && memberVisa === null) await visaJourneyRepository.save(guestVisa)
-        if (memberNotices) {
-          for (const notice of guestNotices.filter((item) => !memberNotices.some((member) => member.id === item.id))) {
-            await blackoutNoticeRepository.save(notice)
-          }
-        }
-        if (guestSettings.savingGoal && !memberSettings.savingGoal) await dashboardSettingsRepository.saveSavingGoal(guestSettings.savingGoal)
-        if (guestSettings.workDayTarget && !memberSettings.workDayTarget) await dashboardSettingsRepository.saveWorkDayTarget(guestSettings.workDayTarget)
-        // 週預算：伺服器只在會員尚未設定時寫入，避免覆寫另一台裝置同時設定的金額
-        if (guestSettings.weeklyBudgetCents && memberSettings.weeklyBudgetCents == null)
-          await dashboardSettingsRepository.saveWeeklyBudget(guestSettings.weeklyBudgetCents, { ifEmpty: true })
-        // 會員還沒有自己的工作設定時，才把訪客剛完成的設定與費率帶過去（不覆蓋會員既有設定）
-        if (guestHasPaySetup && !memberHasPaySetup) {
-          await apiRequest('/salary-rates', {
-            method: 'PUT',
-            body: {
-              ...guestRates.confirmedLoadingRates,
-              baseRate: guestRates.baseRate,
-              ppeAllowance: guestRates.ppeAllowance,
-              withholdingTaxRate: guestRates.withholdingTaxRate,
-            },
+    if (plan.tasks.length) {
+      // 從邀請建立新帳號、或重試上次未完成的匯入：已同意過，不再詢問。一般登入保留原本的確認
+      let consent = consentFromInvite || resuming
+      if (!consent) {
+        try {
+          await showConfirmDialog({
+            title: t('app.importGuestTitle'),
+            message: memberHasData
+              ? t('app.importGuestExisting')
+              : t('app.importGuestEmpty'),
+            confirmButtonText: t('app.import'),
           })
-          await workProfileRepository.save(guestWorkSetup.profile)
+          consent = true
+        } catch {
+          consent = false
         }
-        for (const payslip of guestWorkSetup.payslips) {
-          try {
-            const { id: _guestId, depositId: _deposit, ...data } = payslip
-            await payslipImportRepository.create(data, { recordDeposit: false })
-          } catch {
-            // 已匯入過的同一份薪資單會被後端擋下，略過即可
-          }
-        }
-      } catch (error) {
-        if (error !== 'cancel') showToast(error.message || t('app.importFailed'))
       }
+      if (consent) {
+        imported = true
+        const owner = authEmail.value
+        const token = authToken.value
+        guestImportRunning.value = true
+        showLoadingToast({ message: t('signup.importing'), forbidClick: true, duration: 0 })
+        const result = await runImportTasks(plan.tasks, importHandlers, {
+          completed: previousJob?.completed,
+          shouldContinue: () => authToken.value === token,
+        }).finally(() => {
+          guestImportRunning.value = false
+          closeToast()
+        })
+        if (result.aborted) {
+          guestImportJob.value = null
+        } else {
+          guestImportJob.value = {
+            owner,
+            status: result.failed ? 'failed' : 'done',
+            completed: result.completed,
+            guestRates: { ...guestRates, confirmedLoadingRates: { ...guestRates.confirmedLoadingRates } },
+          }
+          if (result.failed) showToast(t('signup.importPartial'))
+          else if (plan.kept.length) showToast(t('signup.keptMemberSettings'))
+          else showToast(t('signup.importDone'))
+        }
+      }
+    } else if (plan.kept.length && !previousJob) {
+      showToast(t('signup.keptMemberSettings'))
     }
     await workPersistence.loadMemberRecords(imported ? undefined : memberWork)
     leaveBlackouts.value = imported ? await leaveBlackoutRepository.list() : memberBlackouts
@@ -461,6 +553,11 @@ async function handleSignedIn() {
       notifyLedgerChanged()
       notifyShoppingChanged()
     }
+    // 從「建立帳號並保留資料」進來：回到原本的畫面（用會員資料重算過的結果）
+    if (handoffTarget) {
+      signup.handoff.value = null
+      returnToHandoff(handoffTarget)
+    }
     // 顯示名稱只用於帳號卡，讀取失敗不影響登入
     const signedInToken = authToken.value
     accountRepository.get().then((account) => {
@@ -470,6 +567,8 @@ async function handleSignedIn() {
   } catch (error) {
     showToast(error.message)
     clearSession()
+    // 讀取會員資料失敗：回到訪客模式，訪客資料仍在記憶體，可以再登入重試
+    signup.handoff.value = null
     await workPersistence.restoreGuestRecords()
     leaveBlackouts.value = getGuestLeaveBlackouts()
     blackoutNotices.value = getGuestBlackoutNotices()
@@ -1653,6 +1752,7 @@ const addTodayRecordToList = () => {
   if (!todayRecord) return false
   const wasExisting = Boolean(selectedRecord.value)
   records.value = upsertRecordForDate(records.value, todayRecord)
+  if (!authToken.value && !wasExisting && todayRecord.shiftType !== 'leave') signup.trigger('shift')
   markDayEditorClean()
   showToast(wasExisting ? t('payrollPage.updatedDay') : t('payrollPage.addedDay'))
   return true
@@ -1731,7 +1831,13 @@ const markDesignatedWorkDate = ({ date, marked }) => {
         </van-button>
       </div>
     </div>
-    <AuthPanel v-model:show="authPanelOpen" @signed-in="handleSignedIn" @open-privacy="privacyOpen = true" />
+    <AuthPanel
+      v-model:show="authPanelOpen"
+      :initial-mode="authPanelMode"
+      :guest-note="Boolean(signup.handoff.value)"
+      @signed-in="handleSignedIn"
+      @open-privacy="privacyOpen = true"
+    />
     <PrivacyPage v-model:show="privacyOpen" />
     <VisaJourneySetup v-model:show="visaSetupOpen" :settings="visaJourney" :today="getTodayDate()" :submit="saveVisaJourney" />
     <HistoryImportWizard
@@ -1745,6 +1851,12 @@ const markDesignatedWorkDate = ({ date, marked }) => {
       :submit="saveHistoryRecords"
       @view-progress="viewVisaProgress"
     />
+    <div v-if="authToken && guestImportJob?.status === 'failed'" class="import-retry" role="alert">
+      <span>{{ t('signup.importPartial') }}</span>
+      <van-button size="small" type="primary" round :loading="guestImportRunning" @click="retryGuestImport">
+        {{ t('common.retry') }}
+      </van-button>
+    </div>
     <DashboardPage
       v-show="activeTab === 'dashboard'"
       :work-records="records"
@@ -1770,6 +1882,7 @@ const markDesignatedWorkDate = ({ date, marked }) => {
       @add-expense="(date) => expenseTrackerRef?.openForm(undefined, { date })"
       @open-expense="(sourceId) => expenseTrackerRef?.openForm({ sourceId })"
       @open-entry="openHomeEntry"
+      @signup="openSignupFromInvite"
       @import-payslip="payslipImportOpen = true"
       @work-setup="openWorkSetup($event)"
     />
@@ -1830,6 +1943,7 @@ const markDesignatedWorkDate = ({ date, marked }) => {
       </div>
     </div>
 
+    <SignupInvite class="payroll-invite" @create="openSignupFromInvite" />
     <div class="payroll-views" role="tablist" :aria-label="t('payrollPage.viewsAria')">
       <button
         v-for="view in PAYROLL_VIEWS"
@@ -2662,6 +2776,22 @@ const markDesignatedWorkDate = ({ date, marked }) => {
 .sub-page-back { max-width: 820px; margin: 8px auto -4px; padding: 0 max(var(--page-inset), env(safe-area-inset-left, 0px)); }
 .sub-page-back button { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 6px 10px; border: 1px solid var(--color-border); border-radius: 11px; background: #fff; color: var(--color-primary); font: inherit; font-size: 13px; font-weight: 700; }
 /* 薪資頁分段 */
+.import-retry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 16px 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.payroll-invite {
+  margin: 0 16px 12px;
+}
 .payroll-views { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 0 0 var(--page-section-gap); padding: 4px; border-radius: 14px; background: #e9eef5; }
 .payroll-views button { min-height: 40px; border: 0; border-radius: 11px; background: transparent; color: var(--color-muted); font: inherit; font-size: 15px; font-weight: 700; }
 .payroll-views button.is-active { background: var(--color-surface); color: var(--color-primary); box-shadow: 0 1px 4px rgba(16, 42, 67, 0.12); }

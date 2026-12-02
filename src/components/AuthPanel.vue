@@ -7,7 +7,13 @@ import { localizeMessage } from '../i18n/messages.js'
 import { getAuthConfig, isApiAvailable, requestEmailCode, signIn } from '../services/authSession.js'
 import { passwordChecks, passwordPolicyError } from '../domain/password.js'
 
-const props = defineProps({ show: Boolean })
+const props = defineProps({
+  show: Boolean,
+  // 從「建立帳號並保留資料」打開時是 register；使用者仍可切回登入
+  initialMode: { type: String, default: 'login' },
+  // 顯示「訪客資料暫存於本次開啟」提醒（註冊接續流程）
+  guestNote: { type: Boolean, default: false },
+})
 const emit = defineEmits(['update:show', 'signed-in', 'open-privacy'])
 
 const { t } = useI18n()
@@ -32,6 +38,7 @@ watch(
   async (show) => {
     if (!show) return
     error.value = ''
+    if (['login', 'register'].includes(props.initialMode) && step.value === 'form') switchMode(props.initialMode)
     await loadConfig()
   },
   { immediate: true },
@@ -120,6 +127,8 @@ async function submit() {
   busy.value = true
   try {
     const apiMode = mode.value === 'forgot' ? 'reset-password' : mode.value
+    // 父層據此判斷是新註冊或登入既有帳號（匯入同意與提示不同）
+    const kind = mode.value === 'register' ? 'register' : 'login'
     await signIn(apiMode, trimmedEmail.value, password.value, needsCode.value ? code.value.trim() : undefined)
     if (mode.value === 'forgot') showToast(t('auth.resetDone'))
     else if (mode.value === 'register') showToast(t('auth.registerDone'))
@@ -128,7 +137,7 @@ async function submit() {
     step.value = 'form'
     mode.value = 'login'
     emit('update:show', false)
-    emit('signed-in')
+    emit('signed-in', { kind })
   } catch (err) {
     const message = err.message || t('errors.operationFailed')
     if (mode.value === 'login' && message.includes('不正確')) {
@@ -184,6 +193,7 @@ const primaryLabel = computed(() => {
         </button>
       </div>
 
+      <p v-if="guestNote" class="auth-sheet__guest-note">{{ t('signup.temporaryNote') }}</p>
       <p v-if="mode === 'login'">{{ t('auth.loginIntro') }}</p>
       <p v-else-if="mode === 'register' && step === 'form'">
         {{ emailVerification ? t('auth.registerIntroCode') : t('auth.registerIntro') }}

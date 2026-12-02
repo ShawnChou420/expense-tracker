@@ -32,6 +32,8 @@ import DashboardCustomizeSheet from './DashboardCustomizeSheet.vue'
 import QuickPayEstimator from './QuickPayEstimator.vue'
 import { getGuestNextStep } from '../domain/quickEstimate.js'
 import WeeklyBudgetCard from './WeeklyBudgetCard.vue'
+import SignupInvite from './SignupInvite.vue'
+import { useSignupHandoff } from '../composables/useSignupHandoff.js'
 import { getBudgetLines, summarizeWeeklyBudget } from '../domain/weeklyBudget.js'
 import {
   getEstimatedWeekBalance,
@@ -95,6 +97,7 @@ const emit = defineEmits([
   'add-expense',
   'open-expense',
   'open-entry',
+  'signup',
   'import-payslip',
   'work-setup',
   'visa-setup',
@@ -519,6 +522,14 @@ async function useLivingBudget(/** @type {number} */ cents) {
   }
   emit('add-expense', liveToday.value)
 }
+// 訪客記下第一筆支出後邀請建立帳號（只在本次訪客期間、第一次觸發）
+const signupHandoff = useSignupHandoff()
+watch(
+  () => expenses.value.length,
+  (count, previous) => {
+    if (!authToken.value && count > 0 && previous === 0) signupHandoff.trigger('expense')
+  },
+)
 // Apple Pay 捷徑從 App 外寫入：回到前景時節流重讀（最多每 30 秒一次）
 let lastForegroundRefresh = 0
 function onVisibilityChange() {
@@ -724,6 +735,7 @@ async function saveTarget() {
         {{ t('guest.firstShiftCta') }}
       </van-button>
     </section>
+    <SignupInvite @create="emit('signup')" />
     <QuickPayEstimator
       v-if="guestWelcome"
       :pay-ready="setup.payReady"

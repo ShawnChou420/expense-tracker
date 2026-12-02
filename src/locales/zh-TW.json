@@ -1761,6 +1761,16 @@
     "step3": "標頭新增 Authorization，值貼上上面複製的內容。",
     "step4": "要求本文選 JSON，新增 amount、merchant、card 三個文字欄位，分別選捷徑輸入的金額、商家、卡片（類型要選「交易」）。",
     "step5": "再加「顯示通知」，付款後就會看到「已記帳」。",
-    "privacy": "金鑰只能新增支出，不能讀取或刪除你的資料。"
+    "privacy": "金鑰只能新增支出，不能讀取或刪除你的資料。",
+    "linkedNow": "已連結！下次用 Apple Pay 付款就會自動記帳。",
+    "installStepTitle": "安裝捷徑",
+    "installStepHint": "跳出「加入捷徑」時按加入，只需要做一次。",
+    "linkStepTitle": "連結我的帳號",
+    "linkStepHint": "會打開捷徑把帳號連好，第一次請按「允許」。",
+    "link": "連結",
+    "relink": "重新連結",
+    "oneTapNote": "需要 iOS 26 以上。連結後會產生新的金鑰，舊的立即失效。",
+    "advancedTitle": "進階：手動設定",
+    "advancedIntro": "iOS 17、18，或想自己建立捷徑時使用。"
   }
 }

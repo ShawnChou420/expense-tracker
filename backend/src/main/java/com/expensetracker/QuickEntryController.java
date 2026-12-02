@@ -70,6 +70,20 @@ public class QuickEntryController {
         if (activity != null) activity.success(userSeq, "QUICK_ENTRY_KEY_REVOKED", Map.of());
     }
 
+    /**
+     * 捷徑「連結我的帳號」時確認金鑰有效：不新增任何資料，只回一句給捷徑顯示的訊息。
+     * 會更新 last_used_at，讓帳號頁看得到已連結。
+     */
+    @GetMapping("/quick-expense/ping")
+    Map<String, Object> ping(@RequestHeader(value = "Authorization", required = false) String authorization) {
+        long userSeq = keys.userFor(authorization);
+        List<String> names = db.query(
+            "SELECT coalesce(nullif(trim(nickname), ''), split_part(email_normalized, '@', 1)) FROM user_info WHERE seq = ?",
+            (rs, row) -> rs.getString(1), userSeq);
+        String who = names.isEmpty() ? "" : " " + names.get(0);
+        return Map.of("ok", true, "message", "已連結" + who + " 的 Expense Tracker，之後用 Apple Pay 付款會自動記帳");
+    }
+
     @PostMapping("/quick-expense")
     @Transactional
     Map<String, Object> quickExpense(@RequestHeader(value = "Authorization", required = false) String authorization,

@@ -71,6 +71,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/internal/supermarkets/sync").permitAll()
                 // Apple Pay 自動記帳（iPhone 捷徑）：不走會員登入，由 QuickEntryService 驗證快速記帳金鑰（只能新增支出）
                 .requestMatchers(HttpMethod.POST, "/api/quick-expense").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/quick-expense/ping").permitAll()
                 // 管理後台：每個請求都依登入 token 重新查角色（TokenFilter），不是 SUPER_ADMIN 一律 403
                 .requestMatchers("/api/admin/**").hasRole(AuthService.SUPER_ADMIN)
                 .anyRequest().authenticated())

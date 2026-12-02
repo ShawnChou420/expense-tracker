@@ -1761,6 +1761,16 @@
     "step3": "Add a header named Authorization and paste the value copied above.",
     "step4": "Set Request Body to JSON and add three text fields — amount, merchant and card — using Shortcut Input’s Amount, Merchant and Card or Pass (set its type to Transaction).",
     "step5": "Add “Show Notification” so you see a confirmation after each payment.",
-    "privacy": "The key can only add expenses. It can’t read or delete your data."
+    "privacy": "The key can only add expenses. It can’t read or delete your data.",
+    "linkedNow": "Linked! Your next Apple Pay payment will be logged automatically.",
+    "installStepTitle": "Install the shortcut",
+    "installStepHint": "Tap Add Shortcut when asked. You only do this once.",
+    "linkStepTitle": "Link my account",
+    "linkStepHint": "Opens the shortcut to link your account. Tap Allow the first time.",
+    "link": "Link",
+    "relink": "Link again",
+    "oneTapNote": "Needs iOS 26 or later. Linking creates a new key and the old one stops working.",
+    "advancedTitle": "Advanced: set up manually",
+    "advancedIntro": "For iOS 17–18, or if you want to build the shortcut yourself."
   }
 }

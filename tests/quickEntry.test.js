@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { authorizationHeader, isAppleMobile, maskKey } from '../src/domain/quickEntry.js'
+import {
+  authorizationHeader,
+  isAppleMobile,
+  isRecentlyLinked,
+  maskKey,
+  shortcutRunUrl,
+} from '../src/domain/quickEntry.js'
 import { createExpense, getExpensesNeedingReview } from '../src/domain/expenses.js'
 
 describe('Apple Pay 自動記帳', () => {
@@ -58,5 +64,19 @@ describe('Apple Pay 自動記帳', () => {
     expect(
       getExpensesNeedingReview([make('a', '2026-11-01'), make('b', '2026-12-02')]).map((e) => e.id),
     ).toEqual(['b', 'a'])
+  })
+
+  it('builds the run-shortcut link with an encoded name and key', () => {
+    expect(shortcutRunUrl('Expense Tracker 記帳', 'qe_Ab12')).toBe(
+      'shortcuts://run-shortcut?name=Expense%20Tracker%20%E8%A8%98%E5%B8%B3&input=text&text=qe_Ab12',
+    )
+  })
+
+  it('treats a ping after tapping link as linked', () => {
+    const tapped = Date.parse('2026-12-03T05:50:00Z')
+    expect(isRecentlyLinked('2026-12-03T05:50:03Z', tapped)).toBe(true)
+    expect(isRecentlyLinked('2026-12-03T05:49:58Z', tapped)).toBe(true)
+    expect(isRecentlyLinked('2026-12-03T05:40:00Z', tapped)).toBe(false)
+    expect(isRecentlyLinked(null, tapped)).toBe(false)
   })
 })

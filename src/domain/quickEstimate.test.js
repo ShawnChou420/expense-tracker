@@ -2,10 +2,15 @@ import { describe, expect, it } from 'vitest'
 import { getMinimumWage, NATIONAL_MINIMUM_WAGES } from './minimumWage.js'
 import {
   QUICK_HOURS,
+  QUICK_LIVING,
+  QUICK_RENT,
   formatQuickHours,
+  getGuestNextStep,
+  parseQuickMoney,
   parseQuickHours,
   parseQuickRate,
   quickGrossCents,
+  quickRemainingCents,
 } from './quickEstimate.js'
 
 describe('quickGrossCents', () => {
@@ -71,5 +76,58 @@ describe('getMinimumWage', () => {
   it('早於第一筆時用最早那筆；之後用最新生效的', () => {
     expect(getMinimumWage('2020-01-01')).toBe(NATIONAL_MINIMUM_WAGES[0])
     expect(getMinimumWage('2030-01-01')).toBe(NATIONAL_MINIMUM_WAGES.at(-1))
+  })
+})
+
+describe('房租與生活費試算', () => {
+  it('A$30 × 38 小時扣掉房租 A$220、生活費 A$300 剩 A$620（未扣稅）', () => {
+    const gross = quickGrossCents(3000, 3800)
+    expect(gross).toBe(114000)
+    expect(quickRemainingCents(gross, QUICK_RENT.defaultCents, QUICK_LIVING.defaultCents)).toBe(
+      62000,
+    )
+  })
+
+  it('成本大於薪資時回傳負值（每週預估不足）', () => {
+    expect(quickRemainingCents(50000, 40000, 30000)).toBe(-20000)
+  })
+
+  it('房租可為零', () => {
+    expect(parseQuickMoney('0', QUICK_RENT)).toBe(0)
+    expect(quickRemainingCents(100000, 0, 30000)).toBe(70000)
+  })
+
+  it.each([
+    ['220', 22000],
+    ['A$312.45', 31245],
+    ['1,150', 115000],
+    ['３００', 30000],
+    ['5000', 120000],
+    ['', null],
+    ['abc', null],
+    ['-5', null],
+  ])('房租輸入 %s → %s', (input, expected) => {
+    expect(parseQuickMoney(input, QUICK_RENT)).toBe(expected)
+  })
+
+  it('生活費上限 A$1,000，輸入精確到分', () => {
+    expect(parseQuickMoney('1200', QUICK_LIVING)).toBe(100000)
+    expect(parseQuickMoney('299.99', QUICK_LIVING)).toBe(29999)
+  })
+})
+
+describe('getGuestNextStep', () => {
+  it('會員沒有訪客下一步', () => {
+    expect(getGuestNextStep({ isGuest: false, payReady: false, recordCount: 0 })).toBeNull()
+  })
+  it('還沒確認費率：快速試算', () => {
+    expect(getGuestNextStep({ isGuest: true, payReady: false, recordCount: 0 })).toBe('estimate')
+  })
+  it('費率已確認、尚未設定固定排班：算這一班能賺多少', () => {
+    expect(getGuestNextStep({ isGuest: true, payReady: true, recordCount: 0 })).toBe('first-shift')
+  })
+  it('已經有班表：回到一般首頁', () => {
+    expect(getGuestNextStep({ isGuest: true, payReady: true, recordCount: 1 })).toBeNull()
+    expect(getGuestNextStep({ isGuest: true, payReady: false, recordCount: 2 })).toBeNull()
   })
 })

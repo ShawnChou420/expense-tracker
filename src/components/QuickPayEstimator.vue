@@ -1,20 +1,29 @@
 <script setup>
-// 訪客首頁：雙滑桿快速試算（時薪 × 每週工時）。只是 UI 試算狀態，不寫入任何正式設定或班表。
+// 訪客首頁：快速試算（時薪 × 每週工時，減房租、生活費）。只是 UI 試算狀態，不寫入任何正式設定、預算或班表。
 import { computed, onMounted, ref, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { joinList } from '../i18n/format.js'
-import { getMinimumWage } from '../domain/minimumWage.js'
 import {
   QUICK_ESTIMATE_EXCLUDES,
   QUICK_HOURS,
+  QUICK_LIVING,
   QUICK_RATE,
+  QUICK_RENT,
   formatQuickHours,
   parseQuickHours,
+  parseQuickMoney,
   parseQuickRate,
   quickGrossCents,
+  quickRemainingCents,
 } from '../domain/quickEstimate.js'
-import { formatLocalDate } from '../domain/date.js'
+import { useGuestEstimate } from '../composables/useGuestEstimate.js'
 
+defineProps({
+  // embedded：一般首頁裡展開的試算，不重複顯示大標題與開始設定按鈕
+  embedded: { type: Boolean, default: false },
+  // 費率已確認後，開始設定改成次要連結（主要行動是「算這一班能賺多少」）
+  payReady: { type: Boolean, default: false },
+})
 const emit = defineEmits(['start', 'import-payslip', 'open-account'])
 const { t } = useI18n()
 // 與 QUICK_ESTIMATE_EXCLUDES 同順序的翻譯 key
@@ -23,16 +32,22 @@ const excludesText = computed(() =>
   joinList(QUICK_ESTIMATE_EXCLUDES.map((label, index) => (EXCLUDE_KEYS[index] ? t(`guest.excludes.${EXCLUDE_KEYS[index]}`) : label))),
 )
 
-const wage = getMinimumWage(formatLocalDate(new Date()))
-// 以整數保存：時薪 cents、工時 1/100 小時，滑桿與輸入框共用同一個值，不會被四捨五入成整數
-const quickRateCents = ref(wage.hourlyCents)
-const quickHoursHundredths = ref(QUICK_HOURS.defaultHundredths)
-const quickGrossPayCents = computed(() => quickGrossCents(quickRateCents.value, quickHoursHundredths.value))
+// 輸入值在模組層級（本次開啟的記憶體），離開首頁再回來仍保留；不寫入預算或帳本
+const { wage, defaults, state, reset: resetState } = useGuestEstimate()
+// 以整數保存：時薪、房租、生活費 cents，工時 1/100 小時；滑桿與輸入框共用同一個值
+const quickGrossPayCents = computed(() => quickGrossCents(state.value.rateCents, state.value.hoursHundredths))
+const remainingCents = computed(() =>
+  quickRemainingCents(quickGrossPayCents.value, state.value.rentCents, state.value.livingCents),
+)
 
-const rateText = ref(formatRate(quickRateCents.value))
-const hoursText = ref(formatQuickHours(quickHoursHundredths.value))
+const rateText = ref(formatRate(state.value.rateCents))
+const hoursText = ref(formatQuickHours(state.value.hoursHundredths))
+const rentText = ref(formatRate(state.value.rentCents))
+const livingText = ref(formatRate(state.value.livingCents))
 const rateError = ref(false)
 const hoursError = ref(false)
+const rentError = ref(false)
+const livingError = ref(false)
 
 function formatRate(/** @type {number} */ cents) {
   return (cents / 100).toFixed(2)
@@ -42,42 +57,70 @@ function formatMoney(/** @type {number} */ cents) {
 }
 
 function onRateSlide(/** @type {number} */ value) {
-  quickRateCents.value = value
+  state.value = { ...state.value, rateCents: value }
   rateText.value = formatRate(value)
   rateError.value = false
 }
 function onHoursSlide(/** @type {number} */ value) {
-  quickHoursHundredths.value = value
+  state.value = { ...state.value, hoursHundredths: value }
   hoursText.value = formatQuickHours(value)
   hoursError.value = false
+}
+function onRentSlide(/** @type {number} */ value) {
+  state.value = { ...state.value, rentCents: value }
+  rentText.value = formatRate(value)
+  rentError.value = false
+}
+function onLivingSlide(/** @type {number} */ value) {
+  state.value = { ...state.value, livingCents: value }
+  livingText.value = formatRate(value)
+  livingError.value = false
 }
 function commitRate() {
   const cents = parseQuickRate(rateText.value)
   rateError.value = cents === null
-  if (cents === null) return
-  quickRateCents.value = cents
-  rateText.value = formatRate(cents)
+  if (cents !== null) onRateSlide(cents)
 }
 function commitHours() {
   const hundredths = parseQuickHours(hoursText.value)
   hoursError.value = hundredths === null
-  if (hundredths === null) return
-  quickHoursHundredths.value = hundredths
-  hoursText.value = formatQuickHours(hundredths)
+  if (hundredths !== null) onHoursSlide(hundredths)
+}
+function commitRent() {
+  const cents = parseQuickMoney(rentText.value, QUICK_RENT)
+  rentError.value = cents === null
+  if (cents !== null) onRentSlide(cents)
+}
+function commitLiving() {
+  const cents = parseQuickMoney(livingText.value, QUICK_LIVING)
+  livingError.value = cents === null
+  if (cents !== null) onLivingSlide(cents)
 }
 function blurOnEnter(/** @type {KeyboardEvent} */ event) {
   if (event.key === 'Enter') /** @type {HTMLInputElement} */ (event.target).blur()
 }
 function reset() {
-  onRateSlide(wage.hourlyCents)
-  onHoursSlide(QUICK_HOURS.defaultHundredths)
+  resetState()
+  onRateSlide(defaults.rateCents)
+  onHoursSlide(defaults.hoursHundredths)
+  onRentSlide(defaults.rentCents)
+  onLivingSlide(defaults.livingCents)
 }
 const isDefault = computed(
-  () => quickRateCents.value === wage.hourlyCents && quickHoursHundredths.value === QUICK_HOURS.defaultHundredths,
+  () =>
+    state.value.rateCents === defaults.rateCents &&
+    state.value.hoursHundredths === defaults.hoursHundredths &&
+    state.value.rentCents === defaults.rentCents &&
+    state.value.livingCents === defaults.livingCents,
+)
+const costsAreExample = computed(
+  () => state.value.rentCents === defaults.rentCents && state.value.livingCents === defaults.livingCents,
 )
 // 無障礙：Vant 滑桿的 aria-valuenow 是內部整數（2644），補上名稱與易讀的值
 const rateSlider = ref(/** @type {{ $el?: HTMLElement } | null} */ (null))
 const hoursSlider = ref(/** @type {{ $el?: HTMLElement } | null} */ (null))
+const rentSlider = ref(/** @type {{ $el?: HTMLElement } | null} */ (null))
+const livingSlider = ref(/** @type {{ $el?: HTMLElement } | null} */ (null))
 function labelSlider(
   /** @type {{ $el?: HTMLElement } | null} */ slider,
   /** @type {string} */ label,
@@ -90,8 +133,10 @@ function labelSlider(
 }
 onMounted(() =>
   watchEffect(() => {
-    labelSlider(rateSlider.value, t('guest.hourlyRate'), t('guest.rateAria', { rate: `$${formatRate(quickRateCents.value)}` }))
-    labelSlider(hoursSlider.value, t('guest.hoursPerWeek'), t('guest.hoursAria', { hours: formatQuickHours(quickHoursHundredths.value) }))
+    labelSlider(rateSlider.value, t('guest.hourlyRate'), t('guest.rateAria', { rate: `$${formatRate(state.value.rateCents)}` }))
+    labelSlider(hoursSlider.value, t('guest.hoursPerWeek'), t('guest.hoursAria', { hours: formatQuickHours(state.value.hoursHundredths) }))
+    labelSlider(rentSlider.value, t('guest.rentPerWeek'), t('guest.weeklyAria', { amount: formatMoney(state.value.rentCents) }))
+    labelSlider(livingSlider.value, t('guest.livingPerWeek'), t('guest.weeklyAria', { amount: formatMoney(state.value.livingCents) }))
   }),
 )
 const effectiveLabel = wage.effectiveDate.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$1/$2/$3')
@@ -99,8 +144,9 @@ const effectiveLabel = wage.effectiveDate.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '
 
 <template>
   <section class="quick-pay" aria-labelledby="quick-pay-title">
-    <h1 id="quick-pay-title" class="quick-pay__title">{{ t('guest.title') }}</h1>
-    <p class="quick-pay__lede">{{ t('guest.subtitle') }}</p>
+    <h1 v-if="!embedded" id="quick-pay-title" class="quick-pay__title">{{ t('guest.title') }}</h1>
+    <h2 v-else id="quick-pay-title" class="quick-pay__title quick-pay__title--small">{{ t('guest.costEstimateTitle') }}</h2>
+    <p v-if="!embedded" class="quick-pay__lede">{{ t('guest.subtitle') }}</p>
 
     <div class="quick-pay__card">
       <div class="quick-pay__field">
@@ -124,7 +170,7 @@ const effectiveLabel = wage.effectiveDate.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '
         </div>
         <van-slider
           ref="rateSlider"
-          :model-value="quickRateCents"
+          :model-value="state.rateCents"
           :min="QUICK_RATE.minCents"
           :max="QUICK_RATE.maxCents"
           :step="QUICK_RATE.stepCents"
@@ -158,7 +204,7 @@ const effectiveLabel = wage.effectiveDate.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '
         </div>
         <van-slider
           ref="hoursSlider"
-          :model-value="quickHoursHundredths"
+          :model-value="state.hoursHundredths"
           :min="QUICK_HOURS.min"
           :max="QUICK_HOURS.max"
           :step="QUICK_HOURS.step"
@@ -171,10 +217,93 @@ const effectiveLabel = wage.effectiveDate.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '
         </p>
       </div>
 
+      <div class="quick-pay__field">
+        <div class="quick-pay__row">
+          <label for="quick-rent" class="quick-pay__label">{{ t('guest.rentPerWeek') }}</label>
+          <span class="quick-pay__value">
+            A$<input
+              id="quick-rent"
+              v-model="rentText"
+              class="quick-pay__input"
+              :class="{ 'is-error': rentError }"
+              :style="{ width: `${Math.max(rentText.length, 2) + 1}ch` }"
+              inputmode="decimal"
+              autocomplete="off"
+              enterkeyhint="done"
+              :aria-invalid="rentError"
+              aria-describedby="quick-rent-hint"
+              @blur="commitRent"
+              @keydown="blurOnEnter"
+            /><small>{{ t('guest.perWeek') }}</small>
+          </span>
+        </div>
+        <van-slider
+          ref="rentSlider"
+          :model-value="state.rentCents"
+          :min="QUICK_RENT.minCents"
+          :max="QUICK_RENT.maxCents"
+          :step="QUICK_RENT.stepCents"
+          bar-height="6px"
+          button-size="26px"
+          @update:model-value="onRentSlide"
+        />
+        <p id="quick-rent-hint" class="quick-pay__hint" :class="{ 'is-error': rentError }">
+          {{ rentError ? t('guest.rentError') : t('guest.costHint', { step: 'A$5' }) }}
+        </p>
+      </div>
+
+      <div class="quick-pay__field">
+        <div class="quick-pay__row">
+          <label for="quick-living" class="quick-pay__label">{{ t('guest.livingPerWeek') }}</label>
+          <span class="quick-pay__value">
+            A$<input
+              id="quick-living"
+              v-model="livingText"
+              class="quick-pay__input"
+              :class="{ 'is-error': livingError }"
+              :style="{ width: `${Math.max(livingText.length, 2) + 1}ch` }"
+              inputmode="decimal"
+              autocomplete="off"
+              enterkeyhint="done"
+              :aria-invalid="livingError"
+              aria-describedby="quick-living-hint"
+              @blur="commitLiving"
+              @keydown="blurOnEnter"
+            /><small>{{ t('guest.perWeek') }}</small>
+          </span>
+        </div>
+        <van-slider
+          ref="livingSlider"
+          :model-value="state.livingCents"
+          :min="QUICK_LIVING.minCents"
+          :max="QUICK_LIVING.maxCents"
+          :step="QUICK_LIVING.stepCents"
+          bar-height="6px"
+          button-size="26px"
+          @update:model-value="onLivingSlide"
+        />
+        <p id="quick-living-hint" class="quick-pay__hint" :class="{ 'is-error': livingError }">
+          {{ livingError ? t('guest.livingError') : t('guest.costHint', { step: 'A$5' }) }}
+        </p>
+      </div>
+
       <div class="quick-pay__result" aria-live="polite">
         <span class="quick-pay__result-label">{{ t('guest.estimatedGross') }}</span>
         <strong class="quick-pay__amount">{{ formatMoney(quickGrossPayCents) }}</strong>
         <button v-if="!isDefault" type="button" class="quick-pay__reset" @click="reset">{{ t('common.reset') }}</button>
+      </div>
+      <div class="quick-pay__result quick-pay__result--net" aria-live="polite">
+        <span class="quick-pay__result-label">
+          {{ remainingCents < 0 ? t('guest.weeklyShortfall') : t('guest.weeklyRemaining') }}
+        </span>
+        <strong class="quick-pay__amount" :class="{ 'is-negative': remainingCents < 0 }">
+          {{ formatMoney(Math.abs(remainingCents)) }}
+        </strong>
+        <span class="quick-pay__pretax">{{ t('guest.pretaxTag') }}</span>
+        <p class="quick-pay__fine quick-pay__formula">
+          {{ t('guest.remainingFormula', { gross: formatMoney(quickGrossPayCents), rent: formatMoney(state.rentCents), living: formatMoney(state.livingCents) }) }}
+          <template v-if="costsAreExample">{{ t('guest.costExample') }}</template>
+        </p>
       </div>
       <p class="quick-pay__fine">
         {{ t('guest.estimateFine', { items: excludesText }) }}
@@ -185,18 +314,23 @@ const effectiveLabel = wage.effectiveDate.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '
       </p>
     </div>
 
-    <van-button type="primary" block round class="quick-pay__start" @click="emit('start')">
-      {{ t('guest.startScheduling') }}
-    </van-button>
-    <button type="button" class="quick-pay__link" @click="emit('import-payslip')">
-      {{ t('guest.importPayslip') }}
-    </button>
-    <p class="quick-pay__account">
-      {{ t('guest.savePrompt') }}
-      <button type="button" class="quick-pay__link quick-pay__link--inline" @click="emit('open-account')">
-        {{ t('guest.signUpFree') }}
+    <template v-if="!embedded">
+      <van-button v-if="!payReady" type="primary" block round class="quick-pay__start" @click="emit('start')">
+        {{ t('guest.startScheduling') }}
+      </van-button>
+      <button v-else type="button" class="quick-pay__link" @click="emit('start')">
+        {{ t('guest.setupSchedule') }}
       </button>
-    </p>
+      <button v-if="!payReady" type="button" class="quick-pay__link" @click="emit('import-payslip')">
+        {{ t('guest.importPayslip') }}
+      </button>
+      <p class="quick-pay__account">
+        {{ t('guest.savePrompt') }}
+        <button type="button" class="quick-pay__link quick-pay__link--inline" @click="emit('open-account')">
+          {{ t('guest.signUpFree') }}
+        </button>
+      </p>
+    </template>
   </section>
 </template>
 
@@ -211,6 +345,9 @@ const effectiveLabel = wage.effectiveDate.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '
   font-size: var(--font-title);
   line-height: 1.3;
   text-wrap: balance;
+}
+.quick-pay__title--small {
+  font-size: 18px;
 }
 .quick-pay__lede {
   margin: -4px 0 0;
@@ -307,6 +444,20 @@ const effectiveLabel = wage.effectiveDate.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '
   line-height: 1.1;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
+}
+.quick-pay__result--net {
+  padding-top: 12px;
+}
+.quick-pay__amount.is-negative {
+  color: var(--color-expense);
+}
+.quick-pay__pretax {
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+.quick-pay__formula {
+  flex-basis: 100%;
 }
 .quick-pay__reset {
   margin-left: auto;

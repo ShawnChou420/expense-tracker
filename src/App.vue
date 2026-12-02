@@ -763,7 +763,7 @@ async function saveWorkplace(workplace) {
 
 // 首頁「調整上下班時間」：不切換分頁，直接打開那天的當天面板並捲到時間欄位
 // （同一個面板、同一套薪資計算與未儲存提醒）
-async function openDayEditorFromHome(date) {
+async function openDayEditorFromHome(date, { focus = false } = {}) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) return
   if (date !== workDate.value) {
     if (!(await confirmLeaveDayEditor())) return
@@ -779,7 +779,11 @@ async function openDayEditorFromHome(date) {
   daySheetMode.value = 'edit'
   daySheetOpen.value = true
   // 等面板滑出後再捲動，避免動畫中捲動位置被重設
-  setTimeout(() => workInputSection.value?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 320)
+  setTimeout(() => {
+    workInputSection.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    // 訪客「算這一班能賺多少」：把焦點帶到上班時間欄位
+    if (focus) workInputSection.value?.querySelector('.time-text-field input')?.focus({ preventScroll: true })
+  }, 320)
 }
 
 // 關閉當天面板（×、點遮罩）前，有未儲存修改就先提醒；取消就留在面板

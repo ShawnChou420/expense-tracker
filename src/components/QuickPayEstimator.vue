@@ -24,7 +24,7 @@ defineProps({
   // 費率已確認後，開始設定改成次要連結（主要行動是「算這一班能賺多少」）
   payReady: { type: Boolean, default: false },
 })
-const emit = defineEmits(['start', 'import-payslip', 'open-account'])
+const emit = defineEmits(['start', 'import-payslip', 'open-account', 'use-living-budget'])
 const { t } = useI18n()
 // 與 QUICK_ESTIMATE_EXCLUDES 同順序的翻譯 key
 const EXCLUDE_KEYS = ['casualLoading', 'nightLoading', 'weekendHoliday', 'overtime', 'smoko', 'allowances', 'payg']
@@ -139,6 +139,13 @@ onMounted(() =>
     labelSlider(livingSlider.value, t('guest.livingPerWeek'), t('guest.weeklyAria', { amount: formatMoney(state.value.livingCents) }))
   }),
 )
+// 「用這個金額開始記帳」：只有按下才把試算中的生活費設為本週預算；生活費為零時不啟用
+const livingZeroHint = ref(false)
+function useLivingBudget() {
+  livingZeroHint.value = state.value.livingCents <= 0
+  if (livingZeroHint.value) return
+  emit('use-living-budget', state.value.livingCents)
+}
 const effectiveLabel = wage.effectiveDate.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$1/$2/$3')
 </script>
 
@@ -305,6 +312,13 @@ const effectiveLabel = wage.effectiveDate.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '
           <template v-if="costsAreExample">{{ t('guest.costExample') }}</template>
         </p>
       </div>
+      <div class="quick-pay__budget">
+        <van-button type="primary" plain block round icon="balance-o" @click="useLivingBudget">
+          {{ t('guest.useLivingBudget', { amount: formatMoney(state.livingCents) }) }}
+        </van-button>
+        <p v-if="livingZeroHint" class="quick-pay__hint is-error" role="alert">{{ t('guest.livingZero') }}</p>
+        <p v-else class="quick-pay__hint">{{ t('guest.useLivingBudgetHint') }}</p>
+      </div>
       <p class="quick-pay__fine">
         {{ t('guest.estimateFine', { items: excludesText }) }}
       </p>
@@ -458,6 +472,13 @@ const effectiveLabel = wage.effectiveDate.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '
 }
 .quick-pay__formula {
   flex-basis: 100%;
+}
+.quick-pay__budget {
+  display: grid;
+  gap: 8px;
+}
+.quick-pay__budget .quick-pay__hint {
+  margin: 0;
 }
 .quick-pay__reset {
   margin-left: auto;

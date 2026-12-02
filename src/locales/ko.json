@@ -117,7 +117,10 @@
     "closeCostEstimate": "계산 닫기",
     "firstShiftTitle": "시급 설정 완료! 이 근무로 얼마 벌까요?",
     "firstShiftBody": "날짜, 시작·종료, 휴식 시간을 입력하면 확인한 시급으로 계산하고 근무표에 추가할 수 있어요.",
-    "firstShiftCta": "이 근무 계산하기"
+    "firstShiftCta": "이 근무 계산하기",
+    "useLivingBudget": "{amount}로 기록 시작",
+    "useLivingBudgetHint": "계산한 주간 생활비를 이번 주 예산으로 설정하고 실제 지출을 기록해요. 렌트비는 자동으로 기록되지 않아요.",
+    "livingZero": "생활비가 0이면 예산을 켤 수 없어요. 금액을 먼저 입력하세요."
   },
   "dashboard": {
     "customize": "홈 화면 맞춤 설정",
@@ -983,6 +986,7 @@
       "LIFE": "생활 우선"
     },
     "modules": {
+      "weekly-budget": "이번 주 생활비",
       "weekly-pay": "이번 주 예상 급여",
       "latest-payslip": "최근 급여명세서",
       "today-shift": "오늘 근무",
@@ -1791,5 +1795,41 @@
     "oneTapNote": "iOS 26 이상이 필요합니다. 연결하면 새 키가 만들어지고 기존 키는 바로 사용할 수 없습니다.",
     "advancedTitle": "고급: 직접 설정",
     "advancedIntro": "iOS 17·18이거나 단축어를 직접 만들 때 사용합니다."
+  },
+  "weeklyBudget": {
+    "title": "이번 주 생활비",
+    "remaining": "이번 주 {amount} 남음",
+    "spentOfBudget": "사용 {spent} / 예산 {budget}",
+    "daily": "오늘 포함 {days}일 남음, 하루 약 {amount}",
+    "warning": "예산 한도에 가까워요",
+    "reached": "예산 한도에 도달했어요",
+    "over": "이번 주 {amount} 초과",
+    "excludesNote": "렌트비와 고정 요금은 제외돼요. AUD로 계산해요.",
+    "excludedDetail": "제외: 렌트비, 공과금, 휴대폰·인터넷, 헬스장, 보험, 대출, 투자 손실, 미지급 항목, 수입, 차비, 이체(신용카드 상환 포함).",
+    "setTitle": "주간 예산 설정",
+    "setBody": "장보기, 외식, 커피, 교통 등 일상 지출에 쓰는 매주 한도예요.",
+    "amountLabel": "주간 예산(AUD)",
+    "disable": "예산 끄기",
+    "edit": "예산 수정",
+    "addExpense": "지출 추가",
+    "viewDetails": "이번 주 내역 보기",
+    "hideDetails": "내역 닫기",
+    "noLines": "이번 주 예산에 포함된 지출이 아직 없어요.",
+    "needsReview": "확인 필요",
+    "loading": "이번 주 지출을 불러오는 중…",
+    "loadFailed": "이번 주 지출을 불러오지 못해 금액을 표시하지 않아요.",
+    "refreshFailed": "업데이트하지 못했어요. 마지막으로 불러온 금액이에요.",
+    "partial": "일부 거래를 불러오지 못해 금액이 정확하지 않을 수 있어요.",
+    "missingConversion": "환율이 없는 외화 지출 {count}건은 예산에 포함하지 않았어요.",
+    "reviewHint": "확인이 필요한 Apple Pay 지출 {count}건을 먼저 포함했어요. 외화 결제라면 장부 금액을 확인하세요.",
+    "rangeError": "0.01~1,000 사이 금액을 입력하세요",
+    "saved": "주간 예산을 저장했어요",
+    "disabled": "주간 예산을 껐어요",
+    "saveFailed": "예산을 저장하지 못했어요: {reason}",
+    "replaceTitle": "주간 예산을 바꿀까요?",
+    "replaceMessage": "현재 주간 예산은 {old}예요. {next}로 바꿀까요?",
+    "errors": {
+      "range": "주간 예산은 0.01~1,000 AUD 사이여야 해요"
+    }
   }
 }

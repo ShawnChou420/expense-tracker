@@ -117,7 +117,10 @@
     "closeCostEstimate": "試算を閉じる",
     "firstShiftTitle": "時給を設定しました。このシフトでいくら稼げる？",
     "firstShiftBody": "日付・開始・終了・休憩を入力すると、確認済みの時給で試算し、シフトに追加できます。",
-    "firstShiftCta": "このシフトを試算"
+    "firstShiftCta": "このシフトを試算",
+    "useLivingBudget": "{amount} で記録を始める",
+    "useLivingBudgetHint": "試算した週の生活費を今週の予算に設定し、実際の支出を記録します。家賃は自動で記録されません。",
+    "livingZero": "生活費が 0 では予算を有効にできません。金額を入力してください。"
   },
   "dashboard": {
     "customize": "ホームをカスタマイズ",
@@ -983,6 +986,7 @@
       "LIFE": "生活優先"
     },
     "modules": {
+      "weekly-budget": "今週の生活費",
       "weekly-pay": "今週の予測給与",
       "latest-payslip": "最新の給与明細",
       "today-shift": "今日のシフト",
@@ -1791,5 +1795,41 @@
     "oneTapNote": "iOS 26 以上が必要です。連携すると新しいキーが作られ、古いキーはすぐに使えなくなります。",
     "advancedTitle": "詳細：手動で設定",
     "advancedIntro": "iOS 17・18、または自分でショートカットを作る場合に使います。"
+  },
+  "weeklyBudget": {
+    "title": "今週の生活費",
+    "remaining": "今週あと {amount} 使えます",
+    "spentOfBudget": "使用 {spent} ／ 予算 {budget}",
+    "daily": "今日を含めて残り {days} 日、1日あたり {amount}",
+    "warning": "予算の上限に近づいています",
+    "reached": "予算の上限に達しました",
+    "over": "今週 {amount} の予算オーバー",
+    "excludesNote": "家賃と固定費は含みません。AUD で計算します。",
+    "excludedDetail": "対象外：家賃、光熱費、携帯・ネット、ジム、保険、ローン、投資損失、未払いの項目、収入、送迎代、振替（クレジットカードの返済を含む）。",
+    "setTitle": "週の予算を設定",
+    "setBody": "食料品、外食、コーヒー、交通など日常の支出に使う、毎週の上限です。",
+    "amountLabel": "週の予算（AUD）",
+    "disable": "予算をオフにする",
+    "edit": "予算を編集",
+    "addExpense": "支出を追加",
+    "viewDetails": "今週の明細を見る",
+    "hideDetails": "明細を閉じる",
+    "noLines": "今週、予算に含まれる支出はまだありません。",
+    "needsReview": "要確認",
+    "loading": "今週の支出を読み込み中…",
+    "loadFailed": "今週の支出を読み込めないため、金額を表示していません。",
+    "refreshFailed": "更新できませんでした。前回読み込んだ金額を表示しています。",
+    "partial": "一部の取引を読み込めなかったため、金額が不完全な可能性があります。",
+    "missingConversion": "為替レートのない外貨支出が {count} 件あり、予算に含めていません。",
+    "reviewHint": "要確認の Apple Pay 支出 {count} 件を先に計上しています。外貨の場合は帳簿の金額を確認してください。",
+    "rangeError": "0.01〜1,000 の金額を入力してください",
+    "saved": "週の予算を保存しました",
+    "disabled": "週の予算をオフにしました",
+    "saveFailed": "予算を保存できませんでした：{reason}",
+    "replaceTitle": "週の予算を変更しますか？",
+    "replaceMessage": "現在の週の予算は {old} です。{next} に変更しますか？",
+    "errors": {
+      "range": "週の予算は 0.01〜1,000 AUD で入力してください"
+    }
   }
 }

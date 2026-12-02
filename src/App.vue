@@ -297,6 +297,11 @@ async function handleQuickAction(action) {
   else tripTrackerRef.value?.openTripForm()
 }
 
+// 首頁週預算明細點到外幣等手動交易：開原本的交易表單（不切換分頁）
+function openHomeEntry(entry) {
+  if (entry) openEntrySheet(entry.type, entry)
+}
+
 function openAccount() {
   if (authToken.value) accountSheetOpen.value = true
   else authPanelOpen.value = true
@@ -364,7 +369,7 @@ async function handleSignedIn() {
     const memberHasPaySetup =
       Boolean(memberProfile) || inferLegacyWorkProfile(existingRates).payStatus !== PAY_STATUS.NOT_CONFIGURED
     const hasGuestData = guestWork.length || guestLedger.passengers.length || guestLedger.trips.length ||
-      guestLedger.expenses.length || (memberEntries && guestLedger.entries.length) || guestSettings.savingGoal || guestSettings.workDayTarget || guestBlackouts.length || (memberShopping && guestShopping.length) ||
+      guestLedger.expenses.length || (memberEntries && guestLedger.entries.length) || guestSettings.savingGoal || guestSettings.workDayTarget || (guestSettings.weeklyBudgetCents && memberSettings.weeklyBudgetCents == null) || guestBlackouts.length || (memberShopping && guestShopping.length) ||
       (guestVisa && memberVisa === null) || (guestNotices.length && memberNotices) ||
       guestWorkSetup.payslips.length || (guestHasPaySetup && !memberHasPaySetup)
     // 有匯入訪客資料時，下面要重新讀取；沒有匯入就直接重用剛讀到的資料，不重複請求
@@ -409,6 +414,9 @@ async function handleSignedIn() {
         }
         if (guestSettings.savingGoal && !memberSettings.savingGoal) await dashboardSettingsRepository.saveSavingGoal(guestSettings.savingGoal)
         if (guestSettings.workDayTarget && !memberSettings.workDayTarget) await dashboardSettingsRepository.saveWorkDayTarget(guestSettings.workDayTarget)
+        // 週預算：伺服器只在會員尚未設定時寫入，避免覆寫另一台裝置同時設定的金額
+        if (guestSettings.weeklyBudgetCents && memberSettings.weeklyBudgetCents == null)
+          await dashboardSettingsRepository.saveWeeklyBudget(guestSettings.weeklyBudgetCents, { ifEmpty: true })
         // 會員還沒有自己的工作設定時，才把訪客剛完成的設定與費率帶過去（不覆蓋會員既有設定）
         if (guestHasPaySetup && !memberHasPaySetup) {
           await apiRequest('/salary-rates', {
@@ -1759,6 +1767,9 @@ const markDesignatedWorkDate = ({ date, marked }) => {
       @open-account="openAccount"
       @quick-action="handleQuickAction"
       @adjust-shift="openDayEditorFromHome"
+      @add-expense="(date) => expenseTrackerRef?.openForm(undefined, { date })"
+      @open-expense="(sourceId) => expenseTrackerRef?.openForm({ sourceId })"
+      @open-entry="openHomeEntry"
       @import-payslip="payslipImportOpen = true"
       @work-setup="openWorkSetup($event)"
     />

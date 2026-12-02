@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest'
+import { authorizationHeader, isAppleMobile, maskKey } from '../src/domain/quickEntry.js'
+import { createExpense, getExpensesNeedingReview } from '../src/domain/expenses.js'
+
+describe('Apple Pay 自動記帳', () => {
+  it('builds the shortcut header', () => {
+    expect(authorizationHeader(' qe_abc ')).toBe('Bearer qe_abc')
+  })
+
+  it('detects iPhone', () => {
+    expect(isAppleMobile('Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X)')).toBe(true)
+    expect(isAppleMobile('Mozilla/5.0 (Linux; Android 15; SM-F766B)')).toBe(false)
+  })
+
+  it('masks the key', () => {
+    expect(maskKey('qe_AbCd')).toBe('qe_AbCd••••••••')
+    expect(maskKey('')).toBe('')
+  })
+
+  it('keeps Apple Pay fields until the expense is confirmed', () => {
+    const pending = createExpense({
+      id: 'applepay-1',
+      date: '2026-12-02',
+      group: 'FOOD',
+      category: 'GROCERIES',
+      amountCents: 1250,
+      status: 'PAID',
+      source: 'APPLE_PAY',
+      merchant: 'Woolworths',
+      card: 'CommBank',
+      needsReview: true,
+    })
+    expect(pending).toMatchObject({
+      source: 'APPLE_PAY',
+      merchant: 'Woolworths',
+      needsReview: true,
+    })
+    const confirmed = createExpense({ ...pending, needsReview: false })
+    expect(confirmed.needsReview).toBeUndefined()
+    expect(confirmed.source).toBe('APPLE_PAY')
+    const manual = createExpense({ ...pending, id: 'x', source: undefined, needsReview: undefined })
+    expect(getExpensesNeedingReview([manual, confirmed, pending]).map((e) => e.id)).toEqual([
+      'applepay-1',
+    ])
+  })
+
+  it('lists pending expenses newest first across weeks', () => {
+    const make = (id, date) =>
+      createExpense({
+        id,
+        date,
+        group: 'OTHER',
+        category: 'OTHER',
+        amountCents: 100,
+        status: 'PAID',
+        needsReview: true,
+      })
+    expect(
+      getExpensesNeedingReview([make('a', '2026-11-01'), make('b', '2026-12-02')]).map((e) => e.id),
+    ).toEqual(['b', 'a'])
+  })
+})

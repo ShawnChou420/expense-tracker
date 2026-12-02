@@ -135,7 +135,19 @@ export function createExpense(input) {
     paidDates,
     createdAt: input.createdAt || new Date().toISOString(),
     updatedAt: new Date().toISOString(),
+    // Apple Pay 自動記帳（iPhone 捷徑）帶來的欄位：編輯或確認後 needsReview 會變成 false
+    ...(input.source ? { source: String(input.source) } : {}),
+    ...(input.merchant ? { merchant: String(input.merchant) } : {}),
+    ...(input.card ? { card: String(input.card) } : {}),
+    ...(input.needsReview ? { needsReview: true } : {}),
   }
+}
+
+/** 自動記帳進來、還沒確認的支出（不限週次），新的在前 */
+export function getExpensesNeedingReview(expenses) {
+  return expenses
+    .filter((expense) => expense.needsReview === true)
+    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
 }
 
 function occurrenceDate(expense, index) {

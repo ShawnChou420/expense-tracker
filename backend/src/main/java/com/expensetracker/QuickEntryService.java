@@ -1,0 +1,185 @@
+package com.expensetracker;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.time.Instant;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+/**
+ * Apple Pay 自動記帳（iPhone 捷徑）。
+ *
+ * <p>快速記帳金鑰和登入 session 完全分開：金鑰只能呼叫 POST /api/quick-expense 新增一筆支出，
+ * 不會被 TokenFilter 當成登入（格式不同），拿去打其他 API 一律 401。原文只在產生時回傳一次，資料庫只存 SHA-256。
+ */
+@Service
+public class QuickEntryService {
+    static final String PREFIX = "qe_";
+    private static final Pattern TOKEN = Pattern.compile("qe_[A-Za-z0-9]{32}");
+    private static final String ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    private static final SecureRandom RANDOM = new SecureRandom();
+    /** 每把金鑰每分鐘最多幾次（捷徑正常一筆付款只會送一次） */
+    static final int RATE_PER_MINUTE = 10;
+
+    private final JdbcTemplate db;
+    private final Map<String, long[]> rate = new ConcurrentHashMap<>();
+
+    QuickEntryService(JdbcTemplate db) {
+        this.db = db;
+    }
+
+    record IssuedKey(String token, String prefix) {}
+
+    /** 產生新金鑰；同一位會員同時只有一把有效金鑰，舊的立即停用。 */
+    @Transactional
+    IssuedKey issue(long userSeq) {
+        db.update("UPDATE quick_entry_token SET revoked_at = now() WHERE user_seq = ? AND revoked_at IS NULL", userSeq);
+        StringBuilder builder = new StringBuilder(PREFIX);
+        for (int i = 0; i < 32; i++) builder.append(ALPHABET.charAt(RANDOM.nextInt(ALPHABET.length())));
+        String token = builder.toString();
+        String prefix = token.substring(0, 7);
+        db.update("INSERT INTO quick_entry_token(user_seq, token_hash, token_prefix) VALUES (?, ?, ?)",
+            userSeq, hash(token), prefix);
+        return new IssuedKey(token, prefix);
+    }
+
+    /** 目前有效金鑰的摘要（不含金鑰本身） */
+    Map<String, Object> status(long userSeq) {
+        List<Map<String, Object>> rows = db.query("""
+            SELECT token_prefix, created_at, last_used_at FROM quick_entry_token
+            WHERE user_seq = ? AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1
+            """, (rs, row) -> {
+                var map = new java.util.LinkedHashMap<String, Object>();
+                map.put("active", true);
+                map.put("prefix", rs.getString("token_prefix"));
+                map.put("createdAt", rs.getTimestamp("created_at").toInstant().toString());
+                var used = rs.getTimestamp("last_used_at");
+                map.put("lastUsedAt", used == null ? null : used.toInstant().toString());
+                return (Map<String, Object>) map;
+            }, userSeq);
+        return rows.isEmpty() ? Map.of("active", false) : rows.get(0);
+    }
+
+    void revoke(long userSeq) {
+        db.update("UPDATE quick_entry_token SET revoked_at = now() WHERE user_seq = ? AND revoked_at IS NULL", userSeq);
+    }
+
+    /** 由 Authorization 標頭找出會員；金鑰格式不對、已停用或帳號停用都回 401。 */
+    long userFor(String authorization) {
+        String token = authorization != null && authorization.regionMatches(true, 0, "Bearer ", 0, 7)
+            ? authorization.substring(7).trim() : "";
+        if (!TOKEN.matcher(token).matches())
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "快速記帳金鑰無效");
+        String tokenHash = hash(token);
+        throttle(tokenHash);
+        List<Long> users = db.query("""
+            SELECT t.user_seq FROM quick_entry_token t JOIN user_info u ON u.seq = t.user_seq
+            WHERE t.token_hash = ? AND t.revoked_at IS NULL AND u.account_status = 'ACTIVE'
+            """, (rs, row) -> rs.getLong(1), tokenHash);
+        if (users.isEmpty()) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "快速記帳金鑰無效或已停用");
+        db.update("UPDATE quick_entry_token SET last_used_at = now() WHERE token_hash = ?", tokenHash);
+        return users.get(0);
+    }
+
+    private void throttle(String tokenHash) {
+        long minute = Instant.now().getEpochSecond() / 60;
+        long[] window = rate.compute(tokenHash, (key, old) ->
+            old == null || old[0] != minute ? new long[] { minute, 1 } : new long[] { minute, old[1] + 1 });
+        if (window[1] > RATE_PER_MINUTE)
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "記帳太頻繁，請稍後再試");
+        if (rate.size() > 10_000) rate.entrySet().removeIf(entry -> entry.getValue()[0] != minute);
+    }
+
+    static String hash(String token) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                .digest(token.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception exception) {
+            throw new IllegalStateException("SHA-256 unavailable", exception);
+        }
+    }
+
+    // ---- 解析捷徑送來的資料（純函式，方便測試） ----
+
+    private static final Pattern FOREIGN = Pattern.compile(
+        "(US|NZ|HK|SG|CA|NT)\\$|€|£|¥|₩|\\b(USD|NZD|EUR|GBP|JPY|TWD|HKD|SGD|CAD|KRW|CNY|RMB)\\b",
+        Pattern.CASE_INSENSITIVE);
+
+    /** 看起來不是澳幣（例如 US$、€、JPY），需要使用者確認金額。 */
+    static boolean looksForeign(Object amount) {
+        return amount instanceof String text && FOREIGN.matcher(text).find();
+    }
+
+    /**
+     * 金額轉成整數 cents：接受 12.5、"$12.50"、"A$1,234.00"、"AU$ 9"、"12.50 AUD"。
+     * 負數、0、超過 99,999.99 或看不懂都回 400。
+     */
+    static long parseAmountCents(Object value) {
+        String text = value == null ? "" : String.valueOf(value).trim();
+        String cleaned = text.replaceAll("(?i)\\b(AUD|USD|NZD|EUR|GBP|JPY|TWD|HKD|SGD|CAD)\\b", "")
+            .replaceAll("[A-Za-z$€£¥₩\\s,\\u00A0]", "");
+        if (!cleaned.matches("\\d{1,5}(\\.\\d{1,2})?|\\d{1,5}\\.\\d{3,}"))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "看不懂金額：" + abbreviate(text, 30));
+        long cents = new BigDecimal(cleaned).multiply(BigDecimal.valueOf(100))
+            .setScale(0, RoundingMode.HALF_UP).longValueExact();
+        if (cents <= 0 || cents > 9_999_999)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "金額必須大於 0 且不超過 99,999.99");
+        return cents;
+    }
+
+    /** 依商家名稱猜分類，回傳 {group, category}（對應前端 EXPENSE_GROUPS）；認不得就是其他。 */
+    static String[] categorize(String merchant) {
+        String name = merchant == null ? "" : merchant.toLowerCase(Locale.ROOT);
+        if (matches(name, "woolworths", "woolies", "coles", "aldi", "iga", "foodworks", "harris farm", "costco", "spudshed"))
+            return new String[] { "FOOD", "GROCERIES" };
+        if (matches(name, "bp", "ampol", "shell", "7-eleven", "7 eleven", "caltex", "metro petroleum", "united petroleum",
+            "puma energy", "liberty", "speedway", "eg fuel", "mobil"))
+            return new String[] { "TRANSPORT", "FUEL" };
+        if (matches(name, "cafe", "café", "coffee", "starbucks", "gloria jean", "zarraffa", "muzz buzz"))
+            return new String[] { "FOOD", "COFFEE" };
+        if (matches(name, "mcdonald", "kfc", "subway", "hungry jack", "domino", "pizza", "grill'd", "guzman",
+            "red rooster", "oporto", "nando", "sushi", "restaurant", "kebab", "bakery", "noodle"))
+            return new String[] { "FOOD", "DINING" };
+        if (matches(name, "kmart", "big w", "target", "jb hi-fi", "jb hifi", "bunnings", "officeworks", "chemist warehouse",
+            "priceline", "amazon", "temu", "shein"))
+            return new String[] { "LIFE", "SHOPPING" };
+        if (matches(name, "transport for nsw", "opal", "uber", "didi", "ola ", "translink", "myki", "nsw trainlink"))
+            return new String[] { "TRANSPORT", "TRANSIT" };
+        if (matches(name, "telstra", "optus", "vodafone", "boost mobile", "amaysim", "lebara"))
+            return new String[] { "LIFE", "PHONE" };
+        if (matches(name, "anytime fitness", "snap fitness", "plus fitness", "jetts", "fitness first", "gym"))
+            return new String[] { "LIFE", "FITNESS" };
+        return new String[] { "OTHER", "OTHER" };
+    }
+
+    private static boolean matches(String name, String... keywords) {
+        for (String keyword : keywords) {
+            // 短關鍵字（bp、iga）要是獨立的字，避免誤判（例如 "bpm"）
+            if (keyword.length() <= 3) {
+                if (Pattern.compile("(^|[^a-z])" + Pattern.quote(keyword) + "([^a-z]|$)").matcher(name).find()) return true;
+            } else if (name.contains(keyword)) return true;
+        }
+        return false;
+    }
+
+    static String clean(Object value, int max) {
+        String text = value == null ? "" : String.valueOf(value).replaceAll("[\\p{Cntrl}]", " ").replaceAll("\\s+", " ").trim();
+        return abbreviate(text, max);
+    }
+
+    private static String abbreviate(String text, int max) {
+        return text.length() <= max ? text : text.substring(0, max);
+    }
+}

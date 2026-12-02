@@ -4,6 +4,7 @@ import { showConfirmDialog, showToast } from 'vant'
 import { useI18n } from 'vue-i18n'
 import { localizeMessage } from '../i18n/messages.js'
 import LanguageSwitcher from './LanguageSwitcher.vue'
+import QuickEntrySetup from './QuickEntrySetup.vue'
 import { accountRepository } from '../repositories/accountRepository.js'
 import { passwordChecks } from '../domain/password.js'
 import {
@@ -236,6 +237,8 @@ async function deleteAccount() {
             >
           </form>
         </section>
+
+        <QuickEntrySetup />
       </template>
 
       <section class="account-card-block" aria-labelledby="account-language-title">

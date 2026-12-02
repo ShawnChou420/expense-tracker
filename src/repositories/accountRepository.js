@@ -33,4 +33,18 @@ export const accountRepository = {
     requireMember()
     return apiRequest('/account/delete', { method: 'POST', body: { password } })
   },
+  /** Apple Pay 自動記帳：目前金鑰狀態（不含金鑰本身） */
+  async quickEntryStatus() {
+    requireMember()
+    return apiRequest('/quick-entry-token')
+  },
+  /** 產生新金鑰（舊的立即停用）；完整金鑰只在這次回傳 */
+  async issueQuickEntryKey() {
+    requireMember()
+    return apiRequest('/quick-entry-token', { method: 'POST' })
+  },
+  async revokeQuickEntryKey() {
+    requireMember()
+    return apiRequest('/quick-entry-token', { method: 'DELETE' })
+  },
 }

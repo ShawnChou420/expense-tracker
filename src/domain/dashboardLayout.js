@@ -11,6 +11,7 @@
 
 /** 全部模組（順序即「其餘模組」的預設順序） */
 export const DASHBOARD_MODULES = [
+  { id: 'weekly-budget', label: '本週生活費' },
   { id: 'weekly-pay', label: '本週預估薪資' },
   { id: 'latest-payslip', label: '最近一期薪資單' },
   { id: 'today-shift', label: '今日班表' },
@@ -38,6 +39,7 @@ export const DASHBOARD_MODES = [
  */
 const PRESETS = {
   PAY: [
+    'weekly-budget',
     'weekly-pay',
     'today-shift',
     'quick-actions',
@@ -48,6 +50,7 @@ const PRESETS = {
     'advanced',
   ],
   LIFE: [
+    'weekly-budget',
     'today-shift',
     'today-tasks',
     'daily-quote',
@@ -61,6 +64,8 @@ const PRESETS = {
 }
 
 const KNOWN = new Set(DASHBOARD_MODULES.map((module) => module.id))
+/** 之後新增、要顯眼出現的模組：舊的已儲存版面沒有它時，放在最前面並顯示（其餘模組維持原順序） */
+const PROMOTED_NEW_MODULES = ['weekly-budget']
 
 /** @param {unknown} mode @returns {DashboardMode} */
 function asMode(mode) {
@@ -107,6 +112,12 @@ export function normalizeLayout(saved) {
     modules.push({ id, visible: item.visible === true })
   }
   const defaults = getDefaultLayout(mode)
+  const promoted = PROMOTED_NEW_MODULES.filter((id) => !seen.has(id)).map((id) => ({
+    id,
+    visible: true,
+  }))
+  for (const module of promoted) seen.add(module.id)
+  modules.unshift(...promoted)
   for (const module of defaults.modules) if (!seen.has(module.id)) modules.push({ ...module })
   return { mode, modules }
 }

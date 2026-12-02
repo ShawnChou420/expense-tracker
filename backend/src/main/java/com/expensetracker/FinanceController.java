@@ -117,8 +117,8 @@ public class FinanceController {
         long owner = LedgerController.owner(auth);
         Map<String, Object> result = new HashMap<>();
         var preferences = db.query(
-            "SELECT display_currency, work_day_target, dashboard_layout::text, language FROM user_preferences WHERE user_seq=?",
-            (rs, row) -> new Object[] { rs.getString(1), rs.getObject(2), rs.getString(3), rs.getString(4) }, owner);
+            "SELECT display_currency, work_day_target, dashboard_layout::text, language, weekly_budget_cents FROM user_preferences WHERE user_seq=?",
+            (rs, row) -> new Object[] { rs.getString(1), rs.getObject(2), rs.getString(3), rs.getString(4), rs.getObject(5) }, owner);
         result.put("displayCurrency", preferences.isEmpty() ? "AUD" : ((String) preferences.get(0)[0]).trim());
         result.put("workDayTarget", preferences.isEmpty() ? null : preferences.get(0)[1]);
         // 首頁自訂：NULL＝沿用系統預設
@@ -126,6 +126,9 @@ public class FinanceController {
         result.put("dashboardLayout", layout == null ? null : json.readValue(layout, Map.class));
         // 介面語言：NULL＝尚未選擇，由前端沿用瀏覽器或本機設定
         result.put("language", preferences.isEmpty() ? null : preferences.get(0)[3]);
+        // 每週生活費預算（AUD cents）：NULL＝尚未設定或已停用
+        result.put("weeklyBudgetCents", preferences.isEmpty() || preferences.get(0)[4] == null ? null
+            : ((Number) preferences.get(0)[4]).longValue());
         var goals = db.query("""
             SELECT name, target_cents, initial_cents, start_date, end_date FROM saving_goal
             WHERE user_seq=?
@@ -181,6 +184,50 @@ public class FinanceController {
               updated_at=now()
             """, LedgerController.owner(auth), json.writeValueAsString(layout));
         return layout;
+    }
+
+    static final long WEEKLY_BUDGET_MAX_CENTS = 100_000;
+
+    /** 週預算金額：null＝停用；否則必須是 1 到 A$1,000 的整數 cents */
+    static Long weeklyBudget(Object raw) {
+        if (raw == null) return null;
+        long value = LedgerController.cents(raw, false);
+        if (value <= 0 || value > WEEKLY_BUDGET_MAX_CENTS)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "週預算需介於 A$0.01 與 A$1,000");
+        return value;
+    }
+
+    /**
+     * 每週生活費預算。mode=IF_EMPTY 用在訪客資料匯入：只有在會員尚未設定時才寫入，
+     * 由資料庫原子判斷，避免覆寫另一台裝置同時設定的金額。回傳實際保存的值。
+     */
+    @PutMapping("/dashboard-settings/weekly-budget")
+    Map<String, Object> saveWeeklyBudget(Authentication auth, @RequestBody Map<String, Object> body) {
+        long owner = LedgerController.owner(auth);
+        Long value = weeklyBudget(body.get("weeklyBudgetCents"));
+        boolean ifEmpty = "IF_EMPTY".equals(body.get("mode"));
+        if (ifEmpty && value == null)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "匯入預算需要金額");
+        if (ifEmpty) {
+            db.update("""
+                INSERT INTO user_preferences(user_seq, weekly_budget_cents) VALUES (?, ?)
+                ON CONFLICT (user_seq) DO UPDATE SET weekly_budget_cents=EXCLUDED.weekly_budget_cents,
+                  updated_at=now()
+                WHERE user_preferences.weekly_budget_cents IS NULL
+                """, owner, value);
+        } else {
+            db.update("""
+                INSERT INTO user_preferences(user_seq, weekly_budget_cents) VALUES (?, ?)
+                ON CONFLICT (user_seq) DO UPDATE SET weekly_budget_cents=EXCLUDED.weekly_budget_cents,
+                  updated_at=now()
+                """, owner, value);
+        }
+        var stored = db.query("SELECT weekly_budget_cents FROM user_preferences WHERE user_seq=?",
+            (rs, row) -> rs.getObject(1), owner);
+        Object saved = stored.isEmpty() ? null : stored.get(0);
+        Map<String, Object> result = new HashMap<>();
+        result.put("weeklyBudgetCents", saved == null ? null : ((Number) saved).longValue());
+        return result;
     }
 
     @PutMapping("/dashboard-settings/work-day-target")

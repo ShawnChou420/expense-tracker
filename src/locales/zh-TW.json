@@ -117,7 +117,10 @@
     "closeCostEstimate": "收起試算",
     "firstShiftTitle": "費率設定好了，算這一班能賺多少？",
     "firstShiftBody": "輸入日期、上下班與休息時間，用你確認的費率試算，存下後加入班表。",
-    "firstShiftCta": "算這一班能賺多少"
+    "firstShiftCta": "算這一班能賺多少",
+    "useLivingBudget": "用 {amount} 開始記帳",
+    "useLivingBudgetHint": "把試算的每週生活費設為本週預算，接著記一筆實際支出。房租不會自動記帳。",
+    "livingZero": "生活費為 0 時無法啟用預算，請先輸入有效金額。"
   },
   "dashboard": {
     "customize": "自訂首頁",
@@ -983,6 +986,7 @@
       "LIFE": "生活優先"
     },
     "modules": {
+      "weekly-budget": "本週生活費",
       "weekly-pay": "本週預估薪資",
       "latest-payslip": "最近一期薪資單",
       "today-shift": "今日班表",
@@ -1791,5 +1795,41 @@
     "oneTapNote": "需要 iOS 26 以上。連結後會產生新的金鑰，舊的立即失效。",
     "advancedTitle": "進階：手動設定",
     "advancedIntro": "iOS 17、18，或想自己建立捷徑時使用。"
+  },
+  "weeklyBudget": {
+    "title": "本週生活費",
+    "remaining": "本週還能花 {amount}",
+    "spentOfBudget": "已花 {spent} ／ 預算 {budget}",
+    "daily": "含今天剩 {days} 天，平均每天可花 {amount}",
+    "warning": "接近預算上限",
+    "reached": "已達預算上限",
+    "over": "本週超支 {amount}",
+    "excludesNote": "生活費預算不含房租和固定帳單，以 AUD 計算。",
+    "excludedDetail": "不計入：房租、水電瓦斯、手機網路、健身房、保險、貸款、投資虧損，以及未付款項目、收入、車資與轉帳（含信用卡還款）。",
+    "setTitle": "設定每週預算",
+    "setBody": "每週重複使用的生活費上限，只算採買、外食、咖啡、交通等日常支出。",
+    "amountLabel": "每週預算（AUD）",
+    "disable": "停用預算",
+    "edit": "編輯預算",
+    "addExpense": "新增支出",
+    "viewDetails": "查看本週明細",
+    "hideDetails": "收起明細",
+    "noLines": "本週還沒有計入預算的支出。",
+    "needsReview": "待確認",
+    "loading": "正在讀取本週支出…",
+    "loadFailed": "讀不到本週支出，金額暫不顯示。",
+    "refreshFailed": "更新失敗，顯示的是上次讀到的金額。",
+    "partial": "部分交易讀取失敗，金額可能不完整。",
+    "missingConversion": "有 {count} 筆外幣支出缺匯率，未納入預算。",
+    "reviewHint": "{count} 筆 Apple Pay 支出待確認，已先計入；若是外幣消費，請核對帳本金額。",
+    "rangeError": "請輸入 0.01 到 1,000 之間的金額",
+    "saved": "已儲存每週預算",
+    "disabled": "已停用每週預算",
+    "saveFailed": "預算未儲存：{reason}",
+    "replaceTitle": "更改每週預算？",
+    "replaceMessage": "目前每週預算是 {old}，要改成 {next} 嗎？",
+    "errors": {
+      "range": "週預算需介於 0.01 到 1,000 澳幣"
+    }
   }
 }

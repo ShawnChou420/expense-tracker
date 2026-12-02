@@ -185,7 +185,13 @@ async function saveExpense() {
               ...(form.value.status === 'PAID' ? [form.value.date] : []),
             ],
     })
-    await repository.save(authToken.value ? { ...record, paidAt: form.value.paidAt } : record)
+    // 單次已付款支出保留手動輸入的付款日（訪客也保留，週預算依付款日計算）
+    const singlePaid = record.frequency === 'NONE' && record.status === 'PAID'
+    await repository.save(
+      authToken.value || singlePaid
+        ? { ...record, paidAt: form.value.paidAt || record.date }
+        : record,
+    )
     expenses.value = await repository.list()
     selectedDate.value = record.date
     filter.value = 'ALL'
@@ -501,6 +507,7 @@ defineExpose({ openForm })
 
     <van-popup
       v-model:show="showForm"
+      teleport="body"
       position="bottom"
       round
       safe-area-inset-bottom
@@ -684,7 +691,13 @@ defineExpose({ openForm })
         </div>
       </form>
     </van-popup>
-    <van-popup v-model:show="showPaymentForm" position="bottom" round safe-area-inset-bottom>
+    <van-popup
+      v-model:show="showPaymentForm"
+      teleport="body"
+      position="bottom"
+      round
+      safe-area-inset-bottom
+    >
       <form class="sheet-form" @submit.prevent="savePayment">
         <div class="sheet-header">
           <h2>{{ t('expenses.markPayment') }}</h2>

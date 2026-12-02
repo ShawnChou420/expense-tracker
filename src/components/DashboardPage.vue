@@ -31,6 +31,8 @@ import {
 import DashboardCustomizeSheet from './DashboardCustomizeSheet.vue'
 import QuickPayEstimator from './QuickPayEstimator.vue'
 import { getGuestNextStep } from '../domain/quickEstimate.js'
+import WeeklyBudgetCard from './WeeklyBudgetCard.vue'
+import { getBudgetLines, summarizeWeeklyBudget } from '../domain/weeklyBudget.js'
 import {
   getEstimatedWeekBalance,
   getPendingFareSummary,
@@ -90,6 +92,9 @@ const emit = defineEmits([
   'open-account',
   'quick-action',
   'adjust-shift',
+  'add-expense',
+  'open-expense',
+  'open-entry',
   'import-payslip',
   'work-setup',
   'visa-setup',
@@ -378,22 +383,41 @@ async function removeSalary(deposit) {
 
 async function refreshLedger() {
   const identity = authToken.value
+  let entriesFailed = false
   const [nextTrips, nextExpenses, nextDeposits, nextEntries] = await Promise.all([
     tripRepository.list(),
     expenseRepository.list(),
     salaryDepositRepository.list(),
-    financialEntryRepository.list().catch(() => []),
+    financialEntryRepository.list().catch(() => {
+      entriesFailed = true
+      return []
+    }),
   ])
   if (identity !== authToken.value) return
+  budgetPartial.value = entriesFailed
   trips.value = nextTrips
   expenses.value = nextExpenses
   salaryDeposits.value = nextDeposits
   entries.value = nextEntries || []
 }
+// 同時有多個讀取時，只採用最新一次的結果（快速切頁、登出、切帳號時舊回應不覆蓋）
+let dashboardLoadSeq = 0
 async function refreshDashboardData() {
   const identity = authToken.value
-  await refreshLedger()
-  const settings = await dashboardSettingsRepository.getSettings()
+  const current = ++dashboardLoadSeq
+  let settings
+  try {
+    await refreshLedger()
+    settings = await dashboardSettingsRepository.getSettings()
+  } catch (error) {
+    if (identity === authToken.value && current === dashboardLoadSeq) budgetRefreshFailed.value = true
+    throw error
+  }
+  if (identity === authToken.value && current === dashboardLoadSeq) {
+    weeklyBudgetCents.value = settings.weeklyBudgetCents ?? null
+    budgetLoaded.value = true
+    budgetRefreshFailed.value = false
+  }
   if (identity === authToken.value) {
     savingGoal.value = settings.savingGoal
     workDayTarget.value = settings.workDayTarget
@@ -428,8 +452,86 @@ const guestEstimatorOpen = ref(false)
 function startFirstShift() {
   emit('adjust-shift', liveToday.value, { focus: true })
 }
+// --- 本週生活費預算 ---
+/** null＝尚未設定或已停用 */
+const weeklyBudgetCents = ref(/** @type {number | null} */ (null))
+const budgetLoaded = ref(false)
+const budgetRefreshFailed = ref(false)
+const budgetPartial = ref(false)
+const budgetRange = computed(() => getWeekRange(liveToday.value))
+const budgetData = computed(() =>
+  getBudgetLines({ expenses: expenses.value, entries: entries.value, range: budgetRange.value }),
+)
+const budgetSummary = computed(() =>
+  weeklyBudgetCents.value === null || !budgetRange.value
+    ? null
+    : summarizeWeeklyBudget({
+        budgetCents: weeklyBudgetCents.value,
+        lines: budgetData.value.lines,
+        today: liveToday.value,
+        range: budgetRange.value,
+      }),
+)
+// 會員一律顯示（尚未設定時顯示設定入口）；訪客啟用預算後才顯示
+const budgetCardEligible = computed(() => Boolean(authToken.value) || weeklyBudgetCents.value !== null)
+async function saveWeeklyBudget(/** @type {number | null} */ cents) {
+  const identity = authToken.value
+  try {
+    const saved = await dashboardSettingsRepository.saveWeeklyBudget(cents)
+    if (identity !== authToken.value) return saved
+    weeklyBudgetCents.value = saved
+    showToast(saved === null ? t('weeklyBudget.disabled') : t('weeklyBudget.saved'))
+    return saved
+  } catch (error) {
+    showToast(t('weeklyBudget.saveFailed', { reason: error instanceof Error ? error.message : t('dashboard.tryLater') }))
+    throw error
+  }
+}
+function retryBudget() {
+  refreshDashboardData().catch((error) => showToast(error.message))
+}
+function openBudgetLine(/** @type {import('../domain/weeklyBudget.js').BudgetLine} */ line) {
+  if (line.sourceType === 'FINANCIAL_ENTRY') {
+    const entry = entries.value.find((item) => String(item.id) === line.sourceId)
+    if (entry) emit('open-entry', entry)
+  } else emit('open-expense', line.sourceId)
+}
+// 訪客試算的「用這個金額開始記帳」：只有按下才套用到預算；已有不同預算時先確認新舊金額
+async function useLivingBudget(/** @type {number} */ cents) {
+  const audText = (/** @type {number} */ value) =>
+    `A$${(value / 100).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  if (weeklyBudgetCents.value !== null && weeklyBudgetCents.value !== cents) {
+    try {
+      await showConfirmDialog({
+        title: t('weeklyBudget.replaceTitle'),
+        message: t('weeklyBudget.replaceMessage', { old: audText(weeklyBudgetCents.value), next: audText(cents) }),
+      })
+    } catch {
+      return
+    }
+  }
+  if (weeklyBudgetCents.value !== cents) {
+    try {
+      await saveWeeklyBudget(cents)
+    } catch {
+      return
+    }
+  }
+  emit('add-expense', liveToday.value)
+}
+// Apple Pay 捷徑從 App 外寫入：回到前景時節流重讀（最多每 30 秒一次）
+let lastForegroundRefresh = 0
+function onVisibilityChange() {
+  if (document.visibilityState !== 'visible' || !props.active) return
+  if (Date.now() - lastForegroundRefresh < 30_000) return
+  lastForegroundRefresh = Date.now()
+  refreshDashboardData().catch(() => {})
+}
+
 const visibleModuleIds = computed(() =>
-  guestWelcome.value ? ['daily-quote'] : getVisibleModuleIds(layout.value, layoutContext.value),
+  guestWelcome.value
+    ? [...(weeklyBudgetCents.value !== null ? ['weekly-budget'] : []), 'daily-quote']
+    : getVisibleModuleIds(layout.value, layoutContext.value),
 )
 const show = (/** @type {string} */ id) => visibleModuleIds.value.includes(id)
 // 今天有班（不含請假）時，今日班表排到最前面；只影響畫面順序，不改儲存的版面
@@ -465,8 +567,10 @@ onMounted(() => {
   clockTimer = setInterval(() => (now.value = new Date()), 60_000)
   unsubscribe = subscribeToLedgerChanges(() => refreshDashboardData().catch((error) => showToast(error.message)))
   refreshDashboardData().catch((error) => showToast(error.message))
+  document.addEventListener('visibilitychange', onVisibilityChange)
 })
 onUnmounted(() => {
+  document.removeEventListener('visibilitychange', onVisibilityChange)
   unsubscribe?.()
   clearInterval(clockTimer)
 })
@@ -480,6 +584,11 @@ watch(authToken, async () => {
   entries.value = []
   savingGoal.value = null
   workDayTarget.value = null
+  // 登出／換帳號：立即清掉畫面上的預算金額
+  weeklyBudgetCents.value = null
+  budgetLoaded.value = false
+  budgetRefreshFailed.value = false
+  budgetPartial.value = false
   try {
     await refreshDashboardData()
   } catch (error) { showToast(error.message) }
@@ -618,6 +727,7 @@ async function saveTarget() {
     <QuickPayEstimator
       v-if="guestWelcome"
       :pay-ready="setup.payReady"
+      @use-living-budget="useLivingBudget"
       @start="emit('work-setup', setup.payReady ? 2 : 1)"
       @import-payslip="emit('import-payslip')"
       @open-account="emit('open-account')"
@@ -639,7 +749,12 @@ async function saveTarget() {
         <span>{{ guestEstimatorOpen ? t('guest.closeCostEstimate') : t('guest.openCostEstimate') }}</span>
         <van-icon :name="guestEstimatorOpen ? 'arrow-up' : 'arrow-down'" aria-hidden="true" />
       </button>
-      <QuickPayEstimator v-if="guestEstimatorOpen" id="guest-cost-estimator" embedded />
+      <QuickPayEstimator
+        v-if="guestEstimatorOpen"
+        id="guest-cost-estimator"
+        embedded
+        @use-living-budget="useLivingBudget"
+      />
     </template>
 
     <!-- 首頁模組：顯示與順序由「自訂首頁」決定（CSS order）；隱藏只影響畫面，不刪除資料 -->
@@ -652,6 +767,24 @@ async function saveTarget() {
       :action-label="t('dashboard.customize')"
       @action="customizeOpen = true"
     />
+    <div v-if="show('weekly-budget') && budgetCardEligible" class="home-module" :style="orderStyle('weekly-budget')">
+      <WeeklyBudgetCard
+        :budget-cents="weeklyBudgetCents"
+        :loaded="budgetLoaded"
+        :load-failed="budgetRefreshFailed && !budgetLoaded"
+        :stale="budgetRefreshFailed && budgetLoaded"
+        :partial="budgetPartial"
+        :summary="budgetSummary"
+        :lines="budgetData.lines"
+        :missing-conversion-count="budgetData.missingConversionCount"
+        :range="budgetRange"
+        :mask="Boolean(authToken) && amountsHidden"
+        :save-budget="saveWeeklyBudget"
+        @add-expense="emit('add-expense', liveToday)"
+        @open-line="openBudgetLine"
+        @retry="retryBudget"
+      />
+    </div>
     <div v-if="show('today-shift')" class="home-module" :style="orderStyle('today-shift')">
       <TodayShiftCard
         :records="workRecords"

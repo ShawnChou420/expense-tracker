@@ -117,7 +117,10 @@
     "closeCostEstimate": "Hide estimate",
     "firstShiftTitle": "Rates saved — how much will a shift earn?",
     "firstShiftBody": "Enter the date, start, finish and break times. We use your confirmed rates, then you can add it to your roster.",
-    "firstShiftCta": "Work out a shift"
+    "firstShiftCta": "Work out a shift",
+    "useLivingBudget": "Start tracking with {amount}",
+    "useLivingBudgetHint": "Sets this weekly living cost as your weekly budget, then lets you log a real expense. Rent isn't recorded automatically.",
+    "livingZero": "A living-cost budget of 0 can't be turned on. Enter an amount first."
   },
   "dashboard": {
     "customize": "Customise home",
@@ -983,6 +986,7 @@
       "LIFE": "Life first"
     },
     "modules": {
+      "weekly-budget": "Living costs this week",
       "weekly-pay": "This week's pay",
       "latest-payslip": "Latest payslip",
       "today-shift": "Today's shift",
@@ -1791,5 +1795,41 @@
     "oneTapNote": "Needs iOS 26 or later. Linking creates a new key and the old one stops working.",
     "advancedTitle": "Advanced: set up manually",
     "advancedIntro": "For iOS 17–18, or if you want to build the shortcut yourself."
+  },
+  "weeklyBudget": {
+    "title": "Living costs this week",
+    "remaining": "{amount} left this week",
+    "spentOfBudget": "Spent {spent} of {budget}",
+    "daily": "{days} days left including today — about {amount} a day",
+    "warning": "Close to your budget",
+    "reached": "Budget reached",
+    "over": "Over budget by {amount} this week",
+    "excludesNote": "Excludes rent and regular bills. Calculated in AUD.",
+    "excludedDetail": "Not counted: rent, utilities, phone and internet, gym, insurance, loans, investment losses, unpaid items, income, fares and transfers (including credit card repayments).",
+    "setTitle": "Set a weekly budget",
+    "setBody": "A weekly cap for day-to-day spending such as groceries, eating out, coffee and transport.",
+    "amountLabel": "Weekly budget (AUD)",
+    "disable": "Turn off budget",
+    "edit": "Edit budget",
+    "addExpense": "Add expense",
+    "viewDetails": "See this week's items",
+    "hideDetails": "Hide items",
+    "noLines": "No spending counted toward the budget yet this week.",
+    "needsReview": "To review",
+    "loading": "Loading this week's spending…",
+    "loadFailed": "Couldn't load this week's spending, so amounts are hidden.",
+    "refreshFailed": "Couldn't update. Showing the last amounts loaded.",
+    "partial": "Some transactions didn't load, so the total may be incomplete.",
+    "missingConversion": "{count} foreign-currency expense(s) have no exchange rate and aren't counted.",
+    "reviewHint": "{count} Apple Pay expense(s) still to review are already counted. If any were in a foreign currency, check the amount in your ledger.",
+    "rangeError": "Enter an amount from 0.01 to 1,000",
+    "saved": "Weekly budget saved",
+    "disabled": "Weekly budget turned off",
+    "saveFailed": "Budget not saved: {reason}",
+    "replaceTitle": "Change your weekly budget?",
+    "replaceMessage": "Your weekly budget is {old}. Change it to {next}?",
+    "errors": {
+      "range": "The weekly budget must be between 0.01 and 1,000 AUD"
+    }
   }
 }

@@ -14,10 +14,11 @@ import {
 const ALL = DASHBOARD_MODULES.length
 
 describe('getDefaultLayout', () => {
-  it('薪資優先：本週薪資、今日班表、快捷操作在前，心情與稅務預設隱藏', () => {
+  it('薪資優先：本週生活費、本週薪資、今日班表、快捷操作在前，心情與稅務預設隱藏', () => {
     const layout = getDefaultLayout('PAY')
     expect(layout.modules).toHaveLength(ALL)
-    expect(getVisibleModuleIds(layout).slice(0, 4)).toEqual([
+    expect(getVisibleModuleIds(layout).slice(0, 5)).toEqual([
+      'weekly-budget',
       'weekly-pay',
       'today-shift',
       'quick-actions',
@@ -36,8 +37,9 @@ describe('getDefaultLayout', () => {
     expect(life).toContain('daily-quote')
   })
 
-  it('生活優先：今日班表、待辦、小語、心情在前，本週收入在後', () => {
-    expect(getVisibleModuleIds(getDefaultLayout('LIFE')).slice(0, 5)).toEqual([
+  it('生活優先：本週生活費、今日班表、待辦、小語、心情在前，本週收入在後', () => {
+    expect(getVisibleModuleIds(getDefaultLayout('LIFE')).slice(0, 6)).toEqual([
+      'weekly-budget',
       'today-shift',
       'today-tasks',
       'daily-quote',
@@ -81,7 +83,9 @@ describe('normalizeLayout', () => {
       ],
     })
     expect(layout.mode).toBe('LIFE')
-    expect(layout.modules.slice(0, 2)).toEqual([
+    // 新增的本週生活費放最前面並顯示，其餘維持使用者的順序與開關
+    expect(layout.modules.slice(0, 3)).toEqual([
+      { id: 'weekly-budget', visible: true },
       { id: 'daily-quote', visible: false },
       { id: 'weekly-pay', visible: true },
     ])
@@ -89,6 +93,20 @@ describe('normalizeLayout', () => {
     // 補上的模組沿用生活優先的預設
     expect(layout.modules.find((m) => m.id === 'mood-journal')?.visible).toBe(true)
     expect(layout.modules.find((m) => m.id === 'tax-progress')?.visible).toBe(false)
+  })
+
+  it('已儲存版面有本週生活費時，保留使用者的位置與開關', () => {
+    const layout = normalizeLayout({
+      mode: 'PAY',
+      modules: [
+        { id: 'weekly-pay', visible: true },
+        { id: 'weekly-budget', visible: false },
+      ],
+    })
+    expect(layout.modules.slice(0, 2)).toEqual([
+      { id: 'weekly-pay', visible: true },
+      { id: 'weekly-budget', visible: false },
+    ])
   })
 
   it('不支援的模式改成薪資優先', () => {
@@ -106,12 +124,13 @@ describe('setModuleVisible / moveModule', () => {
   it('上移、下移；到頭或到尾時不變', () => {
     const base = getDefaultLayout('PAY')
     const up = moveModule(base, 'quick-actions', -1)
-    expect(up.modules.slice(0, 3).map((m) => m.id)).toEqual([
+    expect(up.modules.slice(0, 4).map((m) => m.id)).toEqual([
+      'weekly-budget',
       'weekly-pay',
       'quick-actions',
       'today-shift',
     ])
-    expect(moveModule(base, 'weekly-pay', -1)).toBe(base)
+    expect(moveModule(base, 'weekly-budget', -1)).toBe(base)
     const last = base.modules[base.modules.length - 1].id
     expect(moveModule(base, last, 1)).toBe(base)
     expect(moveModule(base, 'missing', 1)).toBe(base)

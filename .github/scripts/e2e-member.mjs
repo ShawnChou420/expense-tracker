@@ -233,6 +233,34 @@ try {
   check('promptSavePersisted', await sheet.getByText('已排班 · 09:00–17:00').isVisible())
   check('manualTimePersisted', (await times.nth(0).inputValue()) === '09:00' && (await times.nth(1).inputValue()) === '17:00')
   await shot('manual-time-after-reload')
+
+  // Apple Pay 自動記帳（#67）：快速記帳金鑰只能新增支出，記進來的是「待確認」，重送不重複
+  const api = process.env.API_URL || 'http://127.0.0.1:8080/api'
+  const session = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('expense-tracker.session') || 'null'),
+  )
+  const authed = { Authorization: `Bearer ${session.token}`, 'Content-Type': 'application/json' }
+  const issued = await (await fetch(`${api}/quick-entry-token`, { method: 'POST', headers: authed })).json()
+  check('quickKeyIssued', /^qe_[A-Za-z0-9]{32}$/.test(issued.token))
+  const keyHeaders = { Authorization: `Bearer ${issued.token}`, 'Content-Type': 'application/json' }
+  const payment = JSON.stringify({ amount: '$12.50', merchant: 'Woolworths Griffith', card: 'Test Card', date: '2026-11-12' })
+  const quick = await fetch(`${api}/quick-expense`, { method: 'POST', headers: keyHeaders, body: payment })
+  const quickBody = await quick.json()
+  check('quickExpenseCreated', quick.status === 200 && quickBody.duplicate === false)
+  const again = await (await fetch(`${api}/quick-expense`, { method: 'POST', headers: keyHeaders, body: payment })).json()
+  check('quickExpenseDeduped', again.duplicate === true && again.id === quickBody.id)
+  check('quickKeyCannotRead', (await fetch(`${api}/expenses`, { headers: keyHeaders })).status === 401)
+  const expenseList = await (await fetch(`${api}/expenses`, { headers: authed })).json()
+  const pending = expenseList.find((expense) => expense.id === quickBody.id)
+  check(
+    'quickExpensePending',
+    pending?.needsReview === true && pending.amountCents === 1250 && pending.category === 'GROCERIES' && pending.status === 'PAID',
+  )
+  const keyStatus = await (await fetch(`${api}/quick-entry-token`, { headers: authed })).json()
+  check('quickKeyStatus', keyStatus.active === true && Boolean(keyStatus.lastUsedAt) && !('token' in keyStatus))
+  await fetch(`${api}/quick-entry-token`, { method: 'DELETE', headers: authed })
+  const afterRevoke = await fetch(`${api}/quick-expense`, { method: 'POST', headers: keyHeaders, body: payment })
+  check('quickKeyRevoked', afterRevoke.status === 401)
 } catch (error) {
   result.error = String(error.message || error).slice(0, 500)
   await shot('error').catch(() => {})

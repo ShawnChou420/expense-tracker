@@ -69,6 +69,8 @@ public class SecurityConfig {
                     "/api/supermarkets/categories").permitAll()
                 // 外部排程觸發特價同步：不走會員登入，由 X-Sync-Token 與 SPECIALS_SYNC_TOKEN 比對（未設定時 404）
                 .requestMatchers(HttpMethod.POST, "/api/internal/supermarkets/sync").permitAll()
+                // Apple Pay 自動記帳（iPhone 捷徑）：不走會員登入，由 QuickEntryService 驗證快速記帳金鑰（只能新增支出）
+                .requestMatchers(HttpMethod.POST, "/api/quick-expense").permitAll()
                 // 管理後台：每個請求都依登入 token 重新查角色（TokenFilter），不是 SUPER_ADMIN 一律 403
                 .requestMatchers("/api/admin/**").hasRole(AuthService.SUPER_ADMIN)
                 .anyRequest().authenticated())

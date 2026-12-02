@@ -49,6 +49,14 @@ function endpoint(path) {
   return `${configuredBase || '/api'}${path}`
 }
 
+/**
+ * 後端 API 的完整網址（給 iPhone 捷徑這類 App 外部的程式用）。
+ * @param {string} path 例如 '/quick-expense'
+ */
+export function absoluteEndpoint(path) {
+  return new URL(endpoint(path), globalThis.location?.href || 'https://localhost/').href
+}
+
 let wakeRequested = false
 /**
  * 打開 App 時先叫醒後端（免費方案閒置會休眠，喚醒要等一陣子）。

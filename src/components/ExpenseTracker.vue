@@ -14,6 +14,7 @@ import {
   getExpenseGroup,
   getExpenseOccurrences,
   getExpenseSummary,
+  getExpensesNeedingReview,
   getQuickCategories,
 } from '../domain/expenses.js'
 import { dollarsToCents, formatAud, formatCentsInput } from '../domain/money.js'
@@ -61,10 +62,20 @@ const weekLabel = computed(() => {
   void locale.value
   return `${formatMonthDay(weekRange.value.start)} – ${formatMonthDay(weekRange.value.end)}`
 })
+// Apple Pay 自動記帳進來、還沒確認的支出（不限週次）
+const reviewExpenses = computed(() =>
+  getExpensesNeedingReview(expenses.value).map((expense) => ({
+    ...expense,
+    sourceId: expense.id,
+    occurrenceId: expense.id,
+  })),
+)
 const weeklyExpenses = computed(() =>
-  getExpenseOccurrences(expenses.value, weekRange.value)
-    .filter((expense) => filter.value === 'ALL' || expense.group === filter.value)
-    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)),
+  filter.value === 'REVIEW'
+    ? reviewExpenses.value
+    : getExpenseOccurrences(expenses.value, weekRange.value)
+        .filter((expense) => filter.value === 'ALL' || expense.group === filter.value)
+        .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)),
 )
 const activeGroups = computed(() =>
   EXPENSE_GROUPS.filter((group) =>
@@ -160,6 +171,8 @@ async function saveExpense() {
     }
     const record = createExpense({
       ...form.value,
+      // 編輯並儲存即視為確認（Apple Pay 自動記帳的待確認標記拿掉）
+      needsReview: false,
       id: editingId.value || undefined,
       amountCents,
       paidDates:
@@ -258,6 +271,18 @@ async function removeExpense(expense) {
   expenses.value = await repository.list()
   showToast(t('expenses.deleted'))
 }
+async function confirmExpense(expense) {
+  const source = expenses.value.find((record) => record.id === expense.sourceId)
+  if (!source) return
+  try {
+    await repository.save(createExpense({ ...source, needsReview: false }))
+    expenses.value = await repository.list()
+    if (filter.value === 'REVIEW' && !reviewExpenses.value.length) filter.value = 'ALL'
+    showToast(t('expenses.confirmed'))
+  } catch (error) {
+    showToast(localizeMessage(error.message))
+  }
+}
 let unsubscribeLedger = null
 async function refreshExpenses() {
   const identity = authToken.value
@@ -331,6 +356,17 @@ defineExpose({ openForm })
       <p v-else class="overview-empty">{{ t('expenses.noExpenses') }}</p>
     </section>
 
+    <button
+      v-if="reviewExpenses.length && filter !== 'REVIEW'"
+      type="button"
+      class="review-banner"
+      @click="filter = 'REVIEW'"
+    >
+      <van-icon name="info-o" />
+      <span>{{ t('expenses.reviewBanner', { count: reviewExpenses.length }) }}</span>
+      <strong>{{ t('expenses.reviewShow') }}</strong>
+    </button>
+
     <section class="records-section" aria-labelledby="records-title">
       <div class="section-heading">
         <div>
@@ -339,12 +375,20 @@ defineExpose({ openForm })
         <small>{{ t('expenses.countShort', { count: weeklyExpenses.length }) }}</small>
       </div>
       <div
-        v-if="activeGroups.length"
+        v-if="activeGroups.length || reviewExpenses.length"
         class="filter-row"
         :aria-label="t('expenses.groupFilterAria')"
       >
         <button type="button" :class="{ active: filter === 'ALL' }" @click="filter = 'ALL'">
           {{ t('expenses.all') }}
+        </button>
+        <button
+          v-if="reviewExpenses.length"
+          type="button"
+          :class="['filter-review', { active: filter === 'REVIEW' }]"
+          @click="filter = 'REVIEW'"
+        >
+          {{ t('expenses.reviewFilter') }} {{ reviewExpenses.length }}
         </button>
         <button
           v-for="group in activeGroups"
@@ -404,6 +448,9 @@ defineExpose({ openForm })
             ]"
             >{{ expense.status === 'PAID' ? t('expenses.paid') : t('expenses.planned') }}</span
           >
+          <span v-if="expense.needsReview" class="review-pill">{{
+            t('expenses.needsReview')
+          }}</span>
           <span v-if="expense.frequency !== 'NONE'" class="frequency-pill">{{
             expenseFrequencyLabel(
               expense.frequency,
@@ -412,6 +459,14 @@ defineExpose({ openForm })
           }}</span>
           <span v-if="expense.note" class="expense-card__note">{{ expense.note }}</span>
           <div class="expense-card__actions">
+            <button
+              v-if="expense.needsReview"
+              type="button"
+              class="confirm-action"
+              @click="confirmExpense(expense)"
+            >
+              {{ t('expenses.confirm') }}
+            </button>
             <button type="button" class="payment-action" @click="togglePaid(expense)">
               {{ expense.status === 'PAID' ? t('expenses.markUnpaid') : t('expenses.markPaid') }}
             </button>
@@ -821,6 +876,42 @@ defineExpose({ openForm })
 }
 .category-row strong {
   font-variant-numeric: tabular-nums;
+}
+.review-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid #fde68a;
+  border-radius: var(--page-card-radius, 16px);
+  background: #fffbeb;
+  color: #92400e;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+.review-banner span {
+  flex: 1;
+}
+.review-banner strong {
+  color: #b45309;
+}
+.review-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 11px;
+  font-weight: 700;
+}
+.filter-row .filter-review {
+  color: #b45309;
+}
+.expense-card__actions .confirm-action {
+  color: #15803d;
+  font-weight: 700;
 }
 .filter-row {
   display: flex;

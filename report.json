@@ -1,0 +1,104 @@
+[
+  {
+    "target": "before",
+    "width": 320,
+    "horizontalOverflowPx": 0,
+    "errors": [],
+    "checks": {}
+  },
+  {
+    "target": "before",
+    "width": 375,
+    "horizontalOverflowPx": 0,
+    "errors": [],
+    "checks": {}
+  },
+  {
+    "target": "before",
+    "width": 390,
+    "horizontalOverflowPx": 0,
+    "errors": [],
+    "checks": {}
+  },
+  {
+    "target": "before",
+    "width": 430,
+    "horizontalOverflowPx": 0,
+    "errors": [],
+    "checks": {}
+  },
+  {
+    "target": "before",
+    "width": 1280,
+    "horizontalOverflowPx": 0,
+    "errors": [],
+    "checks": {}
+  },
+  {
+    "target": "after",
+    "width": 320,
+    "horizontalOverflowPx": 0,
+    "errors": [],
+    "checks": {
+      "error": "locator.innerText: Error: strict mode violation: locator('.quick-pay__amount') resolved to 2 elements:\n    1) <strong data-v-e0623c5f=\"\" class=\"quick-pay__amount\">A$1,004.72</strong> aka getByText('A$1,004.72', { exact: true })\n    2) <strong data-v-e0623c5f=\"\" class=\"quick-pay__amount\">A$484.72</strong> aka getByText('A$484.72')\n\nCall log:\n  - waiting for locator('.quick-pay__amount')\n"
+    }
+  },
+  {
+    "target": "after",
+    "width": 375,
+    "horizontalOverflowPx": 0,
+    "errors": [],
+    "checks": {
+      "error": "locator.innerText: Error: strict mode violation: locator('.quick-pay__amount') resolved to 2 elements:\n    1) <strong data-v-e0623c5f=\"\" class=\"quick-pay__amount\">A$1,004.72</strong> aka getByText('A$1,004.72', { exact: true })\n    2) <strong data-v-e0623c5f=\"\" class=\"quick-pay__amount\">A$484.72</strong> aka getByText('A$484.72')\n\nCall log:\n  - waiting for locator('.quick-pay__amount')\n"
+    }
+  },
+  {
+    "target": "after",
+    "width": 390,
+    "horizontalOverflowPx": 0,
+    "errors": [],
+    "checks": {
+      "error": "locator.innerText: Error: strict mode violation: locator('.quick-pay__amount') resolved to 2 elements:\n    1) <strong data-v-e0623c5f=\"\" class=\"quick-pay__amount\">A$1,004.72</strong> aka getByText('A$1,004.72', { exact: true })\n    2) <strong data-v-e0623c5f=\"\" class=\"quick-pay__amount\">A$484.72</strong> aka getByText('A$484.72')\n\nCall log:\n  - waiting for locator('.quick-pay__amount')\n",
+      "quickError": "locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: /進階統計/ })\n",
+      "payslip": {
+        "wrongPasswordRejected": true,
+        "netPayShown": true,
+        "paygLabel": true,
+        "wizardOpenedAtShifts": true,
+        "latestPayslipCard": true,
+        "taxHiddenByDefault": true,
+        "taxBadge": true,
+        "lifeModeShiftFirst": true,
+        "rateStatusShown": true
+      },
+      "dayEditor": {
+        "summaryFirst": true,
+        "liveHint": true,
+        "normalized": true,
+        "invalidShown": true,
+        "cancelStays": true,
+        "discardNotSaved": true,
+        "noPromptWhenClean": true,
+        "noImport": true
+      }
+    }
+  },
+  {
+    "target": "after",
+    "width": 430,
+    "horizontalOverflowPx": 0,
+    "errors": [],
+    "checks": {
+      "error": "locator.innerText: Error: strict mode violation: locator('.quick-pay__amount') resolved to 2 elements:\n    1) <strong data-v-e0623c5f=\"\" class=\"quick-pay__amount\">A$1,004.72</strong> aka getByText('A$1,004.72', { exact: true })\n    2) <strong data-v-e0623c5f=\"\" class=\"quick-pay__amount\">A$484.72</strong> aka getByText('A$484.72')\n\nCall log:\n  - waiting for locator('.quick-pay__amount')\n"
+    }
+  },
+  {
+    "target": "after",
+    "width": 1280,
+    "horizontalOverflowPx": 0,
+    "errors": [],
+    "checks": {
+      "error": "locator.innerText: Error: strict mode violation: locator('.quick-pay__amount') resolved to 2 elements:\n    1) <strong data-v-e0623c5f=\"\" class=\"quick-pay__amount\">A$1,004.72</strong> aka getByText('A$1,004.72', { exact: true })\n    2) <strong data-v-e0623c5f=\"\" class=\"quick-pay__amount\">A$484.72</strong> aka getByText('A$484.72')\n\nCall log:\n  - waiting for locator('.quick-pay__amount')\n"
+    }
+  }
+]

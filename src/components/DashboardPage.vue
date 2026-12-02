@@ -30,6 +30,7 @@ import {
 } from '../domain/dashboardLayout.js'
 import DashboardCustomizeSheet from './DashboardCustomizeSheet.vue'
 import QuickPayEstimator from './QuickPayEstimator.vue'
+import { getGuestNextStep } from '../domain/quickEstimate.js'
 import {
   getEstimatedWeekBalance,
   getPendingFareSummary,
@@ -413,6 +414,20 @@ const layout = computed(() => normalizeLayout(savedLayout.value))
 const guestWelcome = computed(
   () => !authToken.value && !props.setup.ready && props.workRecords.length === 0,
 )
+// 訪客下一步：費率已確認（手動或薪資單）但還沒有班表時，主要行動是「算這一班能賺多少」。
+// 只看 payReady，不看包含排班完整度的 setup.ready。
+const guestNextStep = computed(() =>
+  getGuestNextStep({
+    isGuest: !authToken.value,
+    payReady: props.setup.payReady,
+    recordCount: props.workRecords.length,
+  }),
+)
+// 一般首頁的訪客仍可展開成本試算（輸入值保留在本次開啟的記憶體）
+const guestEstimatorOpen = ref(false)
+function startFirstShift() {
+  emit('adjust-shift', liveToday.value, { focus: true })
+}
 const visibleModuleIds = computed(() =>
   guestWelcome.value ? ['daily-quote'] : getVisibleModuleIds(layout.value, layoutContext.value),
 )
@@ -589,9 +604,21 @@ async function saveTarget() {
     <p v-else-if="displayCurrency.fallback" class="currency-note">
       {{ t('dashboard.currencyFallback', { currency: displayCurrency.requested }) }}
     </p>
+    <section
+      v-if="guestNextStep === 'first-shift'"
+      class="guest-next-step"
+      aria-labelledby="guest-next-step-title"
+    >
+      <h2 id="guest-next-step-title">{{ t('guest.firstShiftTitle') }}</h2>
+      <p>{{ t('guest.firstShiftBody') }}</p>
+      <van-button type="primary" block round icon="clock-o" @click="startFirstShift">
+        {{ t('guest.firstShiftCta') }}
+      </van-button>
+    </section>
     <QuickPayEstimator
       v-if="guestWelcome"
-      @start="emit('work-setup', 1)"
+      :pay-ready="setup.payReady"
+      @start="emit('work-setup', setup.payReady ? 2 : 1)"
       @import-payslip="emit('import-payslip')"
       @open-account="emit('open-account')"
     />
@@ -600,6 +627,20 @@ async function saveTarget() {
       <span>{{ t('dashboard.guestBanner') }}</span>
       <strong>{{ t('dashboard.loginToSave') }}</strong>
     </button>
+    <template v-if="!authToken && !guestWelcome">
+      <button
+        type="button"
+        class="guest-estimate-toggle"
+        :aria-expanded="guestEstimatorOpen"
+        aria-controls="guest-cost-estimator"
+        @click="guestEstimatorOpen = !guestEstimatorOpen"
+      >
+        <van-icon name="balance-o" aria-hidden="true" />
+        <span>{{ guestEstimatorOpen ? t('guest.closeCostEstimate') : t('guest.openCostEstimate') }}</span>
+        <van-icon :name="guestEstimatorOpen ? 'arrow-up' : 'arrow-down'" aria-hidden="true" />
+      </button>
+      <QuickPayEstimator v-if="guestEstimatorOpen" id="guest-cost-estimator" embedded />
+    </template>
 
     <!-- 首頁模組：顯示與順序由「自訂首頁」決定（CSS order）；隱藏只影響畫面，不刪除資料 -->
     <div class="home-modules">
@@ -1370,6 +1411,45 @@ async function saveTarget() {
   border: 2px solid var(--color-surface);
   border-radius: 50%;
   background: var(--color-pending-bar);
+}
+.guest-next-step {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-large);
+  background: var(--color-surface);
+}
+.guest-next-step h2 {
+  margin: 0;
+  color: var(--color-heading);
+  font-size: 18px;
+  line-height: 1.35;
+}
+.guest-next-step p {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.guest-estimate-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: var(--touch-target);
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.guest-estimate-toggle span {
+  flex: 1;
+  text-align: left;
 }
 .guest-banner {
   display: flex;

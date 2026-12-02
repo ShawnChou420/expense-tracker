@@ -66,3 +66,44 @@ function toNumber(value) {
 export function formatQuickHours(hundredths) {
   return String(Number((hundredths / 100).toFixed(2)))
 }
+
+/** 每週房租試算：A$0–1,200，滑桿每 A$5 一格；輸入可精確到分。預設值只是試算範例 */
+export const QUICK_RENT = { minCents: 0, maxCents: 120000, stepCents: 500, defaultCents: 22000 }
+/** 每週生活費試算：A$0–1,000，滑桿每 A$5 一格；輸入可精確到分。預設值只是試算範例 */
+export const QUICK_LIVING = { minCents: 0, maxCents: 100000, stepCents: 500, defaultCents: 30000 }
+
+/**
+ * 房租、生活費輸入整理成 cents：精確到分，限制在範圍內。無效回傳 null。
+ * @param {unknown} value
+ * @param {{ minCents: number, maxCents: number }} range
+ */
+export function parseQuickMoney(value, range) {
+  const number = toNumber(value)
+  if (number === null) return null
+  const cents = Math.round(number * 100)
+  return Math.min(range.maxCents, Math.max(range.minCents, cents))
+}
+
+/**
+ * 每週預估剩餘（未扣稅）＝ 稅前基本週薪 − 房租 − 生活費。可能為負值（每週預估不足）。
+ * @param {number} grossCents
+ * @param {number} rentCents
+ * @param {number} livingCents
+ */
+export function quickRemainingCents(grossCents, rentCents, livingCents) {
+  return grossCents - rentCents - livingCents
+}
+
+/**
+ * 訪客首頁的下一步：
+ * - 'estimate'：還沒確認費率，顯示快速試算與「開始安排我的班表」
+ * - 'first-shift'：費率已確認（手動或薪資單）但還沒有任何班表，顯示「算這一班能賺多少」
+ * - null：會員，或已經有班表（回到一般首頁）
+ * 只看費率是否已確認（payReady），不能用包含排班完整度的 setup.ready 當門檻。
+ * @param {{ isGuest: boolean, payReady: boolean, recordCount: number }} state
+ * @returns {'estimate' | 'first-shift' | null}
+ */
+export function getGuestNextStep({ isGuest, payReady, recordCount }) {
+  if (!isGuest || recordCount > 0) return null
+  return payReady ? 'first-shift' : 'estimate'
+}

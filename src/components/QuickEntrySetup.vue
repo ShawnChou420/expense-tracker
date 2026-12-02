@@ -1,20 +1,29 @@
 <script setup>
-// 帳號頁「Apple Pay 自動記帳」：產生／停用快速記帳金鑰，並帶使用者設定 iPhone 捷徑。
-import { computed, onMounted, ref } from 'vue'
+// 帳號頁「Apple Pay 自動記帳」：兩步完成設定（安裝捷徑 → 連結帳號），金鑰不顯示、不用複製貼上。
+// 進階區塊保留手動複製網址／金鑰的方式（iOS 17–18 或想自己設定的人）。
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { showConfirmDialog, showToast } from 'vant'
 import { useI18n } from 'vue-i18n'
 import { localizeMessage } from '../i18n/messages.js'
 import { accountRepository } from '../repositories/accountRepository.js'
 import { absoluteEndpoint } from '../services/authSession.js'
-import { authorizationHeader, isAppleMobile, maskKey } from '../domain/quickEntry.js'
+import {
+  authorizationHeader,
+  isAppleMobile,
+  isRecentlyLinked,
+  maskKey,
+  shortcutRunUrl,
+} from '../domain/quickEntry.js'
+import { QUICK_ENTRY_SHORTCUT_NAME, QUICK_ENTRY_SHORTCUT_URL } from '../config/quickEntry.js'
 
 const { t, locale } = useI18n()
 const status = ref(null)
 const newKey = ref('')
 const busy = ref(false)
-const stepsOpen = ref(false)
+const advancedOpen = ref(false)
+const linkRequestedAt = ref(0)
 const iphone = isAppleMobile()
-const shortcutUrl = import.meta.env?.VITE_QUICK_ENTRY_SHORTCUT_URL || ''
+const shortcutUrl = QUICK_ENTRY_SHORTCUT_URL
 
 const endpointUrl = computed(() => {
   try {
@@ -31,6 +40,12 @@ const lastUsed = computed(() => {
   })
   return t('quickEntry.lastUsed', { time })
 })
+// 按「連結我的帳號」後，捷徑會打 ping，後端更新最後使用時間：據此顯示已連結
+const justLinked = computed(
+  () =>
+    Boolean(linkRequestedAt.value) &&
+    isRecentlyLinked(status.value?.lastUsedAt, linkRequestedAt.value),
+)
 
 async function load() {
   try {
@@ -40,9 +55,34 @@ async function load() {
     showToast(localizeMessage(error.message))
   }
 }
-onMounted(load)
+// 從捷徑 App 切回來時重新讀狀態
+function onVisible() {
+  if (document.visibilityState === 'visible' && linkRequestedAt.value) load()
+}
+onMounted(() => {
+  load()
+  document.addEventListener('visibilitychange', onVisible)
+})
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisible))
 
-async function generate() {
+/** 第 2 步：產生新金鑰（舊的立即失效），直接交給已安裝的捷徑存起來，畫面上不顯示金鑰 */
+async function linkAccount() {
+  busy.value = true
+  try {
+    const issued = await accountRepository.issueQuickEntryKey()
+    newKey.value = ''
+    linkRequestedAt.value = Date.now()
+    await load()
+    window.location.href = shortcutRunUrl(QUICK_ENTRY_SHORTCUT_NAME, issued.token)
+  } catch (error) {
+    showToast(localizeMessage(error.message))
+  } finally {
+    busy.value = false
+  }
+}
+
+/** 進階：產生金鑰並顯示，讓使用者自己貼到捷徑 */
+async function generateManual() {
   if (status.value?.active) {
     try {
       await showConfirmDialog({
@@ -57,7 +97,6 @@ async function generate() {
   try {
     const issued = await accountRepository.issueQuickEntryKey()
     newKey.value = issued.token
-    stepsOpen.value = true
     await load()
     await copy(authorizationHeader(issued.token))
   } catch (error) {
@@ -81,6 +120,7 @@ async function revoke() {
   try {
     await accountRepository.revokeQuickEntryKey()
     newKey.value = ''
+    linkRequestedAt.value = 0
     await load()
     showToast(t('quickEntry.revoked'))
   } catch (error) {
@@ -111,6 +151,11 @@ async function copy(text) {
     <small>{{ t('quickEntry.intro') }}</small>
     <small v-if="!iphone" class="quick-entry__warn">{{ t('quickEntry.iphoneOnly') }}</small>
 
+    <div v-if="justLinked" class="quick-entry__linked" role="status">
+      <van-icon name="passed" />
+      <span>{{ t('quickEntry.linkedNow') }}</span>
+    </div>
+
     <dl v-if="status?.active" class="quick-entry__facts">
       <div>
         <dt>{{ t('quickEntry.keyLabel') }}</dt>
@@ -122,62 +167,86 @@ async function copy(text) {
       </div>
     </dl>
 
-    <div v-if="newKey" class="quick-entry__secret" role="status">
-      <strong>{{ t('quickEntry.newKeyTitle') }}</strong>
-      <small>{{ t('quickEntry.newKeyHint') }}</small>
-    </div>
-
-    <div v-if="newKey || status?.active" class="quick-entry__copy">
-      <label>{{ t('quickEntry.urlLabel') }}</label>
-      <div class="quick-entry__row">
-        <code>{{ endpointUrl }}</code>
-        <button type="button" @click="copy(endpointUrl)">{{ t('quickEntry.copy') }}</button>
-      </div>
-      <template v-if="newKey">
-        <label>{{ t('quickEntry.headerLabel') }}</label>
-        <div class="quick-entry__row">
-          <code class="quick-entry__key">{{ authorizationHeader(newKey) }}</code>
-          <button type="button" @click="copy(authorizationHeader(newKey))">
-            {{ t('quickEntry.copy') }}
-          </button>
+    <ol class="quick-entry__oneTap">
+      <li>
+        <div>
+          <strong>{{ t('quickEntry.installStepTitle') }}</strong>
+          <small>{{ t('quickEntry.installStepHint') }}</small>
         </div>
-      </template>
-    </div>
-
-    <div class="quick-entry__actions">
-      <van-button
-        block
-        :type="status?.active ? 'default' : 'primary'"
-        :loading="busy"
-        :disabled="busy || !status"
-        @click="generate"
-        >{{ status?.active ? t('quickEntry.regenerate') : t('quickEntry.generate') }}</van-button
-      >
-      <van-button v-if="shortcutUrl && iphone" block plain type="primary" :url="shortcutUrl">{{
-        t('quickEntry.installShortcut')
-      }}</van-button>
-      <van-button v-if="iphone" block plain type="primary" url="shortcuts://">{{
-        t('quickEntry.openShortcuts')
-      }}</van-button>
-    </div>
+        <van-button
+          size="small"
+          type="primary"
+          plain
+          :disabled="!shortcutUrl"
+          :url="shortcutUrl || undefined"
+          data-testid="quick-entry-install"
+          >{{ t('quickEntry.installShortcut') }}</van-button
+        >
+      </li>
+      <li>
+        <div>
+          <strong>{{ t('quickEntry.linkStepTitle') }}</strong>
+          <small>{{ t('quickEntry.linkStepHint') }}</small>
+        </div>
+        <van-button
+          size="small"
+          type="primary"
+          :loading="busy"
+          :disabled="busy || !status"
+          data-testid="quick-entry-link"
+          @click="linkAccount"
+          >{{ status?.active ? t('quickEntry.relink') : t('quickEntry.link') }}</van-button
+        >
+      </li>
+    </ol>
+    <small>{{ t('quickEntry.oneTapNote') }}</small>
+    <small>{{ t('quickEntry.privacy') }}</small>
 
     <button
       type="button"
       class="quick-entry__toggle"
-      :aria-expanded="stepsOpen"
-      @click="stepsOpen = !stepsOpen"
+      :aria-expanded="advancedOpen"
+      @click="advancedOpen = !advancedOpen"
     >
-      {{ t('quickEntry.stepsTitle') }}
-      <van-icon :name="stepsOpen ? 'arrow-up' : 'arrow-down'" />
+      {{ t('quickEntry.advancedTitle') }}
+      <van-icon :name="advancedOpen ? 'arrow-up' : 'arrow-down'" />
     </button>
-    <ol v-if="stepsOpen" class="quick-entry__steps">
-      <li>{{ t('quickEntry.step1') }}</li>
-      <li>{{ t('quickEntry.step2') }}</li>
-      <li>{{ t('quickEntry.step3') }}</li>
-      <li>{{ t('quickEntry.step4') }}</li>
-      <li>{{ t('quickEntry.step5') }}</li>
-    </ol>
-    <small>{{ t('quickEntry.privacy') }}</small>
+    <template v-if="advancedOpen">
+      <small>{{ t('quickEntry.advancedIntro') }}</small>
+      <div v-if="newKey" class="quick-entry__secret" role="status">
+        <strong>{{ t('quickEntry.newKeyTitle') }}</strong>
+        <small>{{ t('quickEntry.newKeyHint') }}</small>
+      </div>
+      <div class="quick-entry__copy">
+        <label>{{ t('quickEntry.urlLabel') }}</label>
+        <div class="quick-entry__row">
+          <code>{{ endpointUrl }}</code>
+          <button type="button" @click="copy(endpointUrl)">{{ t('quickEntry.copy') }}</button>
+        </div>
+        <template v-if="newKey">
+          <label>{{ t('quickEntry.headerLabel') }}</label>
+          <div class="quick-entry__row">
+            <code class="quick-entry__key">{{ authorizationHeader(newKey) }}</code>
+            <button type="button" @click="copy(authorizationHeader(newKey))">
+              {{ t('quickEntry.copy') }}
+            </button>
+          </div>
+        </template>
+      </div>
+      <van-button block plain :disabled="busy || !status" @click="generateManual">{{
+        t('quickEntry.generate')
+      }}</van-button>
+      <ol class="quick-entry__steps">
+        <li>{{ t('quickEntry.step1') }}</li>
+        <li>{{ t('quickEntry.step2') }}</li>
+        <li>{{ t('quickEntry.step3') }}</li>
+        <li>{{ t('quickEntry.step4') }}</li>
+        <li>{{ t('quickEntry.step5') }}</li>
+      </ol>
+      <van-button v-if="iphone" block plain type="primary" url="shortcuts://">{{
+        t('quickEntry.openShortcuts')
+      }}</van-button>
+    </template>
 
     <button
       v-if="status?.active"
@@ -324,5 +393,59 @@ async function copy(text) {
   justify-self: start;
   padding: 0;
   color: #ee0a24;
+}
+.quick-entry__linked {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #e7f7ee;
+  color: #15803d;
+  font-size: 13px;
+  font-weight: 700;
+}
+.quick-entry__oneTap {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.quick-entry__oneTap li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #f6f8fb;
+  counter-increment: step;
+}
+.quick-entry__oneTap li::before {
+  content: counter(step);
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--color-primary, #1989fa);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+}
+.quick-entry__oneTap li > div {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+.quick-entry__oneTap strong {
+  color: #1b2a3b;
+  font-size: 14px;
+}
+.quick-entry__oneTap .van-button {
+  flex: none;
 }
 </style>

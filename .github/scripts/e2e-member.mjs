@@ -256,11 +256,14 @@ try {
     'quickExpensePending',
     pending?.needsReview === true && pending.amountCents === 1250 && pending.category === 'GROCERIES' && pending.status === 'PAID',
   )
+  const ping = await fetch(`${api}/quick-expense/ping`, { headers: keyHeaders })
+  check('quickPing', ping.status === 200 && (await ping.json()).ok === true)
   const keyStatus = await (await fetch(`${api}/quick-entry-token`, { headers: authed })).json()
   check('quickKeyStatus', keyStatus.active === true && Boolean(keyStatus.lastUsedAt) && !('token' in keyStatus))
   await fetch(`${api}/quick-entry-token`, { method: 'DELETE', headers: authed })
   const afterRevoke = await fetch(`${api}/quick-expense`, { method: 'POST', headers: keyHeaders, body: payment })
   check('quickKeyRevoked', afterRevoke.status === 401)
+  check('quickPingRevoked', (await fetch(`${api}/quick-expense/ping`, { headers: keyHeaders })).status === 401)
 } catch (error) {
   result.error = String(error.message || error).slice(0, 500)
   await shot('error').catch(() => {})

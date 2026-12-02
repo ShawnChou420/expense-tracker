@@ -190,4 +190,29 @@ class QuickEntryTest {
         verify(ledger).saveExpense(any(), anyString(), record.capture());
         assertTrue(String.valueOf(record.getValue().get("note")).startsWith("可能是外幣"));
     }
+    @SuppressWarnings("unchecked")
+    @Test
+    void pingConfirmsKeyWithoutCreatingAnything() {
+        QuickEntryService keys = mock(QuickEntryService.class);
+        LedgerController ledger = mock(LedgerController.class);
+        JdbcTemplate db = mock(JdbcTemplate.class);
+        when(keys.userFor("Bearer " + KEY)).thenReturn(7L);
+        when(db.query(anyString(), any(RowMapper.class), eq(7L))).thenReturn(List.of("Shawn"));
+        var controller = new QuickEntryController(keys, ledger, db, null);
+
+        var result = controller.ping("Bearer " + KEY);
+
+        assertEquals(true, result.get("ok"));
+        assertTrue(String.valueOf(result.get("message")).startsWith("已連結 Shawn"));
+        verify(ledger, never()).saveExpense(any(), anyString(), any());
+    }
+
+    @Test
+    void pingRejectsInvalidKey() {
+        QuickEntryService keys = mock(QuickEntryService.class);
+        when(keys.userFor(any())).thenThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        var controller = new QuickEntryController(keys, mock(LedgerController.class), mock(JdbcTemplate.class), null);
+        var error = assertThrows(ResponseStatusException.class, () -> controller.ping("Bearer nope"));
+        assertEquals(HttpStatus.UNAUTHORIZED, error.getStatusCode());
+    }
 }

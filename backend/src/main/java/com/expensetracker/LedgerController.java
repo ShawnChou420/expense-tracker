@@ -276,6 +276,14 @@ public class LedgerController {
                       AND occurrence_date=?
                     """, paidOn, owner(auth), expenseSeq, occurrence);
             }
+            // 單次已付支出：改金額時付款明細要一起更新（ON CONFLICT DO NOTHING 不會改到舊金額）。
+            // 週期帳單的歷史付款保留各自當時的金額，不整批改寫。
+            if (frequency.equals("NONE")) {
+                db.update("""
+                    UPDATE expense_payment SET amount_cents=? WHERE user_seq=? AND expense_seq=?
+                      AND occurrence_date=?
+                    """, amount, owner(auth), expenseSeq, occurrence);
+            }
         }
         var stored = db.query("SELECT occurrence_date FROM expense_payment WHERE user_seq=? AND expense_seq=?",
             (rs, row) -> rs.getDate(1).toLocalDate(), owner(auth), expenseSeq);

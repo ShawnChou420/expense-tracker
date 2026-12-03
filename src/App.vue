@@ -18,6 +18,7 @@ import { accountRepository } from './repositories/accountRepository.js'
 import { ensureBackGuard, registerPageBack } from './services/backNavigation.js'
 import { authEmail, authToken, signOut, clearSession, apiRequest, restoreSavedSession, waitForBackendReady, sessionExpired, reportEvent, isSuperAdmin } from './services/authSession.js'
 import { startPerfPhase } from './services/perfTrace.js'
+import { useHomeWidgetSync } from './services/widgetBridge.js'
 import { useWorkRecordsPersistence } from './composables/useWorkRecordsPersistence.js'
 import { getGuestLedgerSnapshot, notifyLedgerChanged, passengerRepository, tripRepository, expenseRepository, salaryDepositRepository, financialEntryRepository } from './repositories/appRepositories.js'
 import { dashboardSettingsRepository, getGuestDashboardSettings } from './repositories/inMemoryDashboardSettingsRepository.js'
@@ -207,6 +208,8 @@ const scheduleSections = ref([])
 const expandedRecordId = ref('')
 const workInputSection = ref(null)
 const records = ref([])
+// iPhone 主畫面小工具：班表變動時同步（只在 iOS App 內執行）
+useHomeWidgetSync(records)
 const leaveBlackouts = ref([])
 const blackoutNotices = ref([])
 const showBlackoutEditor = ref(false)

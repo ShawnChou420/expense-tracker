@@ -2,11 +2,14 @@
 // 班表日曆的日期明細：當天心情、日記（備註）、待辦與每日小語。
 // 與首頁「今天」用同一個 todayRepository，所以在這裡修改，首頁同一天也會看到。
 // 日記內容要按「儲存」；父元件用 dirty／save／reset 接上當天面板的未儲存提醒。
+// 只能記當天與之後的日期；過去的日子只能查看，沒有紀錄就顯示「這天沒有紀錄」。
+// 首頁的 /today 只接受今天（含每日小語），其他日期改讀待辦與日記，不然會被拒絕。
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { showToast } from 'vant'
 import { todayRepository } from '../repositories/todayRepository.js'
-import { MOODS, REPEAT_OPTIONS } from '../domain/today.js'
+import { MOODS, REPEAT_OPTIONS, getDayLifeMode, hasDayLifeRecords } from '../domain/today.js'
+import { formatLocalDate } from '../domain/date.js'
 
 const { t } = useI18n()
 const props = defineProps({
@@ -25,6 +28,13 @@ const savingJournal = ref(false)
 const dirty = computed(() => journalText.value !== savedText.value)
 const doneCount = computed(() => tasks.value.filter((task) => task.completed).length)
 const quickTitle = ref('')
+// 每次載入時重算，跨過午夜後重新打開也會是對的
+const mode = ref(getDayLifeMode(props.date, formatLocalDate(new Date())))
+const readonly = computed(() => mode.value === 'past')
+const selectedMood = computed(() => MOODS.find((option) => option.value === mood.value) || null)
+const hasRecords = computed(() =>
+  hasDayLifeRecords({ tasks: tasks.value, mood: mood.value, content: savedText.value }),
+)
 const adding = ref(false)
 
 let loadSeq = 0
@@ -33,7 +43,14 @@ async function load() {
   loading.value = true
   loadError.value = ''
   try {
-    const data = await todayRepository.load(props.date)
+    mode.value = getDayLifeMode(props.date, formatLocalDate(new Date()))
+    const data =
+      mode.value === 'today'
+        ? await todayRepository.load(props.date)
+        : await Promise.all([
+            todayRepository.tasksFor(props.date),
+            todayRepository.journalFor(props.date),
+          ]).then(([dayTasks, journal]) => ({ tasks: dayTasks, journal, quote: null }))
     if (seq !== loadSeq) return
     tasks.value = data.tasks || []
     quote.value = data.quote || null
@@ -50,6 +67,7 @@ async function load() {
 watch(() => props.date, load, { immediate: true })
 
 async function chooseMood(value) {
+  if (readonly.value) return
   const previous = mood.value
   const next = previous === value ? null : value
   mood.value = next // 先更新畫面，失敗再還原
@@ -63,7 +81,7 @@ async function chooseMood(value) {
 
 /** @returns {Promise<boolean>} 是否儲存成功 */
 async function save() {
-  if (!dirty.value) return true
+  if (!dirty.value || readonly.value) return true
   savingJournal.value = true
   const content = journalText.value
   try {
@@ -83,6 +101,7 @@ function reset() {
 }
 
 async function toggle(task) {
+  if (readonly.value) return
   const completed = !task.completed
   task.completed = completed
   try {
@@ -98,7 +117,7 @@ async function toggle(task) {
 
 async function quickAdd() {
   const title = quickTitle.value.trim()
-  if (!title || adding.value) return
+  if (!title || adding.value || readonly.value) return
   adding.value = true
   try {
     const task = await todayRepository.createTask({
@@ -126,6 +145,41 @@ defineExpose({ dirty, save, reset })
       {{ t('dayLife.loadFailed', { error: loadError }) }}
       <van-button size="mini" plain type="primary" @click="load">{{ t('common.retry') }}</van-button>
     </p>
+    <template v-else-if="readonly">
+      <p class="day-life__past-note">{{ t('dayLife.pastOnly') }}</p>
+      <p v-if="!hasRecords" class="day-life__empty" data-testid="day-life-empty">
+        {{ t('dayLife.noRecords') }}
+      </p>
+      <template v-else>
+        <p v-if="selectedMood" class="day-life__past-mood">
+          <span aria-hidden="true">{{ selectedMood.emoji }}</span>
+          {{ t('today.mood') }}：{{ t(`today.moods.${selectedMood.value}`) }}
+        </p>
+        <div v-if="savedText.trim()" class="day-life__journal">
+          <span>{{ t('today.journal') }}</span>
+          <p class="day-life__past-text">{{ savedText }}</p>
+        </div>
+        <div v-if="tasks.length" class="day-life__tasks">
+          <h3>
+            {{ t('dayLife.tasks') }}
+            <small>{{ doneCount }}/{{ tasks.length }}</small>
+          </h3>
+          <ul>
+            <li v-for="task in tasks" :key="`${task.id}-${task.occurrenceDate}`">
+              <span class="day-life__check" :class="{ 'is-done': task.completed }" aria-hidden="true">
+                <van-icon v-if="task.completed" name="success" />
+              </span>
+              <span :class="{ 'is-done': task.completed }">
+                {{ task.title }}
+                <small class="visually-hidden">
+                  {{ t(task.completed ? 'dayLife.taskDone' : 'dayLife.taskNotDone') }}
+                </small>
+              </span>
+            </li>
+          </ul>
+        </div>
+      </template>
+    </template>
     <template v-else>
       <div class="day-life__moods" role="group" :aria-label="t('today.mood')">
         <button
@@ -248,6 +302,30 @@ defineExpose({ dirty, save, reset })
   color: var(--color-muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.day-life__past-note {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+.day-life__past-mood {
+  margin: 0;
+  color: var(--color-heading);
+  font-size: 15px;
+}
+.day-life__past-text {
+  margin: 4px 0 0;
+  color: var(--color-heading);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .day-life__error {
   display: flex;

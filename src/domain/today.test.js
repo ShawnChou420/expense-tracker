@@ -5,8 +5,10 @@ import {
   formatDuration,
   getEarnedSoFar,
   getFocusShift,
+  getDayLifeMode,
   getGreeting,
   getTaskProgress,
+  hasDayLifeRecords,
   occursOn,
   toShift,
 } from './today.js'
@@ -144,5 +146,22 @@ describe('getEarnedSoFar', () => {
 
   it('沒有班時回傳 0', () => {
     expect(getEarnedSoFar(null, new Date())).toEqual({ earnedCents: 0, fraction: 0 })
+  })
+})
+
+describe('生活紀錄的日期規則', () => {
+  it('今天與之後可以記錄，過去只能查看', () => {
+    expect(getDayLifeMode('2026-12-03', '2026-12-03')).toBe('today')
+    expect(getDayLifeMode('2026-12-10', '2026-12-03')).toBe('future')
+    expect(getDayLifeMode('2026-11-30', '2026-12-03')).toBe('past')
+    expect(getDayLifeMode('2025-12-31', '2026-01-01')).toBe('past')
+  })
+
+  it('有待辦、心情或日記其中之一就算有紀錄', () => {
+    expect(hasDayLifeRecords({ tasks: [], mood: null, content: '' })).toBe(false)
+    expect(hasDayLifeRecords({ tasks: [], mood: null, content: '   ' })).toBe(false)
+    expect(hasDayLifeRecords({ tasks: [{ id: 1 }] })).toBe(true)
+    expect(hasDayLifeRecords({ mood: 'GOOD' })).toBe(true)
+    expect(hasDayLifeRecords({ content: '上班' })).toBe(true)
   })
 })

@@ -974,7 +974,11 @@
     "saveJournal": "Save journal",
     "tasks": "Tasks",
     "noTasks": "No tasks on this day.",
-    "addTaskPlaceholder": "Add a task for this day"
+    "addTaskPlaceholder": "Add a task for this day",
+    "pastOnly": "Past days are view-only. You can only add life records for today or later.",
+    "noRecords": "No records for this day.",
+    "taskDone": "Done",
+    "taskNotDone": "Not done"
   },
   "customize": {
     "switchTitle": "Switch to {mode}?",

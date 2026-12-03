@@ -974,7 +974,11 @@
     "saveJournal": "儲存日記",
     "tasks": "待辦事項",
     "noTasks": "這天沒有待辦。",
-    "addTaskPlaceholder": "新增這天的待辦"
+    "addTaskPlaceholder": "新增這天的待辦",
+    "pastOnly": "過去的日子只能查看；生活紀錄只能記今天和之後的日期。",
+    "noRecords": "這天沒有紀錄。",
+    "taskDone": "已完成",
+    "taskNotDone": "未完成"
   },
   "customize": {
     "switchTitle": "切換成{mode}？",

@@ -974,7 +974,11 @@
     "saveJournal": "日記を保存",
     "tasks": "タスク",
     "noTasks": "この日のタスクはありません。",
-    "addTaskPlaceholder": "この日のタスクを追加"
+    "addTaskPlaceholder": "この日のタスクを追加",
+    "pastOnly": "過去の日は閲覧のみです。記録できるのは今日以降の日付だけです。",
+    "noRecords": "この日の記録はありません。",
+    "taskDone": "完了",
+    "taskNotDone": "未完了"
   },
   "customize": {
     "switchTitle": "{mode}に切り替えますか？",

@@ -974,7 +974,11 @@
     "saveJournal": "일기 저장",
     "tasks": "할 일",
     "noTasks": "이날 할 일이 없어요.",
-    "addTaskPlaceholder": "이날 할 일 추가"
+    "addTaskPlaceholder": "이날 할 일 추가",
+    "pastOnly": "지난 날짜는 보기만 할 수 있어요. 생활 기록은 오늘과 이후 날짜에만 남길 수 있어요.",
+    "noRecords": "이날 기록이 없어요.",
+    "taskDone": "완료",
+    "taskNotDone": "미완료"
   },
   "customize": {
     "switchTitle": "{mode}(으)로 바꿀까요?",

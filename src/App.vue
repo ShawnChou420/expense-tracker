@@ -33,7 +33,7 @@ import VisaJourneySetup from './components/VisaJourneySetup.vue'
 import HistoryImportWizard from './components/HistoryImportWizard.vue'
 import BatchLeaveSheet from './components/BatchLeaveSheet.vue'
 import BlackoutNoticeSheet from './components/BlackoutNoticeSheet.vue'
-import { formatDailyNet, getEstimatedDailyNet, hasDailyNetActivity } from './domain/dailyNet.js'
+import { formatDailyNet, getDayMoneyPreview, getEstimatedDailyNet, hasDailyNetActivity } from './domain/dailyNet.js'
 import { useLedgerSnapshot } from './composables/useLedgerSnapshot.js'
 import DayLifeCard from './components/DayLifeCard.vue'
 import FinancialEntrySheet from './components/FinancialEntrySheet.vue'
@@ -87,7 +87,10 @@ import {
   createWorkRecord,
 } from './utils/workRecord.js'
 import { clearRecordsInMonth, ensureUniqueRecordIds, getMissingScheduleDates, nextRecordId, recordsInMonth, upsertRecordForDate } from './utils/scheduleRecords.js'
-import { showConfirmDialog, showToast } from 'vant'
+import { closeToast, showConfirmDialog, showLoadingToast, showToast } from 'vant'
+import { planGuestImport, runImportTasks } from './domain/guestImport.js'
+import SignupInvite from './components/SignupInvite.vue'
+import { useSignupHandoff } from './composables/useSignupHandoff.js'
 
 // --- 💰 智慧幣別格式化工具 ---
 
@@ -302,6 +305,34 @@ function openHomeEntry(entry) {
   if (entry) openEntrySheet(entry.type, entry)
 }
 
+// --- 訪客轉會員：註冊邀請與返回原畫面 ---
+const signup = useSignupHandoff()
+const authPanelMode = ref('login')
+function openSignupFromInvite() {
+  signup.handoff.value = { source: signup.invite.value?.source || 'shift', tab: activeTab.value, date: workDate.value }
+  authPanelMode.value = 'register'
+  authPanelOpen.value = true
+}
+function returnToHandoff(target) {
+  activeTab.value = target.tab
+  if (target.tab === 'payroll' && target.date) {
+    workDate.value = target.date
+    visibleMonth.value = target.date.slice(0, 7)
+    payrollCalendar.value?.reset(parseWorkDate(target.date))
+    loadSelectedDate()
+  }
+}
+// 關閉登入面板但沒登入（取消、驗證碼失敗後放棄）：留在原畫面繼續當訪客
+watch(authPanelOpen, (open) => {
+  if (open) return
+  authPanelMode.value = 'login'
+  if (!authToken.value) signup.handoff.value = null
+})
+function retryGuestImport() {
+  if (!authToken.value || guestImportRunning.value) return
+  handleSignedIn({ resume: true })
+}
+
 function openAccount() {
   if (authToken.value) accountSheetOpen.value = true
   else authPanelOpen.value = true
@@ -325,12 +356,53 @@ async function restoreGuestSettings() {
   loadSelectedDate()
 }
 
-async function handleSignedIn() {
+// 訪客資料匯入的進度：綁定登入身分（Email）。部分失敗時保留已完成項目，重試只補缺項；
+// 換成別的帳號登入就重新規劃，不會把待匯資料寫到下一個帳號
+/** @type {import('vue').Ref<null | { owner: string, status: 'failed' | 'done', completed: Set<string>, guestRates: typeof guestRates }>} */
+const guestImportJob = ref(null)
+const guestImportRunning = ref(false)
+const importHandlers = {
+  passenger: (item) => passengerRepository.save(item),
+  trip: (item) => tripRepository.save(item),
+  expense: (item) => expenseRepository.save(item),
+  entry: (item) => financialEntryRepository.save(item),
+  work: (record) => apiRequest(`/work-records/${encodeURIComponent(record.id)}`, { method: 'PUT', body: record }),
+  blackout: (item) => leaveBlackoutRepository.save(item),
+  shopping: (item) => shoppingRepository.add(item),
+  visa: (item) => visaJourneyRepository.save(item),
+  notice: (item) => blackoutNoticeRepository.save(item),
+  savingGoal: (goal) => dashboardSettingsRepository.saveSavingGoal(goal),
+  workDayTarget: (target) => dashboardSettingsRepository.saveWorkDayTarget(target),
+  // 伺服器只在會員尚未設定時寫入，避免覆寫另一台裝置同時設定的金額
+  weeklyBudget: (cents) => dashboardSettingsRepository.saveWeeklyBudget(cents, { ifEmpty: true }),
+  payRates: (rates) => apiRequest('/salary-rates', { method: 'PUT', body: rates }),
+  payProfile: (profile) => workProfileRepository.save(profile),
+  payslip: async (payslip) => {
+    try {
+      const { id: _guestId, depositId: _deposit, ...data } = payslip
+      await payslipImportRepository.create(data, { recordDeposit: false })
+    } catch {
+      // 已匯入過的同一份薪資單會被後端擋下，略過即可
+    }
+  },
+}
+
+/**
+ * 登入／註冊成功（或恢復登入、重試匯入）後載入會員資料，必要時匯入訪客資料。
+ * @param {{ kind?: 'login' | 'register', resume?: boolean }} [options]
+ *   kind＝register 且是從「建立帳號並保留資料」進來：這個 CTA 就是匯入同意，不再詢問
+ */
+async function handleSignedIn(options = {}) {
   const endPerfPhase = startPerfPhase('登入後載入資料')
   switchingAccount = true
   rateWritePaused = true
+  const previousJob = guestImportJob.value?.owner === authEmail.value ? guestImportJob.value : null
+  const resuming = previousJob?.status === 'failed'
+  const handoffTarget = signup.handoff.value
+  const consentFromInvite = options.kind === 'register' && Boolean(handoffTarget)
   try {
-    guestRates = {
+    // 重試時畫面上已是會員費率：沿用第一次登入時記下的訪客費率
+    guestRates = resuming ? previousJob.guestRates : {
       baseRate: baseRate.value,
       ppeAllowance: ppeAllowance.value,
       withholdingTaxRate: withholdingTaxRate.value,
@@ -339,7 +411,7 @@ async function handleSignedIn() {
     const guestWorkSetup = getGuestWorkSetup()
     const guestHasPaySetup =
       guestWorkSetup.profile && guestWorkSetup.profile.payStatus !== PAY_STATUS.NOT_CONFIGURED
-    guestCurrency = currentCurrency.value
+    if (!resuming) guestCurrency = currentCurrency.value
     const guestWork = workPersistence.getGuestRecords()
     const guestLedger = await getGuestLedgerSnapshot()
     const guestSettings = getGuestDashboardSettings()
@@ -368,79 +440,99 @@ async function handleSignedIn() {
     // 會員已有自己的設定（或舊版已存的費率）時，不用訪客的設定覆蓋
     const memberHasPaySetup =
       Boolean(memberProfile) || inferLegacyWorkProfile(existingRates).payStatus !== PAY_STATUS.NOT_CONFIGURED
-    const hasGuestData = guestWork.length || guestLedger.passengers.length || guestLedger.trips.length ||
-      guestLedger.expenses.length || (memberEntries && guestLedger.entries.length) || guestSettings.savingGoal || guestSettings.workDayTarget || (guestSettings.weeklyBudgetCents && memberSettings.weeklyBudgetCents == null) || guestBlackouts.length || (memberShopping && guestShopping.length) ||
-      (guestVisa && memberVisa === null) || (guestNotices.length && memberNotices) ||
-      guestWorkSetup.payslips.length || (guestHasPaySetup && !memberHasPaySetup)
+    const plan = planGuestImport(
+      {
+        passengers: guestLedger.passengers,
+        trips: guestLedger.trips,
+        expenses: guestLedger.expenses,
+        entries: guestLedger.entries,
+        work: guestWork,
+        blackouts: guestBlackouts,
+        shopping: guestShopping,
+        visa: guestVisa,
+        notices: guestNotices,
+        payslips: guestWorkSetup.payslips,
+        savingGoal: guestSettings.savingGoal,
+        workDayTarget: guestSettings.workDayTarget,
+        weeklyBudgetCents: guestSettings.weeklyBudgetCents,
+        paySetup: guestHasPaySetup
+          ? {
+              rates: {
+                ...guestRates.confirmedLoadingRates,
+                baseRate: guestRates.baseRate,
+                ppeAllowance: guestRates.ppeAllowance,
+                withholdingTaxRate: guestRates.withholdingTaxRate,
+              },
+              profile: guestWorkSetup.profile,
+            }
+          : null,
+      },
+      {
+        passengers: memberPassengers,
+        trips: memberTrips,
+        expenses: memberExpenses,
+        entries: memberEntries,
+        work: memberWork,
+        blackouts: memberBlackouts,
+        shopping: memberShopping,
+        visa: memberVisa,
+        notices: memberNotices,
+        savingGoal: memberSettings.savingGoal,
+        workDayTarget: memberSettings.workDayTarget,
+        weeklyBudgetCents: memberSettings.weeklyBudgetCents ?? null,
+        hasPaySetup: memberHasPaySetup,
+      },
+      previousJob?.completed,
+    )
     // 有匯入訪客資料時，下面要重新讀取；沒有匯入就直接重用剛讀到的資料，不重複請求
     let imported = false
     const memberHasData = memberWork.length || memberPassengers.length || memberTrips.length || memberExpenses.length || memberEntries?.length || memberBlackouts.length || memberShopping?.length
-    if (hasGuestData) {
-      try {
-        await showConfirmDialog({
-          title: t('app.importGuestTitle'),
-          message: memberHasData
-            ? t('app.importGuestExisting')
-            : t('app.importGuestEmpty'),
-          confirmButtonText: t('app.import'),
-        })
-        imported = true
-        const missing = (guestItems, memberItems) => guestItems.filter(
-          (item) => !memberItems.some((member) => String(member.id) === String(item.id)),
-        )
-        for (const passenger of missing(guestLedger.passengers, memberPassengers)) await passengerRepository.save(passenger)
-        for (const trip of missing(guestLedger.trips, memberTrips)) await tripRepository.save(trip)
-        for (const expense of missing(guestLedger.expenses, memberExpenses)) await expenseRepository.save(expense)
-        // 通用手動交易：以 client id 比對，後端也是 upsert，重送不會重複
-        if (memberEntries) {
-          for (const entry of missing(guestLedger.entries, memberEntries)) await financialEntryRepository.save(entry)
-        }
-        for (const record of missing(guestWork, memberWork)) await apiRequest(`/work-records/${encodeURIComponent(record.id)}`, { method: 'PUT', body: record })
-        for (const blackout of guestBlackouts.filter((item) =>
-          !memberBlackouts.some((member) => member.date === item.date))) {
-          await leaveBlackoutRepository.save(blackout)
-        }
-        if (memberShopping) {
-          for (const item of guestShopping.filter((guest) =>
-            !memberShopping.some((member) => member.id === guest.id))) {
-            await shoppingRepository.add(item)
-          }
-        }
-        if (guestVisa && memberVisa === null) await visaJourneyRepository.save(guestVisa)
-        if (memberNotices) {
-          for (const notice of guestNotices.filter((item) => !memberNotices.some((member) => member.id === item.id))) {
-            await blackoutNoticeRepository.save(notice)
-          }
-        }
-        if (guestSettings.savingGoal && !memberSettings.savingGoal) await dashboardSettingsRepository.saveSavingGoal(guestSettings.savingGoal)
-        if (guestSettings.workDayTarget && !memberSettings.workDayTarget) await dashboardSettingsRepository.saveWorkDayTarget(guestSettings.workDayTarget)
-        // 週預算：伺服器只在會員尚未設定時寫入，避免覆寫另一台裝置同時設定的金額
-        if (guestSettings.weeklyBudgetCents && memberSettings.weeklyBudgetCents == null)
-          await dashboardSettingsRepository.saveWeeklyBudget(guestSettings.weeklyBudgetCents, { ifEmpty: true })
-        // 會員還沒有自己的工作設定時，才把訪客剛完成的設定與費率帶過去（不覆蓋會員既有設定）
-        if (guestHasPaySetup && !memberHasPaySetup) {
-          await apiRequest('/salary-rates', {
-            method: 'PUT',
-            body: {
-              ...guestRates.confirmedLoadingRates,
-              baseRate: guestRates.baseRate,
-              ppeAllowance: guestRates.ppeAllowance,
-              withholdingTaxRate: guestRates.withholdingTaxRate,
-            },
+    if (plan.tasks.length) {
+      // 從邀請建立新帳號、或重試上次未完成的匯入：已同意過，不再詢問。一般登入保留原本的確認
+      let consent = consentFromInvite || resuming
+      if (!consent) {
+        try {
+          await showConfirmDialog({
+            title: t('app.importGuestTitle'),
+            message: memberHasData
+              ? t('app.importGuestExisting')
+              : t('app.importGuestEmpty'),
+            confirmButtonText: t('app.import'),
           })
-          await workProfileRepository.save(guestWorkSetup.profile)
+          consent = true
+        } catch {
+          consent = false
         }
-        for (const payslip of guestWorkSetup.payslips) {
-          try {
-            const { id: _guestId, depositId: _deposit, ...data } = payslip
-            await payslipImportRepository.create(data, { recordDeposit: false })
-          } catch {
-            // 已匯入過的同一份薪資單會被後端擋下，略過即可
-          }
-        }
-      } catch (error) {
-        if (error !== 'cancel') showToast(error.message || t('app.importFailed'))
       }
+      if (consent) {
+        imported = true
+        const owner = authEmail.value
+        const token = authToken.value
+        guestImportRunning.value = true
+        showLoadingToast({ message: t('signup.importing'), forbidClick: true, duration: 0 })
+        const result = await runImportTasks(plan.tasks, importHandlers, {
+          completed: previousJob?.completed,
+          shouldContinue: () => authToken.value === token,
+        }).finally(() => {
+          guestImportRunning.value = false
+          closeToast()
+        })
+        if (result.aborted) {
+          guestImportJob.value = null
+        } else {
+          guestImportJob.value = {
+            owner,
+            status: result.failed ? 'failed' : 'done',
+            completed: result.completed,
+            guestRates: { ...guestRates, confirmedLoadingRates: { ...guestRates.confirmedLoadingRates } },
+          }
+          if (result.failed) showToast(t('signup.importPartial'))
+          else if (plan.kept.length) showToast(t('signup.keptMemberSettings'))
+          else showToast(t('signup.importDone'))
+        }
+      }
+    } else if (plan.kept.length && !previousJob) {
+      showToast(t('signup.keptMemberSettings'))
     }
     await workPersistence.loadMemberRecords(imported ? undefined : memberWork)
     leaveBlackouts.value = imported ? await leaveBlackoutRepository.list() : memberBlackouts
@@ -461,6 +553,11 @@ async function handleSignedIn() {
       notifyLedgerChanged()
       notifyShoppingChanged()
     }
+    // 從「建立帳號並保留資料」進來：回到原本的畫面（用會員資料重算過的結果）
+    if (handoffTarget) {
+      signup.handoff.value = null
+      returnToHandoff(handoffTarget)
+    }
     // 顯示名稱只用於帳號卡，讀取失敗不影響登入
     const signedInToken = authToken.value
     accountRepository.get().then((account) => {
@@ -470,6 +567,8 @@ async function handleSignedIn() {
   } catch (error) {
     showToast(error.message)
     clearSession()
+    // 讀取會員資料失敗：回到訪客模式，訪客資料仍在記憶體，可以再登入重試
+    signup.handoff.value = null
     await workPersistence.restoreGuestRecords()
     leaveBlackouts.value = getGuestLeaveBlackouts()
     blackoutNotices.value = getGuestBlackoutNotices()
@@ -531,7 +630,8 @@ const payrollView = ref('schedule')
 // 點日曆日期時打開的當天面板
 const daySheetOpen = ref(false)
 // 3.0：點日期先看當日摘要（工作、收支、生活、操作）；按「編輯班表」才進入時間編輯
-const daySheetMode = ref('summary')
+// 當天面板只用來編輯班表；當日摘要在月曆下方（Phase 4）
+const daySheetMode = ref('edit')
 const monthMenuOpen = ref(false)
 // 底部導航：首頁｜日曆｜收支｜更多（3.0）。內部 id 不變：payroll＝日曆、finances＝收支。
 // 支出、車資是收支的子頁；採買清單、管理後台從「更多」進入。底部分頁亮在所屬的上層。
@@ -743,11 +843,8 @@ const onDateSelect = async (date) => {
   const day = String(date.getDate()).padStart(2, '0')
   const nextDate = `${year}-${month}-${day}`
   if (nextDate === workDate.value) {
-    // 同一天：有未儲存修改就保留，直接打開面板繼續編輯
+    // 同一天：只更新選取與月曆下方的摘要；有未儲存修改就保留
     if (!dayEditorDirty.value) loadSelectedDate()
-    // 有未儲存修改就直接回到編輯，否則先看摘要
-    daySheetMode.value = dayEditorDirty.value ? 'edit' : 'summary'
-    daySheetOpen.value = true
     return
   }
   if (!(await confirmLeaveDayEditor())) {
@@ -759,8 +856,9 @@ const onDateSelect = async (date) => {
   workDate.value = nextDate
   visibleMonth.value = `${year}-${month}`
   loadSelectedDate()
-  daySheetMode.value = 'summary'
-  daySheetOpen.value = true
+  // 點日期不開彈窗：月曆下方的摘要跟著換日；展開的明細收起
+  dayMoneyOpen.value = false
+  dayMoreOpen.value = false
 }
 
 // 首頁今日班表的「工作地點」：存進工作設定（會員寫回帳號，訪客只在這次開啟期間）
@@ -800,20 +898,37 @@ async function closeDaySheet() {
   if (await confirmLeaveDayEditor()) daySheetOpen.value = false
 }
 
-// 從當天面板打開其他表單時，先收起面板，不疊兩層彈窗
+// 月曆下方摘要的展開狀態（同一時間最多一個編輯遮罩：摘要本身不是彈窗）
+const dayMoneyOpen = ref(false)
+const dayMoreOpen = ref(false)
+const dayLifeOpen = ref(false)
+// 生活紀錄第一次展開才載入；之後收起只隱藏，保留未儲存的草稿
+const dayLifeMounted = ref(false)
+function toggleDayLife() {
+  dayLifeMounted.value = true
+  dayLifeOpen.value = !dayLifeOpen.value
+}
+const dayMoneyPreview = computed(() => getDayMoneyPreview(selectedDailyNet.value))
+
+// 打開其他表單：班表編輯面板開著時先確認未儲存修改並收起，不疊兩層彈窗；
+// 從月曆下方摘要打開時直接開（表單關閉後回到同一月份、同一日期）
 async function openFromDaySheet(open) {
-  if (!(await confirmLeaveDayEditor())) return
-  daySheetOpen.value = false
+  if (daySheetOpen.value) {
+    if (!(await confirmLeaveDayEditor())) return
+    daySheetOpen.value = false
+  }
   open()
+}
+// 編輯班表時遇到「尚未設定費率」：收起面板（保留草稿）再開設定精靈，不疊兩層
+function openSetupFromDayEditor() {
+  daySheetOpen.value = false
+  openWorkSetup(1)
 }
 
 // 日期明細的財務項目：連到原本的支出／車資編輯流程；工作項目捲到下方的班表編輯
 async function openDayExpense(sourceId) {
-  await openFromDaySheet(async () => {
-    activeTab.value = 'expenses'
-    await nextTick()
-    expenseTrackerRef.value?.openForm({ sourceId })
-  })
+  // 不切到收支分頁：表單蓋在日曆上，完成或取消都回到原日期
+  await openFromDaySheet(() => expenseTrackerRef.value?.openForm({ sourceId }))
 }
 async function openDayEntry(entryId) {
   const entry = ledger.entries.value.find((item) => item.id === entryId)
@@ -823,20 +938,19 @@ async function openDayEntry(entryId) {
 async function openDayTrip(tripId) {
   const trip = ledger.trips.value.find((item) => item.id === tripId)
   if (!trip) return
-  await openFromDaySheet(async () => {
-    activeTab.value = 'trips'
-    await nextTick()
-    tripTrackerRef.value?.openTripForm(trip)
-  })
+  await openFromDaySheet(() => tripTrackerRef.value?.openTripForm(trip))
 }
 async function scrollToWorkInput() {
-  daySheetMode.value = 'edit'
+  startDayEdit()
   await nextTick()
   workInputSection.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
-// 當日摘要的操作：班表編輯獨立；新增支出／收入／車資預設這一天
+// 當日摘要的操作：班表編輯是單一面板；新增支出／收入／車資預設這一天
 function startDayEdit() {
+  if (!dayEditorDirty.value) loadSelectedDate()
+  ledger.ensureLoaded()
   daySheetMode.value = 'edit'
+  daySheetOpen.value = true
 }
 async function addOnDay(kind) {
   const date = workDate.value
@@ -845,8 +959,6 @@ async function addOnDay(kind) {
       openEntrySheet('INCOME', null, date)
       return
     }
-    activeTab.value = kind === 'expense' ? 'expenses' : 'trips'
-    await nextTick()
     if (kind === 'expense') expenseTrackerRef.value?.openForm(undefined, { date })
     else tripTrackerRef.value?.openTripForm(null, null, { date })
   })
@@ -1653,6 +1765,7 @@ const addTodayRecordToList = () => {
   if (!todayRecord) return false
   const wasExisting = Boolean(selectedRecord.value)
   records.value = upsertRecordForDate(records.value, todayRecord)
+  if (!authToken.value && !wasExisting && todayRecord.shiftType !== 'leave') signup.trigger('shift')
   markDayEditorClean()
   showToast(wasExisting ? t('payrollPage.updatedDay') : t('payrollPage.addedDay'))
   return true
@@ -1731,7 +1844,13 @@ const markDesignatedWorkDate = ({ date, marked }) => {
         </van-button>
       </div>
     </div>
-    <AuthPanel v-model:show="authPanelOpen" @signed-in="handleSignedIn" @open-privacy="privacyOpen = true" />
+    <AuthPanel
+      v-model:show="authPanelOpen"
+      :initial-mode="authPanelMode"
+      :guest-note="Boolean(signup.handoff.value)"
+      @signed-in="handleSignedIn"
+      @open-privacy="privacyOpen = true"
+    />
     <PrivacyPage v-model:show="privacyOpen" />
     <VisaJourneySetup v-model:show="visaSetupOpen" :settings="visaJourney" :today="getTodayDate()" :submit="saveVisaJourney" />
     <HistoryImportWizard
@@ -1745,6 +1864,12 @@ const markDesignatedWorkDate = ({ date, marked }) => {
       :submit="saveHistoryRecords"
       @view-progress="viewVisaProgress"
     />
+    <div v-if="authToken && guestImportJob?.status === 'failed'" class="import-retry" role="alert">
+      <span>{{ t('signup.importPartial') }}</span>
+      <van-button size="small" type="primary" round :loading="guestImportRunning" @click="retryGuestImport">
+        {{ t('common.retry') }}
+      </van-button>
+    </div>
     <DashboardPage
       v-show="activeTab === 'dashboard'"
       :work-records="records"
@@ -1770,6 +1895,7 @@ const markDesignatedWorkDate = ({ date, marked }) => {
       @add-expense="(date) => expenseTrackerRef?.openForm(undefined, { date })"
       @open-expense="(sourceId) => expenseTrackerRef?.openForm({ sourceId })"
       @open-entry="openHomeEntry"
+      @signup="openSignupFromInvite"
       @import-payslip="payslipImportOpen = true"
       @work-setup="openWorkSetup($event)"
     />
@@ -1830,6 +1956,7 @@ const markDesignatedWorkDate = ({ date, marked }) => {
       </div>
     </div>
 
+    <SignupInvite class="payroll-invite" @create="openSignupFromInvite" />
     <div class="payroll-views" role="tablist" :aria-label="t('payrollPage.viewsAria')">
       <button
         v-for="view in PAYROLL_VIEWS"
@@ -1928,49 +2055,12 @@ const markDesignatedWorkDate = ({ date, marked }) => {
           @panel-change="onCalendarPanelChange"
         />
       </div>
-    </div>
 
-
-    <BlackoutNoticeSheet
-      v-model:show="showBlackoutEditor"
-      :notices="selectedNotices"
-      :date="workDate"
-      :save="saveBlackoutNotice"
-      :remove="removeBlackoutNotice"
-    />
-    <BatchLeaveSheet v-model:show="batchLeaveOpen" :records="records" :default-date="workDate" @apply="applyLeave" />
-
-    <van-action-sheet
-      v-model:show="monthMenuOpen"
-      :actions="monthMenuActions"
-      :cancel-text="t('common.cancel')"
-      close-on-click-action
-      @select="(action) => action.run()"
-    />
-    <!-- 當天面板：點日曆上的日期就從底部滑出，班別、時間、請假、預估都在這裡完成 -->
-    <van-popup
-      v-model:show="daySheetOpen"
-      position="bottom"
-      round
-      safe-area-inset-bottom
-      teleport="body"
-      class="payroll-day-sheet"
-      :before-close="beforeDaySheetClose"
-    >
-      <div class="pday__body">
-          <div class="calendar-day-actions">
-            <div class="calendar-day-actions__heading">
-              <div>
-                <strong>{{ workDate }} <small>{{ getDayOfWeek(workDate) }}</small></strong>
-                <p v-if="selectedRecord?.shiftType === 'leave'">{{ t('payrollPage.leaveUnpaid', { label: leaveTypeLabel(selectedRecord.leaveType, getLeaveLabel(selectedRecord)) }) }}</p>
-                <p v-else-if="selectedRecord">{{ t('payrollPage.rostered', { start: selectedRecord.startTime, end: selectedRecord.endTime }) }}</p>
-                <p v-else>{{ t('payrollPage.notRostered') }}</p>
-                <button v-for="notice in selectedNotices" :key="notice.id" type="button" class="calendar-day-actions__blackout" @click="openFromDaySheet(openBlackoutEditor)">
-                  {{ t('payrollPage.blackoutNotice') }}{{ notice.title ? `：${notice.title}` : '' }} <span>{{ t('payrollPage.view') }}</span>
-                </button>
-                <p v-if="selectedRecord?.source === 'HISTORICAL_USER_CONFIRMED'" class="calendar-day-actions__source">{{ t('payrollPage.userAdded') }}</p>
-              </div>
-              <strong
+    <!-- 月曆下方的當日摘要：點日期只換摘要，不開彈窗；班表與收支各自進入單一編輯畫面 -->
+    <section class="day-inline" aria-labelledby="day-inline-title" data-testid="day-inline-summary">
+      <header class="day-inline__head">
+        <h2 id="day-inline-title">{{ workDate }} <small>{{ getDayOfWeek(workDate) }}</small></h2>
+        <strong
                 v-if="hasDailyNetActivity(selectedDailyNet)"
                 class="calendar-day-actions__pay"
                 :class="`day-net--${selectedDailyNet.netCents > 0 ? 'positive' : selectedDailyNet.netCents < 0 ? 'negative' : 'zero'}`"
@@ -1978,11 +2068,29 @@ const markDesignatedWorkDate = ({ date, marked }) => {
                 <small>{{ t('payrollPage.estimatedNet') }}</small>
                 {{ signedCalendarMoney(selectedDailyNet.netCents) }}
               </strong>
-              <button type="button" class="pday__close" :aria-label="t('common.close')" @click="closeDaySheet">
-                <van-icon name="cross" />
-              </button>
-            </div>
-            <div class="calendar-day-actions__buttons">
+      </header>
+      <div class="day-inline__row">
+        <span class="day-inline__label">{{ t('calendar.shiftRow') }}</span>
+        <div class="day-inline__value">
+          <p v-if="selectedRecord?.shiftType === 'leave'">{{ t('payrollPage.leaveUnpaid', { label: leaveTypeLabel(selectedRecord.leaveType, getLeaveLabel(selectedRecord)) }) }}</p>
+                <p v-else-if="selectedRecord">{{ t('payrollPage.rostered', { start: selectedRecord.startTime, end: selectedRecord.endTime }) }}</p>
+                <p v-else>{{ t('payrollPage.notRostered') }}</p>
+          <button v-for="notice in selectedNotices" :key="notice.id" type="button" class="calendar-day-actions__blackout" @click="openFromDaySheet(openBlackoutEditor)">
+                  {{ t('payrollPage.blackoutNotice') }}{{ notice.title ? `：${notice.title}` : '' }} <span>{{ t('payrollPage.view') }}</span>
+                </button>
+          <p v-if="selectedRecord?.source === 'HISTORICAL_USER_CONFIRMED'" class="calendar-day-actions__source">{{ t('payrollPage.userAdded') }}</p>
+        </div>
+        <div class="day-inline__actions">
+          <van-button size="small" type="primary" plain data-testid="day-edit-shift" @click="startDayEdit">
+            {{ selectedRecord ? t('calendar.editShift') : t('calendar.addShift') }}
+          </van-button>
+          <button type="button" class="day-inline__toggle day-inline__toggle-more" :aria-expanded="dayMoreOpen" aria-controls="day-inline-more" @click="dayMoreOpen = !dayMoreOpen">
+            {{ t('calendar.more') }} <van-icon :name="dayMoreOpen ? 'arrow-up' : 'arrow-down'" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+      <div v-if="dayMoreOpen" id="day-inline-more" class="day-inline__more">
+        <div class="calendar-day-actions__buttons">
               <van-button v-if="selectedRecord?.shiftType === 'leave'" block plain type="primary" @click="restoreSelectedDateShift">{{ selectedDateHasDefaultShift ? t('payrollPage.restoreShift', { name: selectedPlannedShift.name }) : t('payrollPage.setWorkTime') }}</van-button>
               <van-button v-else block plain type="danger" @click="openFromDaySheet(() => (batchLeaveOpen = true))">{{ t('payrollPage.leaveEllipsis') }}</van-button>
               <van-button v-if="selectedRecord?.replacedWork" block plain type="primary" @click="restoreReplacedWork">{{ t('payrollPage.restoreOriginal', { start: selectedRecord.replacedWork.startTime, end: selectedRecord.replacedWork.endTime }) }}</van-button>
@@ -1991,9 +2099,36 @@ const markDesignatedWorkDate = ({ date, marked }) => {
                 {{ selectedNotices.length ? t('payrollPage.viewBlackout') : t('payrollPage.addBlackout') }}
               </van-button>
             </div>
-            <p v-if="selectedRecord?.shiftType === 'leave'" class="calendar-day-actions__hint">{{ selectedDateHasDefaultShift ? t('payrollPage.restoreHint', { start: selectedPlannedShift.startTime, end: selectedPlannedShift.endTime }) : t('payrollPage.setTimesHint') }}</p>
+        <p v-if="selectedRecord?.shiftType === 'leave'" class="calendar-day-actions__hint">{{ selectedDateHasDefaultShift ? t('payrollPage.restoreHint', { start: selectedPlannedShift.startTime, end: selectedPlannedShift.endTime }) : t('payrollPage.setTimesHint') }}</p>
             <p class="calendar-day-actions__hint">{{ t('payrollPage.reminderOnly') }}</p>
-          </div>
+      </div>
+      <div class="day-inline__row">
+        <span class="day-inline__label">{{ t('calendar.moneyRow') }}</span>
+        <div class="day-inline__value">
+          <ul v-if="dayMoneyPreview.items.length" class="day-inline__preview">
+            <li v-for="item in dayMoneyPreview.items" :key="item.key">
+              <span>{{ item.title || (item.kind === 'income' ? incomeCategoryLabel(item.category) : t('payrollPage.kindExpense')) }}</span>
+              <strong :class="item.signedCents < 0 ? 'is-expense' : 'is-income'">{{ signedCalendarMoney(item.signedCents) }}</strong>
+            </li>
+          </ul>
+          <p v-else-if="!hasDailyNetActivity(selectedDailyNet)" class="day-inline__empty">{{ t('calendar.noMoneyToday') }}</p>
+          <p v-else class="day-inline__empty">{{ t('calendar.onlyWorkEstimate') }}</p>
+        </div>
+        <div class="day-inline__actions">
+          <van-button size="small" type="primary" plain icon="plus" @click="addOnDay('expense')">{{ t('calendar.addExpenseShort') }}</van-button>
+          <button
+            v-if="hasDailyNetActivity(selectedDailyNet)"
+            type="button"
+            class="day-inline__toggle"
+            :aria-expanded="dayMoneyOpen"
+            aria-controls="day-inline-money"
+            @click="dayMoneyOpen = !dayMoneyOpen"
+          >
+            {{ dayMoneyOpen ? t('calendar.hideDayMoney') : t('calendar.viewDayMoney') }}<template v-if="!dayMoneyOpen && dayMoneyPreview.moreCount"> (+{{ dayMoneyPreview.moreCount }})</template>
+          </button>
+        </div>
+      </div>
+      <div v-if="dayMoneyOpen" id="day-inline-money">
         <section class="day-money" aria-labelledby="day-money-title">
           <h2 id="day-money-title">{{ t('payrollPage.dayMoney') }} <small>{{ t('payrollPage.estimateUnit', { currency: dashboardCurrency.code }) }}</small></h2>
           <p v-if="!hasDailyNetActivity(selectedDailyNet)" class="day-money__empty">{{ t('payrollPage.noDayMoney') }}</p>
@@ -2069,13 +2204,58 @@ const markDesignatedWorkDate = ({ date, marked }) => {
             {{ t('payrollPage.salaryDepositNote', { amount: calendarMoney(selectedDailyNet.salaryDeposits.reduce((sum, deposit) => sum + deposit.amountCents, 0)) }) }}
           </p>
         </section>
-        <div class="day-summary-actions" v-show="daySheetMode === 'summary'">
-          <h2>{{ t('calendar.dayActions') }}</h2>
-          <div class="day-summary-actions__grid">
-            <button type="button" @click="addOnDay('expense')"><van-icon name="records" />{{ t('dashboard.addExpense') }}</button>
-            <button type="button" @click="addOnDay('income')"><van-icon name="gold-coin-o" />{{ t('dashboard.addIncome') }}</button>
-            <button type="button" @click="addOnDay('trip')"><van-icon name="logistics" />{{ t('dashboard.addTrip') }}</button>
+      </div>
+      <div class="day-inline__secondary">
+        <button type="button" @click="addOnDay('income')"><van-icon name="gold-coin-o" aria-hidden="true" />{{ t('dashboard.addIncome') }}</button>
+        <button type="button" @click="addOnDay('trip')"><van-icon name="logistics" aria-hidden="true" />{{ t('dashboard.addTrip') }}</button>
+      </div>
+      <button type="button" class="day-inline__toggle day-inline__life" :aria-expanded="dayLifeOpen" aria-controls="day-inline-life" @click="toggleDayLife">
+        {{ t('calendar.dailyLife') }} <van-icon :name="dayLifeOpen ? 'arrow-up' : 'arrow-down'" aria-hidden="true" />
+      </button>
+      <div v-if="dayLifeMounted" v-show="dayLifeOpen" id="day-inline-life">
+        <DayLifeCard ref="dayLifeCard" :key="workDate" :date="workDate" />
+      </div>
+    </section>
+    </div>
+
+
+    <BlackoutNoticeSheet
+      v-model:show="showBlackoutEditor"
+      :notices="selectedNotices"
+      :date="workDate"
+      :save="saveBlackoutNotice"
+      :remove="removeBlackoutNotice"
+    />
+    <BatchLeaveSheet v-model:show="batchLeaveOpen" :records="records" :default-date="workDate" @apply="applyLeave" />
+
+    <van-action-sheet
+      v-model:show="monthMenuOpen"
+      :actions="monthMenuActions"
+      :cancel-text="t('common.cancel')"
+      close-on-click-action
+      @select="(action) => action.run()"
+    />
+    <!-- 當天面板：點日曆上的日期就從底部滑出，班別、時間、請假、預估都在這裡完成 -->
+    <van-popup
+      v-model:show="daySheetOpen"
+      position="bottom"
+      round
+      safe-area-inset-bottom
+      teleport="body"
+      class="payroll-day-sheet"
+      :before-close="beforeDaySheetClose"
+    >
+      <div class="pday__body">
+        <div class="pday__edit-head">
+          <div>
+            <strong>{{ workDate }} <small>{{ getDayOfWeek(workDate) }}</small></strong>
+            <p v-if="selectedRecord?.shiftType === 'leave'">{{ t('payrollPage.leaveUnpaid', { label: leaveTypeLabel(selectedRecord.leaveType, getLeaveLabel(selectedRecord)) }) }}</p>
+                <p v-else-if="selectedRecord">{{ t('payrollPage.rostered', { start: selectedRecord.startTime, end: selectedRecord.endTime }) }}</p>
+                <p v-else>{{ t('payrollPage.notRostered') }}</p>
           </div>
+          <button type="button" class="pday__close" :aria-label="t('common.close')" @click="closeDaySheet">
+            <van-icon name="cross" />
+          </button>
         </div>
         <div v-show="daySheetMode === 'edit'" ref="workInputSection" class="section">
           <h2>{{ t('payroll.editHours') }}</h2>
@@ -2129,6 +2309,7 @@ const markDesignatedWorkDate = ({ date, marked }) => {
                   {{ step > 0 ? t('payrollPage.plusMinutes', { minutes: step }) : t('payrollPage.minusMinutes', { minutes: -step }) }}
                 </button>
               </div>
+              <van-time-picker v-if="showStartTimePicker" class="inline-time-picker" :title="t('payroll.plannedStart')" :model-value="(startTime || '06:00').split(':')" :filter="startPickerFilter" @confirm="onStartTimeConfirm" @cancel="showStartTimePicker = false" />
               <TimeTextField
                 :key="`end-${timeFieldKey}`"
                 v-model="endTime"
@@ -2141,6 +2322,7 @@ const markDesignatedWorkDate = ({ date, marked }) => {
                   {{ step > 0 ? t('payrollPage.plusMinutes', { minutes: step }) : t('payrollPage.minusMinutes', { minutes: -step }) }}
                 </button>
               </div>
+              <van-time-picker v-if="showEndTimePicker" class="inline-time-picker" :title="t('payroll.plannedEnd')" :model-value="(endTime || '15:00').split(':')" :filter="endPickerFilter" @confirm="onEndTimeConfirm" @cancel="showEndTimePicker = false" />
               <!-- 這裡放入新的換裝時間開關 -->
               <van-cell center :title="t('payrollPage.prepTime')">
                 <template #right-icon>
@@ -2179,7 +2361,7 @@ const markDesignatedWorkDate = ({ date, marked }) => {
               <strong>{{ t('payrollPage.noRatesTitle') }}</strong>
               <p>{{ t('payrollPage.noRatesText') }}</p>
             </div>
-            <van-button size="small" type="primary" @click="openWorkSetup(1)">{{ t('payrollPage.setUp') }}</van-button>
+            <van-button size="small" type="primary" @click="openSetupFromDayEditor">{{ t('payrollPage.setUp') }}</van-button>
           </div>
         </div>
         <div class="section" v-else-if="daySheetMode === 'edit' && workSummary && shiftType !== 'leave'">
@@ -2223,14 +2405,8 @@ const markDesignatedWorkDate = ({ date, marked }) => {
             </van-collapse-item>
           </van-collapse>
         </div>
-        <DayLifeCard v-if="daySheetOpen" v-show="daySheetMode === 'summary'" ref="dayLifeCard" :key="workDate" :date="workDate" />
       </div>
-      <div v-if="daySheetMode === 'summary'" class="pday__footer">
-        <van-button type="primary" block data-testid="day-edit-shift" @click="startDayEdit">
-          {{ selectedRecord ? t('calendar.editShift') : t('calendar.addShift') }}
-        </van-button>
-      </div>
-      <div v-else class="pday__footer">
+      <div class="pday__footer">
         <van-button v-if="isEditingRecord" plain type="default" @click="cancelEditingRecord">{{ t('payrollPage.revert') }}</van-button>
         <van-button type="primary" block @click="saveDayFromSheet">
           {{ shiftType === 'leave' ? t('payrollPage.saveLeave') : isEditingRecord ? t('payrollPage.saveChanges') : t('payrollPage.saveDay') }}
@@ -2238,12 +2414,6 @@ const markDesignatedWorkDate = ({ date, marked }) => {
       </div>
     </van-popup>
 
-    <van-popup v-model:show="showStartTimePicker" position="bottom" round>
-      <van-time-picker :title="t('payroll.plannedStart')" :model-value="(startTime || '06:00').split(':')" :filter="startPickerFilter" @confirm="onStartTimeConfirm" @cancel="showStartTimePicker = false" />
-    </van-popup>
-    <van-popup v-model:show="showEndTimePicker" position="bottom" round>
-      <van-time-picker :title="t('payroll.plannedEnd')" :model-value="(endTime || '15:00').split(':')" :filter="endPickerFilter" @confirm="onEndTimeConfirm" @cancel="showEndTimePicker = false" />
-    </van-popup>
     <van-action-sheet
       :show="unsavedPrompt.show"
       :title="t('payrollPage.unsavedDayTitle')"
@@ -2654,14 +2824,148 @@ const markDesignatedWorkDate = ({ date, marked }) => {
 .term-glossary div { display: grid; grid-template-columns: 96px 1fr; gap: 8px; }
 .term-glossary dt { color: var(--color-primary); font-size: 12px; font-weight: 800; }
 .term-glossary dd { margin: 0; color: #4b5b6b; font-size: 12px; line-height: 1.45; }
-.day-summary-actions { margin: 0 16px 16px; }
-.day-summary-actions h2 { margin: 0 4px 8px; font-size: 15px; }
-.day-summary-actions__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.day-summary-actions__grid button { display: grid; justify-items: center; gap: 4px; min-width: 0; min-height: 64px; padding: 10px 4px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); color: var(--color-heading); font: inherit; font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
-.day-summary-actions__grid .van-icon { color: var(--color-primary); font-size: 20px; }
 .sub-page-back { max-width: 820px; margin: 8px auto -4px; padding: 0 max(var(--page-inset), env(safe-area-inset-left, 0px)); }
 .sub-page-back button { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 6px 10px; border: 1px solid var(--color-border); border-radius: 11px; background: #fff; color: var(--color-primary); font: inherit; font-size: 13px; font-weight: 700; }
 /* 薪資頁分段 */
+.day-inline {
+  display: grid;
+  gap: 10px;
+  margin: 12px 16px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-large, 16px);
+  background: var(--color-surface);
+}
+.day-inline__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.day-inline__head h2 {
+  margin: 0;
+  color: var(--color-heading);
+  font-size: 16px;
+}
+.day-inline__head h2 small {
+  color: var(--color-muted);
+  font-weight: 600;
+}
+.day-inline__row {
+  display: grid;
+  grid-template-columns: 3.5em 1fr;
+  gap: 6px 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+}
+.day-inline__label {
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+.day-inline__value p {
+  margin: 0;
+  color: var(--color-heading);
+  font-size: 14px;
+}
+.day-inline__actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+.day-inline__toggle {
+  min-height: var(--touch-target, 44px);
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.day-inline__life {
+  justify-self: start;
+}
+.day-inline__preview {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.day-inline__preview li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+.day-inline__preview .is-expense {
+  color: var(--color-expense);
+}
+.day-inline__preview .is-income {
+  color: var(--color-income);
+}
+.day-inline__empty {
+  color: var(--color-muted) !important;
+}
+.day-inline__more {
+  display: grid;
+  gap: 8px;
+}
+.day-inline__secondary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.day-inline__secondary button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--touch-target, 44px);
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.pday__edit-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 16px 4px;
+}
+.pday__edit-head p {
+  margin: 4px 0 0;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+.inline-time-picker {
+  margin: 4px 16px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.import-retry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 16px 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.payroll-invite {
+  margin: 0 16px 12px;
+}
 .payroll-views { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 0 0 var(--page-section-gap); padding: 4px; border-radius: 14px; background: #e9eef5; }
 .payroll-views button { min-height: 40px; border: 0; border-radius: 11px; background: transparent; color: var(--color-muted); font: inherit; font-size: 15px; font-weight: 700; }
 .payroll-views button.is-active { background: var(--color-surface); color: var(--color-primary); box-shadow: 0 1px 4px rgba(16, 42, 67, 0.12); }

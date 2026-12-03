@@ -202,11 +202,12 @@ try {
   const times = sheet.locator('.time-text-field input')
   const prompt = page.locator('.unsaved-prompt')
   await day(15).click() // 11/15 週日，沒有班表
+  // Phase 4：點日期只更新月曆下方的摘要，不開彈窗；按「新增班表／編輯班表」才開編輯面板
+  await page.locator('[data-testid="day-inline-summary"]').getByText('2026-11-15').waitFor()
+  check('dateTapNoSheet', !(await sheet.isVisible()))
+  await page.locator('[data-testid="day-edit-shift"]').click()
   await sheet.waitFor()
   await page.waitForTimeout(300)
-  // 3.0：點日期先看當日摘要，按「新增班表／編輯班表」才進入時間編輯
-  await sheet.locator('[data-testid="day-edit-shift"]').click()
-  await page.waitForTimeout(200)
   await times.nth(0).fill('0900')
   await times.nth(0).press('Enter')
   await times.nth(1).fill('17:00')
@@ -228,6 +229,7 @@ try {
   await page.getByText('最近一期薪資').waitFor({ timeout: 15000 })
   await tab('日曆')
   await day(15).click()
+  await page.locator('[data-testid="day-edit-shift"]').click()
   await sheet.waitFor()
   await page.waitForTimeout(400)
   check('promptSavePersisted', await sheet.getByText('已排班 · 09:00–17:00').isVisible())

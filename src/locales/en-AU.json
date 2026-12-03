@@ -350,7 +350,15 @@
     "unconverted": "{count} foreign-currency entries have no rate and are not in the daily net.",
     "dayActions": "For this day",
     "editShift": "Edit shift",
-    "addShift": "Add shift"
+    "addShift": "Add shift",
+    "shiftRow": "Shift",
+    "moneyRow": "Money",
+    "more": "More",
+    "addExpenseShort": "+ Add expense",
+    "viewDayMoney": "See this day's money",
+    "hideDayMoney": "Hide this day's money",
+    "noMoneyToday": "No money recorded for this day yet.",
+    "onlyWorkEstimate": "Only estimated pay — expand to see details."
   },
   "today": {
     "tasks": "Today’s to-dos",
@@ -1831,5 +1839,17 @@
     "errors": {
       "range": "The weekly budget must be between 0.01 and 1,000 AUD"
     }
+  },
+  "signup": {
+    "title": "Create an account to keep your data",
+    "bodyShift": "You've saved a shift and your pay rates. Create a free account so they're kept if you refresh or switch phones.",
+    "bodyExpense": "You've set a weekly budget and logged spending. Create a free account so they're kept if you refresh or switch phones.",
+    "temporaryNote": "Guest data is only kept while this app is open. Closing or refreshing clears it.",
+    "create": "Create account and keep data",
+    "continueGuest": "Continue as guest",
+    "importing": "Importing your guest data…",
+    "importDone": "Guest data saved to your account",
+    "importPartial": "Some guest data hasn't been imported yet. Everything already saved is kept — retry to add the rest.",
+    "keptMemberSettings": "Your account already has rates or a budget, so its existing settings were kept."
   }
 }

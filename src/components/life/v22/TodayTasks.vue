@@ -1,15 +1,17 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { todayRepository } from '../../../repositories/todayRepository.js'
 import { amountsHidden } from '../../../services/amountPrivacy.js'
-import { MOODS } from '../../../domain/today.js'
+import { MOODS, getDayLifeMode } from '../../../domain/today.js'
 import { useWords } from './words.js'
 import Glyph from './Glyph.vue'
-const props = defineProps({ date: String, mood: String })
+const props = defineProps({ date: String, today: String, mood: String })
 const emit = defineEmits(['open', 'changed'])
 const { t } = useI18n(),
   w = useWords()
+// 與日記卡片同一規則：過去的日子只能查看
+const readonly = computed(() => getDayLifeMode(props.date, props.today) === 'past')
 const tasks = ref([]),
   busy = ref(false),
   error = ref(false)
@@ -31,6 +33,7 @@ function load() {
   })
 }
 function toggle(task) {
+  if (readonly.value) return
   return run(async () => {
     const completed = !task.completed
     await todayRepository.updateTask(task.id, { completed, occurrenceDate: props.date })
@@ -38,6 +41,7 @@ function toggle(task) {
   })
 }
 function select(mood) {
+  if (readonly.value) return
   return run(async () => {
     await todayRepository.saveJournal(props.date, { mood: props.mood === mood ? null : mood })
     emit('changed')
@@ -54,8 +58,11 @@ onMounted(load)
           >{{ tasks.filter((row) => row.completed).length }} / {{ tasks.length }}</small
         >
       </h2>
-      <button @click="emit('open')"><Glyph name="add" :size="17" />{{ w('add') }}</button>
+      <button v-if="!readonly" @click="emit('open')">
+        <Glyph name="add" :size="17" />{{ w('add') }}
+      </button>
     </div>
+    <p v-if="readonly" class="et-note">{{ t('dayLife.pastOnly') }}</p>
     <p v-if="error" role="alert" class="et-error">
       {{ w('loadFailed') }} <button class="et-link" @click="load">{{ w('retry') }}</button>
     </p>
@@ -65,7 +72,7 @@ onMounted(load)
       :key="task.id"
       role="checkbox"
       :aria-checked="task.completed"
-      :disabled="busy"
+      :disabled="busy || readonly"
       class="et-row"
       @click="toggle(task)"
     >
@@ -85,7 +92,7 @@ onMounted(load)
         :key="item.value"
         :aria-pressed="mood === item.value"
         :aria-label="t('today.moods.' + item.value)"
-        :disabled="busy"
+        :disabled="busy || readonly"
         @click="select(item.value)"
       >
         <svg

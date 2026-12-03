@@ -12,8 +12,14 @@ import {
   isAppleMobile,
   isRecentlyLinked,
   maskKey,
+  reusableKey,
   shortcutRunUrl,
 } from '../domain/quickEntry.js'
+import {
+  forgetQuickEntryKey,
+  loadQuickEntryKey,
+  saveQuickEntryKey,
+} from '../services/quickEntryKeyStore.js'
 import { QUICK_ENTRY_SHORTCUT_NAME, QUICK_ENTRY_SHORTCUT_URL } from '../config/quickEntry.js'
 
 const { t, locale } = useI18n()
@@ -65,15 +71,22 @@ onMounted(() => {
 })
 onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisible))
 
-/** 第 2 步：產生新金鑰（舊的立即失效），直接交給已安裝的捷徑存起來，畫面上不顯示金鑰 */
+/**
+ * 第 2 步：把金鑰交給已安裝的捷徑存起來，畫面上不顯示金鑰。
+ * 這台裝置已經有目前有效的金鑰就沿用同一把（重新連結不會讓捷徑裡的金鑰失效）；沒有才產生新的。
+ */
 async function linkAccount() {
   busy.value = true
   try {
-    const issued = await accountRepository.issueQuickEntryKey()
+    let key = reusableKey(loadQuickEntryKey(), status.value)
+    if (!key) {
+      key = (await accountRepository.issueQuickEntryKey()).token
+      saveQuickEntryKey(key)
+    }
     newKey.value = ''
     linkRequestedAt.value = Date.now()
     await load()
-    window.location.href = shortcutRunUrl(QUICK_ENTRY_SHORTCUT_NAME, issued.token)
+    window.location.href = shortcutRunUrl(QUICK_ENTRY_SHORTCUT_NAME, key)
   } catch (error) {
     showToast(localizeMessage(error.message))
   } finally {
@@ -97,6 +110,7 @@ async function generateManual() {
   try {
     const issued = await accountRepository.issueQuickEntryKey()
     newKey.value = issued.token
+    saveQuickEntryKey(issued.token)
     await load()
     await copy(authorizationHeader(issued.token))
   } catch (error) {
@@ -119,6 +133,7 @@ async function revoke() {
   busy.value = true
   try {
     await accountRepository.revokeQuickEntryKey()
+    forgetQuickEntryKey()
     newKey.value = ''
     linkRequestedAt.value = 0
     await load()
@@ -234,7 +249,7 @@ async function copy(text) {
         </template>
       </div>
       <van-button block plain :disabled="busy || !status" @click="generateManual">{{
-        t('quickEntry.generate')
+        status?.active ? t('quickEntry.regenerate') : t('quickEntry.generate')
       }}</van-button>
       <ol class="quick-entry__steps">
         <li>{{ t('quickEntry.step1') }}</li>

@@ -4,6 +4,7 @@ import {
   isAppleMobile,
   isRecentlyLinked,
   maskKey,
+  reusableKey,
   shortcutRunUrl,
 } from '../src/domain/quickEntry.js'
 import { createExpense, getExpensesNeedingReview } from '../src/domain/expenses.js'
@@ -78,5 +79,14 @@ describe('Apple Pay 自動記帳', () => {
     expect(isRecentlyLinked('2026-12-03T05:49:58Z', tapped)).toBe(true)
     expect(isRecentlyLinked('2026-12-03T05:40:00Z', tapped)).toBe(false)
     expect(isRecentlyLinked(null, tapped)).toBe(false)
+  })
+
+  it('reuses the key saved on this device only while it is still the active one', () => {
+    const key = 'qe_' + 'Ab12'.repeat(8)
+    expect(reusableKey(key, { active: true, prefix: key.slice(0, 7) })).toBe(key)
+    expect(reusableKey(key, { active: true, prefix: 'qe_Zz99' })).toBeNull()
+    expect(reusableKey(key, { active: false })).toBeNull()
+    expect(reusableKey(null, { active: true, prefix: key.slice(0, 7) })).toBeNull()
+    expect(reusableKey('qe_short', { active: true, prefix: 'qe_shor' })).toBeNull()
   })
 })

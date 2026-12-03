@@ -35,3 +35,14 @@ export function isRecentlyLinked(lastUsedAt, requestedAt) {
   if (!lastUsedAt || !requestedAt) return false
   return new Date(lastUsedAt).getTime() >= requestedAt - 5000
 }
+
+/**
+ * 「重新連結」時沿用這台裝置上次產生的金鑰：只有伺服器上目前有效的金鑰和它同一把（前綴相同）才沿用，
+ * 否則回傳 null，表示要產生新金鑰。這樣重新連結不會讓已經存在捷徑裡的金鑰失效。
+ * @param {string | null | undefined} stored 這台裝置保存的金鑰
+ * @param {{ active?: boolean, prefix?: string } | null | undefined} status 伺服器上的金鑰狀態
+ */
+export function reusableKey(stored, status) {
+  if (!stored || !status?.active || !status.prefix) return null
+  return /^qe_[A-Za-z0-9]{32}$/.test(stored) && stored.startsWith(status.prefix) ? stored : null
+}

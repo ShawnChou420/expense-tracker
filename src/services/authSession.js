@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { Capacitor } from '@capacitor/core'
 import { isPerfTraceEnabled, parseServerTiming, recordRequest } from './perfTrace.js'
+import { forgetQuickEntryKey } from './quickEntryKeyStore.js'
 
 /** @type {import('vue').Ref<string | null>} */
 export const authToken = ref(null)
@@ -309,6 +310,7 @@ export async function signOut() {
 
 export function clearSession() {
   forgetSession()
+  forgetQuickEntryKey()
   authToken.value = null
   authEmail.value = ''
   authRoles.value = []

@@ -31,7 +31,7 @@ public class WidgetBridgePlugin: CAPPlugin, CAPBridgedPlugin {
     }
 }
 
-/// 註冊 App 內自己寫的外掛；Main.storyboard 的 view controller 指向這個類別。
+/// 註冊 App 內自己寫的外掛；SceneDelegate 用這個類別當作根畫面。
 class MainViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(WidgetBridgePlugin())

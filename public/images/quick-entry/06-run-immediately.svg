@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 420" width="240" height="420" role="img" aria-label="Run Immediately">
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1268da"/></marker></defs>
+<rect x="4" y="4" width="232" height="412" rx="34" fill="#1c2430"/>
+<rect x="12" y="12" width="216" height="396" rx="27" fill="#f2f2f7"/>
+<rect x="88" y="20" width="64" height="16" rx="8" fill="#1c2430"/>
+<g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif"><text x="26" y="72" font-size="20" font-weight="700" fill="#1c1c1e">When I tap My Card</text><rect x="24" y="110" width="192" height="110" rx="12" fill="#fff"/><circle cx="40" cy="132" r="7" fill="#1268da"/><text x="56" y="136" font-size="12" font-weight="700" fill="#1c1c1e">Run Immediately</text><circle cx="40" cy="168" r="7" fill="none" stroke="#c7c7cc" stroke-width="2"/><text x="56" y="172" font-size="12" fill="#1c1c1e">Run After Confirmation</text><text x="56" y="200" font-size="9" fill="#8e8e93">Notify When Run</text><rect x="28" y="118" width="184" height="28" rx="8" fill="none" stroke="#1268da" stroke-width="3"/></g>
+<text x="120" y="398" text-anchor="middle" font-family="-apple-system,Helvetica,Arial,sans-serif" font-size="9" fill="#8e8e93">ILLUSTRATION</text>
+</svg>

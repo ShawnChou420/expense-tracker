@@ -46,3 +46,72 @@ export function reusableKey(stored, status) {
   if (!stored || !status?.active || !status.prefix) return null
   return /^qe_[A-Za-z0-9]{32}$/.test(stored) && stored.startsWith(status.prefix) ? stored : null
 }
+
+// ---- 設定 V2：一次性配對與四步驟設定精靈 ----
+
+/** 後端 setupState（GET /api/quick-entry-token） */
+export const SETUP_STATES = Object.freeze([
+  'NOT_CONFIGURED',
+  'PAIRING',
+  'LINKED',
+  'WAITING_FOR_TRANSACTION',
+  'VERIFIED',
+  'REVOKED',
+])
+
+/** 配對碼格式（etp_ ＋ 32 個英數字） */
+export function isPairingCode(code) {
+  return /^etp_[A-Za-z0-9]{32}$/.test(String(code || ''))
+}
+
+/**
+ * 啟動 ET AutoPay 並傳入一次性配對碼。URL 只帶配對碼，不帶記帳金鑰。
+ * @param {string} name 捷徑名稱
+ * @param {string} code 配對碼
+ */
+export function pairingRunUrl(name, code) {
+  if (!isPairingCode(code)) throw new Error('配對碼格式不正確')
+  return shortcutRunUrl(name, code)
+}
+
+/**
+ * 只有後端確認過的配對才算「帳號已連結」。
+ * @param {{ setupState?: string } | null | undefined} status
+ */
+export function isSetupConfirmed(status) {
+  return status?.setupState === 'WAITING_FOR_TRANSACTION' || status?.setupState === 'VERIFIED'
+}
+
+/**
+ * 支出頁卡片：card＝顯示「開始設定」功能卡；status＝精簡連線狀態；none＝不顯示（讀取中或失敗）。
+ * @param {{ guest: boolean, status: { setupState?: string } | null | undefined }} input
+ */
+export function applePayEntryMode({ guest, status }) {
+  if (guest) return 'card'
+  if (!status?.setupState) return 'none'
+  return isSetupConfirmed(status) ? 'status' : 'card'
+}
+
+/**
+ * 打開設定精靈時從哪一步開始（1–4）。以後端狀態為主，前端只記使用者自己確認過的步驟。
+ * @param {{ setupState?: string } | null | undefined} status
+ * @param {{ installed?: boolean, automationDone?: boolean } | null | undefined} saved
+ */
+export function wizardStartStep(status, saved) {
+  if (isSetupConfirmed(status)) return saved?.automationDone ? 4 : 3
+  if (status?.setupState === 'PAIRING' || saved?.installed) return 2
+  return 1
+}
+
+/**
+ * 配對狀態（GET /api/quick-entry/pair/status 的 state）→ 畫面結果。
+ * LINKED＝成功；PAIRING／ACTIVATED＝還在等捷徑；EXPIRED＝捷徑沒有執行（可能沒安裝或名稱不同）；FAILED＝捷徑交換了金鑰但沒完成確認。
+ * @param {string | undefined} state
+ */
+export function pairingOutcome(state) {
+  if (state === 'LINKED') return 'linked'
+  if (state === 'PAIRING' || state === 'ACTIVATED') return 'waiting'
+  if (state === 'EXPIRED') return 'expired'
+  if (state === 'FAILED') return 'failed'
+  return 'unknown'
+}

@@ -13,6 +13,8 @@ import MorePage from './components/MorePage.vue'
 import AdminPage from './components/AdminPage.vue'
 import AuthPanel from './components/AuthPanel.vue'
 import AccountPage from './components/AccountPage.vue'
+import QuickEntrySetupWizard from './components/QuickEntrySetupWizard.vue'
+import { useQuickEntryWizard } from './composables/useQuickEntryWizard.js'
 import PrivacyPage from './components/PrivacyPage.vue'
 import { accountRepository } from './repositories/accountRepository.js'
 import { ensureBackGuard, registerPageBack } from './services/backNavigation.js'
@@ -316,10 +318,15 @@ function openSignupFromInvite() {
   authPanelMode.value = 'register'
   authPanelOpen.value = true
 }
-// 支出頁的 Apple Pay 自動記帳卡：訪客先登入或註冊（保留訪客資料），回到支出頁後打開帳號頁的捷徑設定；會員直接打開
+// Apple Pay 自動記帳設定精靈：訪客先登入或註冊（保留訪客資料），登入成功後直接回到設定精靈；會員直接打開
+const quickEntryWizard = useQuickEntryWizard()
+// 精靈是全頁畫面：打開時收起帳號頁，不疊多層 popup
+watch(quickEntryWizard.isOpen, (open) => {
+  if (open) accountSheetOpen.value = false
+})
 function openApplePaySetup() {
   if (authToken.value) {
-    accountSheetOpen.value = true
+    quickEntryWizard.open()
     return
   }
   signup.handoff.value = { source: 'expense', tab: activeTab.value, date: workDate.value, next: 'quick-entry' }
@@ -328,7 +335,7 @@ function openApplePaySetup() {
 }
 function returnToHandoff(target) {
   activeTab.value = target.tab
-  if (target.next === 'quick-entry') accountSheetOpen.value = true
+  if (target.next === 'quick-entry') quickEntryWizard.open()
   if (target.tab === 'payroll' && target.date) {
     workDate.value = target.date
     visibleMonth.value = target.date.slice(0, 7)
@@ -2602,7 +2609,8 @@ const markDesignatedWorkDate = ({ date, marked }) => {
       <button type="button" @click="activeTab = 'finances'"><van-icon name="arrow-left" /> {{ t('app.backToFinances') }}</button>
     </div>
     <TripTracker v-show="activeTab === 'trips'" ref="tripTrackerRef" />
-    <ExpenseTracker v-show="activeTab === 'expenses'" ref="expenseTrackerRef" @enable-apple-pay="openApplePaySetup" />
+    <ExpenseTracker v-show="activeTab === 'expenses'" ref="expenseTrackerRef" @enable-apple-pay="openApplePaySetup" @manage-apple-pay="openAccount" />
+    <QuickEntrySetupWizard @done="activeTab = 'expenses'" />
     <MorePage v-show="activeTab === 'more'" @navigate="handlePageNavigate" />
     <AdminPage v-if="activeTab === 'admin' && isSuperAdmin" @back="activeTab = 'more'" />
     <div v-if="activeTab === 'shopping'" class="sub-page-back">

@@ -39,26 +39,44 @@ import {
 } from '../repositories/appRepositories.js'
 import { dashboardSettingsRepository } from '../repositories/inMemoryDashboardSettingsRepository.js'
 import { authToken } from '../services/authSession.js'
+import { accountRepository } from '../repositories/accountRepository.js'
+import { applePayEntryMode } from '../domain/quickEntry.js'
+import { useQuickEntryWizard } from '../composables/useQuickEntryWizard.js'
 
 const ExpenseDonutChart = defineAsyncComponent(() => import('./ExpenseDonutChart.vue'))
 
 const { t, locale } = useI18n()
 const repository = expenseRepository
-const emit = defineEmits(['enable-apple-pay'])
+const emit = defineEmits(['enable-apple-pay', 'manage-apple-pay'])
 const expenses = ref([])
 /** 第一次讀取完成前不顯示「沒有支出」，避免網路失敗時誤顯為 A$0 */
 const expensesLoaded = ref(false)
 /** 第一次讀取失敗：顯示重試，而不是一直停在「載入中」 */
 const expensesLoadFailed = ref(false)
 /**
- * Apple Pay 自動記帳入口：訪客引導登入（後端需要會員帳號與專屬金鑰）；
- * 會員還沒有任何 Apple Pay 紀錄時提示設定。只是頁面上的一張卡，不會自動彈出登入視窗。
+ * Apple Pay 自動記帳入口（狀態以後端 setupState 為準，不看有沒有歷史 Apple Pay 紀錄）：
+ * 訪客與尚未完成設定的會員顯示功能卡「開始設定」；已確認配對的會員顯示精簡連線狀態與管理入口。
+ * 只是頁面上的一張卡，不會自動彈出登入視窗。
  */
-const showApplePayPrompt = computed(
-  () =>
-    expensesLoaded.value &&
-    (!authToken.value || !expenses.value.some((expense) => expense.source === 'APPLE_PAY')),
+const quickEntryWizard = useQuickEntryWizard()
+const applePayStatus = ref(/** @type {any} */ (null))
+async function loadApplePayStatus() {
+  const identity = authToken.value
+  if (!identity) {
+    applePayStatus.value = null
+    return
+  }
+  try {
+    const next = await accountRepository.quickEntryStatus()
+    if (identity === authToken.value) applePayStatus.value = next
+  } catch {
+    if (identity === authToken.value) applePayStatus.value = null
+  }
+}
+const applePayMode = computed(() =>
+  applePayEntryMode({ guest: !authToken.value, status: applePayStatus.value }),
 )
+watch(quickEntryWizard.revision, () => loadApplePayStatus())
 const today = ref(formatLocalDate(new Date()))
 const selectedDate = ref(today.value)
 /** 'ALL'、'REVIEW'（舊版待確認），或某個分類 `${group}:${category}` */
@@ -745,6 +763,7 @@ function onVisibilityChange() {
   if (Date.now() - lastForegroundRefresh < 30_000) return
   lastForegroundRefresh = Date.now()
   refreshAll().catch(() => {})
+  loadApplePayStatus()
 }
 onMounted(() => {
   unsubscribeLedger = subscribeToLedgerChanges(() =>
@@ -752,6 +771,7 @@ onMounted(() => {
   )
   document.addEventListener('visibilitychange', onVisibilityChange)
   refreshAll().catch((error) => showToast(localizeMessage(error.message)))
+  loadApplePayStatus()
 })
 onUnmounted(() => {
   unsubscribeLedger?.()
@@ -764,7 +784,9 @@ watch(authToken, () => {
   expensesLoadFailed.value = false
   budgetLoaded.value = false
   budgetCents.value = null
+  applePayStatus.value = null
   refreshAll().catch((error) => showToast(localizeMessage(error.message)))
+  loadApplePayStatus()
 })
 
 // 讓首頁快捷操作、日曆可以直接打開現金記帳或某筆的消費詳情
@@ -960,16 +982,55 @@ defineExpose({ openForm, openEditor })
           })
         }}
       </p>
-      <section v-if="showApplePayPrompt" class="apple-pay-card" aria-labelledby="apple-pay-title">
+      <section
+        v-if="applePayMode === 'card'"
+        class="apple-pay-card"
+        aria-labelledby="apple-pay-title"
+      >
         <van-icon name="phone-o" class="apple-pay-card__icon" />
         <div>
           <h2 id="apple-pay-title">{{ t('expenses.applePayTitle') }}</h2>
+          <p>{{ t('expenses.applePaySubtitle') }}</p>
+          <ul>
+            <li>{{ t('expenses.applePayPoint1') }}</li>
+            <li>{{ t('expenses.applePayPoint2') }}</li>
+            <li>{{ t('expenses.applePayPoint3') }}</li>
+          </ul>
+        </div>
+        <van-button
+          class="apple-pay-card__cta"
+          type="primary"
+          size="small"
+          round
+          @click="emit('enable-apple-pay')"
+          >{{
+            applePayStatus?.setupState === 'PAIRING' || applePayStatus?.setupState === 'LINKED'
+              ? t('expenses.applePayContinue')
+              : t('expenses.applePayStart')
+          }}</van-button
+        >
+      </section>
+      <section
+        v-else-if="applePayMode === 'status'"
+        class="apple-pay-status"
+        aria-labelledby="apple-pay-status-title"
+      >
+        <van-icon
+          :name="applePayStatus?.setupState === 'VERIFIED' ? 'passed' : 'clock-o'"
+          class="apple-pay-card__icon"
+        />
+        <div>
+          <h2 id="apple-pay-status-title">{{ t('expenses.applePayTitle') }}</h2>
           <p>
-            {{ authToken ? t('expenses.applePayMemberHint') : t('expenses.applePayGuestHint') }}
+            {{
+              applePayStatus?.setupState === 'VERIFIED'
+                ? t('expenses.applePayVerified')
+                : t('expenses.applePayWaiting')
+            }}
           </p>
         </div>
-        <button type="button" @click="emit('enable-apple-pay')">
-          {{ authToken ? t('expenses.applePaySetup') : t('expenses.applePaySignIn') }}
+        <button type="button" @click="emit('manage-apple-pay')">
+          {{ t('expenses.applePayManage') }}
         </button>
       </section>
     </van-pull-refresh>
@@ -2093,11 +2154,47 @@ defineExpose({ openForm, openEditor })
   font-size: 12px;
   line-height: 1.5;
 }
-.apple-pay-card button {
+.apple-pay-card ul {
+  margin: 6px 0 0;
+  padding-left: 16px;
+  color: var(--color-text, #34465a);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.apple-pay-card__cta {
   grid-column: 2;
   justify-self: start;
+  min-width: 112px;
+  height: 36px;
+  margin-top: 6px;
+  font-weight: 700;
+}
+.apple-pay-status {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px;
+  align-items: center;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid #dbe6f3;
+  border-radius: 14px;
+  background: var(--color-surface, #fff);
+}
+.apple-pay-status h2 {
+  margin: 0;
+  font-size: 13px;
+}
+.apple-pay-status p {
+  margin: 0;
+  color: var(--color-muted, #657588);
+  font-size: 12px;
+}
+.apple-pay-status .apple-pay-card__icon {
+  grid-row: auto;
+}
+.apple-pay-status button {
   min-height: 44px;
-  padding: 0;
+  padding: 0 4px;
   border: 0;
   background: transparent;
   color: var(--color-primary, #1268da);

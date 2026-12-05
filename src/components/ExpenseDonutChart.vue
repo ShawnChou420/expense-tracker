@@ -10,6 +10,8 @@ const props = defineProps({
   active: Boolean,
   // 金額顯示方式（首頁可切換幣別）；預設 AUD
   format: { type: Function, default: formatAud },
+  // 圓心標籤（支出頁傳入已翻譯文字）；預設維持首頁原本的「已支付」
+  centerLabel: { type: String, default: '已支付' },
 })
 const emit = defineEmits(['select'])
 const canvas = ref(null)
@@ -68,7 +70,7 @@ watch(
   <div class="donut-frame">
     <canvas ref="canvas" aria-label="已支付支出環形圖，點擊區塊查看金額" role="img"></canvas>
     <div class="donut-center">
-      <small>已支付</small><strong>{{ format(distribution.totalCents) }}</strong>
+      <small>{{ centerLabel }}</small><strong>{{ format(distribution.totalCents) }}</strong>
     </div>
   </div>
 </template>

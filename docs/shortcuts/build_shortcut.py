@@ -28,7 +28,7 @@ def headers(a):
 def act(ident, **p): return {'WFWorkflowActionIdentifier': ident, 'WFWorkflowActionParameters': p}
 
 G = U()
-ping, pingMsg, keyFile, post, postMsg = U(), U(), U(), U(), U()
+ping, pingMsg, keyFile, post, postMsg, postErr, txAt = U(), U(), U(), U(), U(), U(), U()
 actions = [
   act('is.workflow.actions.comment', WFCommentActionText='Expense Tracker 記帳：App 按「連結我的帳號」會把金鑰傳進來存起來；用 Apple Pay 付款時讀出金鑰並記帳。這個捷徑本身不含任何金鑰。'),
   act('is.workflow.actions.conditional', GroupingIdentifier=G, WFControlFlowMode=0, WFCondition=8,
@@ -46,16 +46,24 @@ actions = [
   # --- Apple Pay 付款：讀金鑰、記帳 ---
   act('is.workflow.actions.documentpicker.open', UUID=keyFile, WFGetFilePath=tts(KEY_FILE),
       WFShowFilePicker=False, WFFileErrorIfNotFound=True),
+  # 交易時間（ISO 8601，含時區）：後端用來決定雪梨日期，並顯示在消費詳情
+  act('is.workflow.actions.format.date', UUID=txAt, WFDateFormatStyle='ISO 8601', WFISO8601IncludeTime=True,
+      WFDate=tts('￼', {'{0, 1}': {'Type': 'CurrentDate'}})),
   act('is.workflow.actions.downloadurl', UUID=post, WFURL=API + '/quick-expense', WFHTTPMethod='POST',
       ShowHeaders=True, WFHTTPHeaders=headers(out(keyFile, 'File')), WFHTTPBodyType='JSON',
       WFJSONValues={'Value': {'WFDictionaryFieldValueItems': [
-          {'WFItemType': 0, 'WFKey': tts(k), 'WFValue': tts('￼', {'{0, 1}': trig(p)})}
-          for k, p in [('amount', 'Amount'), ('merchant', 'Merchant'), ('card', 'Card or Pass')]]},
+          {'WFItemType': 0, 'WFKey': tts(k), 'WFValue': tts('￼', {'{0, 1}': v})}
+          for k, v in [('amount', trig('Amount')), ('merchant', trig('Merchant')), ('card', trig('Card or Pass')),
+                       ('transactionAt', out(txAt, 'Formatted Date'))]]},
           'WFSerializationType': 'WFDictionaryFieldValue'}),
+  # 成功時後端回 message；失敗（400／401／409／422）時回 detail，兩個都顯示，才看得出哪裡錯
   act('is.workflow.actions.getvalueforkey', UUID=postMsg, WFInput=att_var(out(post, 'Contents of URL')),
       WFDictionaryKey='message', WFGetDictionaryValueType='Value'),
+  act('is.workflow.actions.getvalueforkey', UUID=postErr, WFInput=att_var(out(post, 'Contents of URL')),
+      WFDictionaryKey='detail', WFGetDictionaryValueType='Value'),
   act('is.workflow.actions.notification', WFNotificationActionTitle='Expense Tracker',
-      WFNotificationActionBody=tts('￼', {'{0, 1}': out(postMsg, 'Dictionary Value')})),
+      WFNotificationActionBody=tts('￼￼', {'{0, 1}': out(postMsg, 'Dictionary Value'),
+                                          '{1, 1}': out(postErr, 'Dictionary Value')})),
   act('is.workflow.actions.conditional', GroupingIdentifier=G, WFControlFlowMode=2),
 ]
 wf = {

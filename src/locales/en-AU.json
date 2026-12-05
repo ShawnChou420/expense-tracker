@@ -1859,7 +1859,7 @@
     "linkStepHint": "Opens the shortcut to link your account. Tap Allow the first time.",
     "link": "Link",
     "relink": "Link again",
-    "oneTapNote": "Needs iOS 26 or later. Linking creates a new key and the old one stops working.",
+    "oneTapNote": "Needs iOS 26 or later. Linking again keeps the same key. To replace it, use Create a new key under Advanced.",
     "advancedTitle": "Advanced: set up manually",
     "advancedIntro": "For iOS 17–18, or if you want to build the shortcut yourself.",
     "lastEntry": "Last successful entry: {time}",

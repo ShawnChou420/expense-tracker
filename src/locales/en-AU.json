@@ -575,7 +575,10 @@
       "CARD": "Card",
       "BANK_TRANSFER": "Bank transfer",
       "UNKNOWN": "Not recorded"
-    }
+    },
+    "rememberMerchant": "Use this category for future “{merchant}” auto entries",
+    "merchantRemembered": "Saved: future “{merchant}” entries go to {category}",
+    "merchantRememberFailed": "Category updated, but the merchant rule was not saved: {reason}"
   },
   "trips": {
     "title": "Carpool fare records",
@@ -1810,13 +1813,13 @@
   },
   "quickEntry": {
     "title": "Apple Pay auto-logging",
-    "intro": "After you pay with Apple Pay, an iPhone shortcut adds the expense for you and marks it “To review”.",
+    "intro": "After you pay with Apple Pay, an iPhone shortcut records and categorises the expense for you, with nothing to confirm.",
     "iphoneOnly": "This needs the Shortcuts app on an iPhone (iOS 17 or later).",
     "notSetUp": "Not set up",
     "active": "On",
     "keyLabel": "Key",
-    "lastUsed": "Last payment received: {time}",
-    "neverUsed": "No payments received yet",
+    "lastUsed": "Key last used: {time}",
+    "neverUsed": "The key hasn’t been used yet",
     "generate": "Create key",
     "regenerate": "Create a new key",
     "regenerateConfirmTitle": "Create a new key?",
@@ -1850,7 +1853,13 @@
     "relink": "Link again",
     "oneTapNote": "Needs iOS 26 or later. Linking creates a new key and the old one stops working.",
     "advancedTitle": "Advanced: set up manually",
-    "advancedIntro": "For iOS 17–18, or if you want to build the shortcut yourself."
+    "advancedIntro": "For iOS 17–18, or if you want to build the shortcut yourself.",
+    "lastEntry": "Last successful entry: {time}",
+    "noEntry": "No successful entries yet",
+    "rulesTitle": "Merchant category rules",
+    "rulesHint": "Choose to remember when you change a category in expense details. Only future auto entries are affected.",
+    "ruleDelete": "Delete the rule for “{merchant}”",
+    "ruleDeleted": "Rule deleted"
   },
   "weeklyBudget": {
     "title": "Living costs this week",

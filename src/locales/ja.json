@@ -575,7 +575,10 @@
       "CARD": "カード",
       "BANK_TRANSFER": "銀行振込",
       "UNKNOWN": "未記録"
-    }
+    },
+    "rememberMerchant": "次回から「{merchant}」の自動記録もこのカテゴリにする",
+    "merchantRemembered": "保存しました：今後「{merchant}」は{category}に分類",
+    "merchantRememberFailed": "カテゴリは更新しましたが、店舗ルールは保存できませんでした：{reason}"
   },
   "trips": {
     "title": "相乗り運賃の記録",
@@ -1810,13 +1813,13 @@
   },
   "quickEntry": {
     "title": "Apple Pay 自動記帳",
-    "intro": "Apple Pay で支払うと、iPhone のショートカットが自動で支出を記録し、「要確認」にします。",
+    "intro": "Apple Pay で支払うと、iPhone のショートカットが支出を自動で記録・分類します。確認は不要です。",
     "iphoneOnly": "iPhone（iOS 17 以上）の「ショートカット」アプリが必要です。",
     "notSetUp": "未設定",
     "active": "有効",
     "keyLabel": "キー",
-    "lastUsed": "最後に受け取った支払い：{time}",
-    "neverUsed": "まだ支払いを受け取っていません",
+    "lastUsed": "キーの最終使用：{time}",
+    "neverUsed": "キーはまだ使われていません",
     "generate": "キーを作成",
     "regenerate": "キーを再作成",
     "regenerateConfirmTitle": "キーを再作成しますか？",
@@ -1850,7 +1853,13 @@
     "relink": "再連携",
     "oneTapNote": "iOS 26 以上が必要です。連携すると新しいキーが作られ、古いキーはすぐに使えなくなります。",
     "advancedTitle": "詳細：手動で設定",
-    "advancedIntro": "iOS 17・18、または自分でショートカットを作る場合に使います。"
+    "advancedIntro": "iOS 17・18、または自分でショートカットを作る場合に使います。",
+    "lastEntry": "最後に記録できた日時：{time}",
+    "noEntry": "まだ記録できた支出はありません",
+    "rulesTitle": "店舗のカテゴリルール",
+    "rulesHint": "支出の詳細でカテゴリを変えるときに保存できます。今後の自動記録だけに適用されます。",
+    "ruleDelete": "「{merchant}」のルールを削除",
+    "ruleDeleted": "ルールを削除しました"
   },
   "weeklyBudget": {
     "title": "今週の生活費",

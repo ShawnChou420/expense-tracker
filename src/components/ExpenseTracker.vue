@@ -33,6 +33,7 @@ import { dollarsToCents, formatAud, formatCentsInput } from '../domain/money.js'
 import {
   expenseRepository,
   financialEntryRepository,
+  merchantRuleRepository,
   notifyLedgerChanged,
   subscribeToLedgerChanges,
 } from '../repositories/appRepositories.js'
@@ -502,6 +503,14 @@ const detailForm = ref({ title: '', note: '', amount: '', date: '' })
 const detailMoreOpen = ref(false)
 const detailCategoryOpen = ref(false)
 const detailSaving = ref(false)
+/** 改分類時一併記住：下次這間商家的 Apple Pay 自動記帳直接用這個分類（會員限定） */
+const rememberMerchant = ref(false)
+const detailMerchant = computed(
+  () => detailSource.value?.merchant || detailSource.value?.title || '',
+)
+const canRememberMerchant = computed(
+  () => Boolean(authToken.value) && detailEditable.value && Boolean(detailMerchant.value.trim()),
+)
 const detailTime = computed(() => {
   void locale.value
   const at = detailSource.value?.transactionAt
@@ -527,6 +536,7 @@ function openDetail(occurrence) {
   }
   detailMoreOpen.value = false
   detailCategoryOpen.value = false
+  rememberMerchant.value = false
   showDetail.value = true
 }
 /** 修改單次支出（分類或選填明細）：更新原本那筆，保留所有中繼資料與付款日 */
@@ -559,7 +569,23 @@ async function saveDetail(/** @type {{ group?: string, category?: string }} */ c
       date: record.date,
     }
     detailCategoryOpen.value = false
-    showToast(categoryChanged ? t('expenses.categoryUpdated') : t('expenses.updated'))
+    let message = categoryChanged ? t('expenses.categoryUpdated') : t('expenses.updated')
+    if (categoryChanged && rememberMerchant.value && canRememberMerchant.value) {
+      try {
+        await merchantRuleRepository.save({
+          merchant: detailMerchant.value,
+          group: record.group,
+          category: record.category,
+        })
+        message = t('expenses.merchantRemembered', {
+          merchant: detailMerchant.value,
+          category: categoryLabelOf(record),
+        })
+      } catch (error) {
+        message = t('expenses.merchantRememberFailed', { reason: localizeMessage(error.message) })
+      }
+    }
+    showToast(message)
   } catch (error) {
     showToast(localizeMessage(error.message))
   } finally {
@@ -1215,6 +1241,10 @@ defineExpose({ openForm, openEditor })
           </dl>
 
           <div v-if="detailCategoryOpen" class="detail-categories">
+            <label v-if="canRememberMerchant" class="remember-merchant">
+              <input v-model="rememberMerchant" type="checkbox" />
+              <span>{{ t('expenses.rememberMerchant', { merchant: detailMerchant }) }}</span>
+            </label>
             <template v-for="group in EXPENSE_GROUPS" :key="group.id">
               <p class="field-label">
                 {{ expenseGroupLabel(group.id, group.label) }}
@@ -2124,6 +2154,23 @@ defineExpose({ openForm, openEditor })
 }
 .detail-categories {
   margin-top: 4px;
+}
+.remember-merchant {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-top: 10px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--color-surface, #fff);
+  color: var(--color-heading, #1b2a3b);
+  font-size: 13px;
+}
+.remember-merchant input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--color-primary, #1268da);
 }
 .detail-more__save {
   margin-top: 12px;

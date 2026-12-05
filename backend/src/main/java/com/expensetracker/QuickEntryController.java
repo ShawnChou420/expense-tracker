@@ -164,10 +164,12 @@ public class QuickEntryController {
             id = "applepay-" + UUID.randomUUID().toString().replace("-", "").substring(0, 20);
         }
 
-        // 5. 分類：來源分類提示 → 商家關鍵字 → 其他
-        var hinted = QuickExpenseParser.mapCategoryHint(hint);
-        String[] category = hinted.orElseGet(() -> QuickEntryService.categorize(merchant));
-        String categorySource = hinted.isPresent() ? "HINT" : "OTHER".equals(category[1]) ? "DEFAULT" : "KEYWORD";
+        // 5. 分類：使用者自己的商家規則 → 來源分類提示 → 商家關鍵字 → 其他
+        var ruled = MerchantCategoryRuleController.lookup(db, userSeq, merchant);
+        var hinted = ruled.isPresent() ? java.util.Optional.<String[]>empty() : QuickExpenseParser.mapCategoryHint(hint);
+        String[] category = ruled.or(() -> hinted).orElseGet(() -> QuickEntryService.categorize(merchant));
+        String categorySource = ruled.isPresent() ? "MERCHANT_RULE" : hinted.isPresent() ? "HINT"
+            : "OTHER".equals(category[1]) ? "DEFAULT" : "KEYWORD";
 
         String now = Instant.now().toString();
         Map<String, Object> record = new HashMap<>();

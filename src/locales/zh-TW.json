@@ -575,7 +575,10 @@
       "CARD": "刷卡",
       "BANK_TRANSFER": "銀行轉帳",
       "UNKNOWN": "未記錄"
-    }
+    },
+    "rememberMerchant": "下次「{merchant}」的自動記帳也用這個分類",
+    "merchantRemembered": "已記住：之後「{merchant}」自動分到{category}",
+    "merchantRememberFailed": "分類已更新，但沒有記住商家：{reason}"
   },
   "trips": {
     "title": "車資紀錄",
@@ -1810,13 +1813,13 @@
   },
   "quickEntry": {
     "title": "Apple Pay 自動記帳",
-    "intro": "用 Apple Pay 付款後，iPhone 捷徑會自動把這筆支出記進來，標成「待確認」等你檢查。",
+    "intro": "用 Apple Pay 付款後，iPhone 捷徑會自動把這筆支出記進來並分類，不需要再確認。",
     "iphoneOnly": "這個功能需要 iPhone（iOS 17 以上）的「捷徑」App。",
     "notSetUp": "尚未啟用",
     "active": "已啟用",
     "keyLabel": "金鑰",
-    "lastUsed": "最後收到付款：{time}",
-    "neverUsed": "還沒收到任何付款",
+    "lastUsed": "金鑰最後使用：{time}",
+    "neverUsed": "金鑰還沒有被使用過",
     "generate": "產生金鑰",
     "regenerate": "重新產生金鑰",
     "regenerateConfirmTitle": "重新產生金鑰？",
@@ -1850,7 +1853,13 @@
     "relink": "重新連結",
     "oneTapNote": "需要 iOS 26 以上。連結後會產生新的金鑰，舊的立即失效。",
     "advancedTitle": "進階：手動設定",
-    "advancedIntro": "iOS 17、18，或想自己建立捷徑時使用。"
+    "advancedIntro": "iOS 17、18，或想自己建立捷徑時使用。",
+    "lastEntry": "最後成功記帳：{time}",
+    "noEntry": "還沒有成功記帳的紀錄",
+    "rulesTitle": "商家分類規則",
+    "rulesHint": "在支出詳情改分類時可以選擇記住；只影響之後的自動記帳。",
+    "ruleDelete": "刪除「{merchant}」的規則",
+    "ruleDeleted": "已刪除規則"
   },
   "weeklyBudget": {
     "title": "本週生活費",

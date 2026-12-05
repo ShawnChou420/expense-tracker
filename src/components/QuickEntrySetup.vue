@@ -6,6 +6,9 @@ import { showConfirmDialog, showToast } from 'vant'
 import { useI18n } from 'vue-i18n'
 import { localizeMessage } from '../i18n/messages.js'
 import { accountRepository } from '../repositories/accountRepository.js'
+import { merchantRuleRepository } from '../repositories/appRepositories.js'
+import { expenseCategoryLabel } from '../i18n/labels.js'
+import { getExpenseCategory } from '../domain/expenses.js'
 import { absoluteEndpoint } from '../services/authSession.js'
 import {
   authorizationHeader,
@@ -40,6 +43,39 @@ const lastUsed = computed(() => {
   })
   return t('quickEntry.lastUsed', { time })
 })
+// 最後一次成功入帳（lastUsedAt 只代表金鑰被用過，失敗的請求也會更新）
+const lastEntry = computed(() => {
+  if (!status.value?.lastEntryAt) return t('quickEntry.noEntry')
+  const time = new Date(status.value.lastEntryAt).toLocaleString(locale.value, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  })
+  return t('quickEntry.lastEntry', { time })
+})
+// 個人商家分類規則（在支出詳情改分類時建立）
+const rules = ref([])
+async function loadRules() {
+  try {
+    rules.value = await merchantRuleRepository.list()
+  } catch {
+    rules.value = []
+  }
+}
+function ruleCategory(rule) {
+  return expenseCategoryLabel(
+    rule.category,
+    getExpenseCategory(rule.group, rule.category)?.label || rule.category,
+  )
+}
+async function removeRule(rule) {
+  try {
+    await merchantRuleRepository.remove(rule.id)
+    rules.value = rules.value.filter((item) => item.id !== rule.id)
+    showToast(t('quickEntry.ruleDeleted'))
+  } catch (error) {
+    showToast(localizeMessage(error.message))
+  }
+}
 // 按「連結我的帳號」後，捷徑會打 ping，後端更新最後使用時間：據此顯示已連結
 const justLinked = computed(
   () =>
@@ -61,6 +97,7 @@ function onVisible() {
 }
 onMounted(() => {
   load()
+  loadRules()
   document.addEventListener('visibilitychange', onVisible)
 })
 onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisible))
@@ -163,9 +200,30 @@ async function copy(text) {
       </div>
       <div>
         <dt>&nbsp;</dt>
+        <dd>{{ lastEntry }}</dd>
+      </div>
+      <div>
+        <dt>&nbsp;</dt>
         <dd>{{ lastUsed }}</dd>
       </div>
     </dl>
+
+    <div v-if="rules.length" class="quick-entry__rules">
+      <strong>{{ t('quickEntry.rulesTitle') }}</strong>
+      <small>{{ t('quickEntry.rulesHint') }}</small>
+      <ul>
+        <li v-for="rule in rules" :key="rule.id">
+          <span>{{ rule.merchant }} → {{ ruleCategory(rule) }}</span>
+          <button
+            type="button"
+            :aria-label="t('quickEntry.ruleDelete', { merchant: rule.merchant })"
+            @click="removeRule(rule)"
+          >
+            <van-icon name="delete-o" />
+          </button>
+        </li>
+      </ul>
+    </div>
 
     <ol class="quick-entry__oneTap">
       <li>
@@ -447,5 +505,35 @@ async function copy(text) {
 }
 .quick-entry__oneTap .van-button {
   flex: none;
+}
+.quick-entry__rules {
+  display: grid;
+  gap: 4px;
+  margin-top: 12px;
+}
+.quick-entry__rules small {
+  color: var(--color-muted, #657588);
+  font-size: 12px;
+}
+.quick-entry__rules ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.quick-entry__rules li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  border-bottom: 1px solid #edf1f5;
+  font-size: 13px;
+}
+.quick-entry__rules li button {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: #c25050;
 }
 </style>

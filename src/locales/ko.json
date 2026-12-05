@@ -578,7 +578,15 @@
     },
     "rememberMerchant": "다음부터 \"{merchant}\" 자동 기록도 이 분류로",
     "merchantRemembered": "저장했어요: 앞으로 \"{merchant}\"은(는) {category}(으)로 분류",
-    "merchantRememberFailed": "분류는 변경했지만 가맹점 규칙은 저장하지 못했어요: {reason}"
+    "merchantRememberFailed": "분류는 변경했지만 가맹점 규칙은 저장하지 못했어요: {reason}",
+    "loadFailed": "지출 기록을 불러오지 못했어요",
+    "loadFailedHint": "네트워크가 불안정할 수 있어요. 데이터는 그대로 있어요.",
+    "retry": "다시 시도",
+    "applePayTitle": "Apple Pay 자동 기록",
+    "applePayGuestHint": "Apple Pay로 결제하면 지출이 자동으로 기록돼요. 전용 단축어 키를 만들려면 무료 계정이 필요해요.",
+    "applePayMemberHint": "아직 Apple Pay 자동 기록이 없어요. 계정 페이지에서 iPhone 단축어를 연결하면 결제 후 자동으로 기록돼요.",
+    "applePaySignIn": "로그인 또는 가입",
+    "applePaySetup": "Apple Pay 자동 기록 설정"
   },
   "trips": {
     "title": "카풀 요금 기록",

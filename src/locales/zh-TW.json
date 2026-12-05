@@ -578,7 +578,15 @@
     },
     "rememberMerchant": "下次「{merchant}」的自動記帳也用這個分類",
     "merchantRemembered": "已記住：之後「{merchant}」自動分到{category}",
-    "merchantRememberFailed": "分類已更新，但沒有記住商家：{reason}"
+    "merchantRememberFailed": "分類已更新，但沒有記住商家：{reason}",
+    "loadFailed": "支出紀錄讀取失敗",
+    "loadFailedHint": "可能是網路不穩，資料沒有遺失。",
+    "retry": "重試",
+    "applePayTitle": "Apple Pay 自動記帳",
+    "applePayGuestHint": "用 Apple Pay 付款後自動記一筆支出。需要免費帳號，才能產生你專屬的捷徑金鑰。",
+    "applePayMemberHint": "還沒有 Apple Pay 自動記帳的紀錄。到帳號頁連結 iPhone 捷徑，付款後就會自動記帳。",
+    "applePaySignIn": "登入或建立帳號",
+    "applePaySetup": "設定 Apple Pay 自動記帳"
   },
   "trips": {
     "title": "車資紀錄",

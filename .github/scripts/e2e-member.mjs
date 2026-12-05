@@ -262,10 +262,42 @@ try {
   check('quickPing', ping.status === 200 && (await ping.json()).ok === true)
   const keyStatus = await (await fetch(`${api}/quick-entry-token`, { headers: authed })).json()
   check('quickKeyStatus', keyStatus.active === true && Boolean(keyStatus.lastUsedAt) && !('token' in keyStatus))
+  check('quickLastEntry', Boolean(keyStatus.lastEntryAt))
+
   await fetch(`${api}/quick-entry-token`, { method: 'DELETE', headers: authed })
   const afterRevoke = await fetch(`${api}/quick-expense`, { method: 'POST', headers: keyHeaders, body: payment })
   check('quickKeyRevoked', afterRevoke.status === 401)
   check('quickPingRevoked', (await fetch(`${api}/quick-expense/ping`, { headers: keyHeaders })).status === 401)
+
+  // 以下用重新發的金鑰（每把金鑰每分鐘最多 10 次，和上面分開計算）
+  const issued2 = await (await fetch(`${api}/quick-entry-token`, { method: 'POST', headers: authed })).json()
+  const key2Headers = { Authorization: `Bearer ${issued2.token}`, 'Content-Type': 'application/json' }
+
+  // 真實 PostgreSQL：同一個 transactionId 併發送達只建立一筆（advisory lock ＋ client_id 唯一）
+  const txPayment = JSON.stringify({ amount: '$7.80', merchant: 'Gloria Jeans', transactionId: 'e2e-tx-1', date: '2026-11-13' })
+  const concurrent = await Promise.all(
+    Array.from({ length: 4 }, () => fetch(`${api}/quick-expense`, { method: 'POST', headers: key2Headers, body: txPayment }).then((r) => r.json())),
+  )
+  const txIds = new Set(concurrent.map((body) => body.id))
+  check('quickConcurrentSingle', txIds.size === 1 && concurrent.filter((body) => body.duplicate === false).length === 1)
+  const txConflict = await fetch(`${api}/quick-expense`, {
+    method: 'POST', headers: key2Headers, body: JSON.stringify({ amount: '$9.99', merchant: 'Gloria Jeans', transactionId: 'e2e-tx-1' }),
+  })
+  check('quickTxConflict', txConflict.status === 409)
+
+  // 個人商家分類規則：記住後同一家店（含分店後綴）自動套用，且優先於關鍵字分類
+  const savedRule = await fetch(`${api}/merchant-category-rules`, {
+    method: 'PUT', headers: authed, body: JSON.stringify({ merchant: 'Woolworths Griffith', group: 'LIFE', category: 'SHOPPING' }),
+  })
+  check('merchantRuleSaved', savedRule.status === 200)
+  const ruled = await (await fetch(`${api}/quick-expense`, {
+    method: 'POST', headers: key2Headers, body: JSON.stringify({ amount: '$3.00', merchant: 'WOOLWORTHS 1234', date: '2026-11-14' }),
+  })).json()
+  const ruledRecord = (await (await fetch(`${api}/expenses`, { headers: authed })).json()).find((expense) => expense.id === ruled.id)
+  check('merchantRuleApplied', ruledRecord?.category === 'SHOPPING' && ruledRecord.group === 'LIFE')
+  const rules = await (await fetch(`${api}/merchant-category-rules`, { headers: authed })).json()
+  check('merchantRuleListed', Array.isArray(rules) && rules.length === 1)
+  check('merchantRuleKeyCannotRead', (await fetch(`${api}/merchant-category-rules`, { headers: key2Headers })).status === 401)
 } catch (error) {
   result.error = String(error.message || error).slice(0, 500)
   await shot('error').catch(() => {})

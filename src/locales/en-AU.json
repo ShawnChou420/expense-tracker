@@ -578,7 +578,15 @@
     },
     "rememberMerchant": "Use this category for future “{merchant}” auto entries",
     "merchantRemembered": "Saved: future “{merchant}” entries go to {category}",
-    "merchantRememberFailed": "Category updated, but the merchant rule was not saved: {reason}"
+    "merchantRememberFailed": "Category updated, but the merchant rule was not saved: {reason}",
+    "loadFailed": "Couldn't load your expenses",
+    "loadFailedHint": "Probably a network hiccup — your data is safe.",
+    "retry": "Retry",
+    "applePayTitle": "Apple Pay auto-tracking",
+    "applePayGuestHint": "Record an expense automatically after each Apple Pay payment. Needs a free account so we can create your personal Shortcut key.",
+    "applePayMemberHint": "No Apple Pay entries yet. Link the iPhone Shortcut from your account page and payments will be recorded automatically.",
+    "applePaySignIn": "Log in or sign up",
+    "applePaySetup": "Set up Apple Pay auto-tracking"
   },
   "trips": {
     "title": "Carpool fare records",

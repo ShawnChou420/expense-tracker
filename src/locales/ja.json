@@ -578,7 +578,15 @@
     },
     "rememberMerchant": "次回から「{merchant}」の自動記録もこのカテゴリにする",
     "merchantRemembered": "保存しました：今後「{merchant}」は{category}に分類",
-    "merchantRememberFailed": "カテゴリは更新しましたが、店舗ルールは保存できませんでした：{reason}"
+    "merchantRememberFailed": "カテゴリは更新しましたが、店舗ルールは保存できませんでした：{reason}",
+    "loadFailed": "支出記録を読み込めませんでした",
+    "loadFailedHint": "通信が不安定な可能性があります。データは失われていません。",
+    "retry": "再試行",
+    "applePayTitle": "Apple Pay 自動記帳",
+    "applePayGuestHint": "Apple Pay で支払うと支出を自動で記録します。専用のショートカットキーを作るため、無料アカウントが必要です。",
+    "applePayMemberHint": "Apple Pay の自動記帳はまだありません。アカウントページで iPhone のショートカットを連携すると、支払い後に自動で記録されます。",
+    "applePaySignIn": "ログイン・新規登録",
+    "applePaySetup": "Apple Pay 自動記帳を設定"
   },
   "trips": {
     "title": "相乗り運賃の記録",

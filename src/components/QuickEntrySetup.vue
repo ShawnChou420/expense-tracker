@@ -1,7 +1,7 @@
 <script setup>
-// 帳號頁「Apple Pay 自動記帳」：兩步完成設定（安裝捷徑 → 連結帳號），金鑰不顯示、不用複製貼上。
-// 進階區塊保留手動複製網址／金鑰的方式（iOS 17–18 或想自己設定的人）。
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+// 帳號頁「Apple Pay 自動記帳」：顯示設定狀態，按鈕打開四步驟設定精靈（ET AutoPay，一次性配對，不用複製金鑰）。
+// 進階區塊保留舊版捷徑重新連結與手動複製網址／金鑰的方式，並附安全提示。
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { showConfirmDialog, showToast } from 'vant'
 import { useI18n } from 'vue-i18n'
 import { localizeMessage } from '../i18n/messages.js'
@@ -23,7 +23,9 @@ import {
   loadQuickEntryKey,
   saveQuickEntryKey,
 } from '../services/quickEntryKeyStore.js'
-import { QUICK_ENTRY_SHORTCUT_NAME, QUICK_ENTRY_SHORTCUT_URL } from '../config/quickEntry.js'
+import { QUICK_ENTRY_LEGACY_SHORTCUT_NAME } from '../config/quickEntry.js'
+import { useQuickEntryWizard } from '../composables/useQuickEntryWizard.js'
+import { isSetupConfirmed } from '../domain/quickEntry.js'
 
 const { t, locale } = useI18n()
 const status = ref(null)
@@ -32,7 +34,14 @@ const busy = ref(false)
 const advancedOpen = ref(false)
 const linkRequestedAt = ref(0)
 const iphone = isAppleMobile()
-const shortcutUrl = QUICK_ENTRY_SHORTCUT_URL
+const wizard = useQuickEntryWizard()
+const confirmed = computed(() => isSetupConfirmed(status.value))
+const setupStateText = computed(() => {
+  const state = status.value?.setupState
+  return state ? t(`quickEntry.setupState.${state}`) : ''
+})
+// 精靈關閉或配對成功後重新讀狀態
+watch(wizard.revision, () => load())
 
 const endpointUrl = computed(() => {
   try {
@@ -109,7 +118,7 @@ onMounted(() => {
 onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisible))
 
 /**
- * 第 2 步：把金鑰交給已安裝的捷徑存起來，畫面上不顯示金鑰。
+ * 進階：舊版捷徑「Expense Tracker 記帳」重新連結（把金鑰交給舊版捷徑存起來，畫面上不顯示金鑰）。
  * 這台裝置已經有目前有效的金鑰就沿用同一把（重新連結不會讓捷徑裡的金鑰失效）；沒有才產生新的。
  */
 async function linkAccount() {
@@ -123,7 +132,7 @@ async function linkAccount() {
     newKey.value = ''
     linkRequestedAt.value = Date.now()
     await load()
-    window.location.href = shortcutRunUrl(QUICK_ENTRY_SHORTCUT_NAME, key)
+    window.location.href = shortcutRunUrl(QUICK_ENTRY_LEGACY_SHORTCUT_NAME, key)
   } catch (error) {
     showToast(localizeMessage(error.message))
   } finally {
@@ -240,39 +249,18 @@ async function copy(text) {
       </ul>
     </div>
 
-    <ol class="quick-entry__oneTap">
-      <li>
-        <div>
-          <strong>{{ t('quickEntry.installStepTitle') }}</strong>
-          <small>{{ t('quickEntry.installStepHint') }}</small>
-        </div>
-        <van-button
-          size="small"
-          type="primary"
-          plain
-          :disabled="!shortcutUrl"
-          :url="shortcutUrl || undefined"
-          data-testid="quick-entry-install"
-          >{{ t('quickEntry.installShortcut') }}</van-button
-        >
-      </li>
-      <li>
-        <div>
-          <strong>{{ t('quickEntry.linkStepTitle') }}</strong>
-          <small>{{ t('quickEntry.linkStepHint') }}</small>
-        </div>
-        <van-button
-          size="small"
-          type="primary"
-          :loading="busy"
-          :disabled="busy || !status"
-          data-testid="quick-entry-link"
-          @click="linkAccount"
-          >{{ status?.active ? t('quickEntry.relink') : t('quickEntry.link') }}</van-button
-        >
-      </li>
-    </ol>
-    <small>{{ t('quickEntry.oneTapNote') }}</small>
+    <div class="quick-entry__setup">
+      <span v-if="setupStateText" class="quick-entry__setup-state">{{ setupStateText }}</span>
+      <van-button
+        type="primary"
+        size="small"
+        round
+        :disabled="!status"
+        data-testid="quick-entry-open-wizard"
+        @click="wizard.open()"
+        >{{ confirmed ? t('quickEntry.manageSetup') : t('quickEntry.startSetup') }}</van-button
+      >
+    </div>
     <small>{{ t('quickEntry.privacy') }}</small>
 
     <button
@@ -285,6 +273,18 @@ async function copy(text) {
       <van-icon :name="advancedOpen ? 'arrow-up' : 'arrow-down'" />
     </button>
     <template v-if="advancedOpen">
+      <small class="quick-entry__warn">{{ t('quickEntry.advancedWarning') }}</small>
+      <small>{{ t('quickEntry.legacyIntro') }}</small>
+      <van-button
+        block
+        plain
+        type="primary"
+        :loading="busy"
+        :disabled="busy || !status || !iphone"
+        data-testid="quick-entry-link"
+        @click="linkAccount"
+        >{{ t('quickEntry.legacyRelink') }}</van-button
+      >
       <small>{{ t('quickEntry.advancedIntro') }}</small>
       <div v-if="newKey" class="quick-entry__secret" role="status">
         <strong>{{ t('quickEntry.newKeyTitle') }}</strong>
@@ -478,49 +478,6 @@ async function copy(text) {
   font-size: 13px;
   font-weight: 700;
 }
-.quick-entry__oneTap {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  counter-reset: step;
-}
-.quick-entry__oneTap li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px;
-  border-radius: 12px;
-  background: #f6f8fb;
-  counter-increment: step;
-}
-.quick-entry__oneTap li::before {
-  content: counter(step);
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: var(--color-primary, #1989fa);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 800;
-}
-.quick-entry__oneTap li > div {
-  display: grid;
-  flex: 1;
-  gap: 2px;
-  min-width: 0;
-}
-.quick-entry__oneTap strong {
-  color: #1b2a3b;
-  font-size: 14px;
-}
-.quick-entry__oneTap .van-button {
-  flex: none;
-}
 .quick-entry__rules {
   display: grid;
   gap: 4px;
@@ -550,5 +507,17 @@ async function copy(text) {
   border: 0;
   background: transparent;
   color: #c25050;
+}
+.quick-entry__setup {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0 4px;
+}
+.quick-entry__setup-state {
+  color: var(--color-heading, #1c2b3a);
+  font-size: 13px;
+  font-weight: 700;
 }
 </style>

@@ -298,6 +298,45 @@ try {
   const rules = await (await fetch(`${api}/merchant-category-rules`, { headers: authed })).json()
   check('merchantRuleListed', Array.isArray(rules) && rules.length === 1)
   check('merchantRuleKeyCannotRead', (await fetch(`${api}/merchant-category-rules`, { headers: key2Headers })).status === 401)
+
+  // 設定 V2（真實 PostgreSQL）：一次性配對碼 → 捷徑交換金鑰 → 確認；併發交換只有一個成功，確認後舊金鑰才失效
+  const json = { 'Content-Type': 'application/json' }
+  const paired = await (await fetch(`${api}/quick-entry/pair`, { method: 'POST', headers: authed })).json()
+  check('pairCodeIssued', /^etp_[A-Za-z0-9]{32}$/.test(paired.pairingCode) && Boolean(paired.pairingId))
+  check('pairKeepsOldKey', (await fetch(`${api}/quick-expense/ping`, { headers: key2Headers })).status === 200)
+  const exchanges = await Promise.all(
+    Array.from({ length: 3 }, () =>
+      fetch(`${api}/quick-entry/activate`, {
+        method: 'POST', headers: json, body: JSON.stringify({ pairingCode: paired.pairingCode, shortcutVersion: '2.0.0' }),
+      }).then(async (r) => ({ status: r.status, body: await r.json() })),
+    ),
+  )
+  const winners = exchanges.filter((r) => r.status === 200)
+  check('pairExchangeOnce', winners.length === 1 && exchanges.filter((r) => r.status === 400).length === 2)
+  const pairedKey = winners[0]?.body.token || ''
+  check('pairNoLoginToken', /^qe_[A-Za-z0-9]{32}$/.test(pairedKey) && !JSON.stringify(winners[0]?.body || {}).includes(session.token))
+  const pairedHeaders = { Authorization: `Bearer ${pairedKey}`, 'Content-Type': 'application/json' }
+  const beforeConfirm = await (await fetch(`${api}/quick-entry/pair/status?pairingId=${paired.pairingId}`, { headers: authed })).json()
+  check('pairNotLinkedBeforeConfirm', beforeConfirm.state === 'ACTIVATED' && !('pairingCode' in beforeConfirm))
+  check('pairOldKeyUntilConfirm', (await fetch(`${api}/quick-expense/ping`, { headers: key2Headers })).status === 200)
+  const confirmed = await fetch(`${api}/quick-entry/confirm`, { method: 'POST', headers: pairedHeaders, body: '{}' })
+  check('pairConfirmed', confirmed.status === 200)
+  const afterConfirm = await (await fetch(`${api}/quick-entry/pair/status?pairingId=${paired.pairingId}`, { headers: authed })).json()
+  check('pairLinked', afterConfirm.state === 'LINKED' && Boolean(afterConfirm.confirmedAt))
+  check('pairOldKeyRevoked', (await fetch(`${api}/quick-expense/ping`, { headers: key2Headers })).status === 401)
+  const reused = await fetch(`${api}/quick-entry/activate`, {
+    method: 'POST', headers: json, body: JSON.stringify({ pairingCode: paired.pairingCode }),
+  })
+  check('pairCodeSingleUse', reused.status === 400)
+  const waiting = await (await fetch(`${api}/quick-entry-token`, { headers: authed })).json()
+  check('setupWaiting', waiting.setupState === 'WAITING_FOR_TRANSACTION' && Boolean(waiting.confirmedAt))
+  await fetch(`${api}/quick-expense`, {
+    method: 'POST', headers: pairedHeaders, body: JSON.stringify({ amount: '$4.20', merchant: 'Coles', date: '2026-11-15' }),
+  })
+  const verified = await (await fetch(`${api}/quick-entry-token`, { headers: authed })).json()
+  check('setupVerified', verified.setupState === 'VERIFIED')
+  check('pairedKeyCannotRead', (await fetch(`${api}/expenses`, { headers: pairedHeaders })).status === 401)
+  check('pairStatusUnknownId', (await fetch(`${api}/quick-entry/pair/status?pairingId=not-mine`, { headers: authed })).status === 404)
 } catch (error) {
   result.error = String(error.message || error).slice(0, 500)
   await shot('error').catch(() => {})

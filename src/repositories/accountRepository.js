@@ -47,4 +47,14 @@ export const accountRepository = {
     requireMember()
     return apiRequest('/quick-entry-token', { method: 'DELETE' })
   },
+  /** 設定 V2：產生 5 分鐘有效的一次性配對碼（不停用現有金鑰） */
+  async pairQuickEntry() {
+    requireMember()
+    return apiRequest('/quick-entry/pair', { method: 'POST' })
+  },
+  /** 設定 V2：查詢自己某次配對的狀態（不含配對碼或金鑰） */
+  async quickEntryPairStatus(pairingId) {
+    requireMember()
+    return apiRequest(`/quick-entry/pair/status?pairingId=${encodeURIComponent(pairingId)}`)
+  },
 }

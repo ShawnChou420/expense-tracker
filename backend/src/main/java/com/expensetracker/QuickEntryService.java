@@ -27,7 +27,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class QuickEntryService {
     static final String PREFIX = "qe_";
-    private static final Pattern TOKEN = Pattern.compile("qe_[A-Za-z0-9]{32}");
+    static final Pattern TOKEN = Pattern.compile("qe_[A-Za-z0-9]{32}");
     private static final String ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
     private static final SecureRandom RANDOM = new SecureRandom();
     /** 每把金鑰每分鐘最多幾次（捷徑正常一筆付款只會送一次） */
@@ -46,20 +46,36 @@ public class QuickEntryService {
     @Transactional
     IssuedKey issue(long userSeq) {
         db.update("UPDATE quick_entry_token SET revoked_at = now() WHERE user_seq = ? AND revoked_at IS NULL", userSeq);
-        StringBuilder builder = new StringBuilder(PREFIX);
-        for (int i = 0; i < 32; i++) builder.append(ALPHABET.charAt(RANDOM.nextInt(ALPHABET.length())));
-        String token = builder.toString();
+        String token = newSecret(PREFIX);
         String prefix = token.substring(0, 7);
         db.update("INSERT INTO quick_entry_token(user_seq, token_hash, token_prefix) VALUES (?, ?, ?)",
             userSeq, hash(token), prefix);
         return new IssuedKey(token, prefix);
     }
 
-    /** 目前有效金鑰的摘要（不含金鑰本身） */
+    /** 高強度隨機字串：prefix ＋ 32 個英數字（約 190 bits），用於記帳金鑰與一次性配對碼 */
+    static String newSecret(String prefix) {
+        StringBuilder builder = new StringBuilder(prefix);
+        for (int i = 0; i < 32; i++) builder.append(ALPHABET.charAt(RANDOM.nextInt(ALPHABET.length())));
+        return builder.toString();
+    }
+
+    /**
+     * 目前有效金鑰的摘要（不含金鑰本身）與設定狀態 setupState：
+     * <ul>
+     *   <li>NOT_CONFIGURED：從來沒有金鑰；PAIRING：有進行中的配對；REVOKED：金鑰都已停用</li>
+     *   <li>LINKED：有有效金鑰，但沒經過新版捷徑配對確認（舊版或手動設定）</li>
+     *   <li>WAITING_FOR_TRANSACTION：捷徑已確認配對，還沒收到這把金鑰之後的 Apple Pay 消費</li>
+     *   <li>VERIFIED：這把金鑰產生後已有成功入帳的 Apple Pay 消費</li>
+     * </ul>
+     * 不用 last_used_at 判斷（失敗的請求也會更新它）。
+     */
     Map<String, Object> status(long userSeq) {
         List<Map<String, Object>> rows = db.query("""
-            SELECT token_prefix, created_at, last_used_at FROM quick_entry_token
-            WHERE user_seq = ? AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1
+            SELECT t.seq, t.token_prefix, t.created_at, t.last_used_at,
+                   (SELECT max(p.confirmed_at) FROM quick_entry_pairing p WHERE p.token_seq = t.seq) AS confirmed_at
+            FROM quick_entry_token t
+            WHERE t.user_seq = ? AND t.revoked_at IS NULL ORDER BY t.created_at DESC LIMIT 1
             """, (rs, row) -> {
                 var map = new java.util.LinkedHashMap<String, Object>();
                 map.put("active", true);
@@ -67,16 +83,38 @@ public class QuickEntryService {
                 map.put("createdAt", rs.getTimestamp("created_at").toInstant().toString());
                 var used = rs.getTimestamp("last_used_at");
                 map.put("lastUsedAt", used == null ? null : used.toInstant().toString());
+                var confirmed = rs.getTimestamp("confirmed_at");
+                map.put("confirmedAt", confirmed == null ? null : confirmed.toInstant().toString());
                 return (Map<String, Object>) map;
             }, userSeq);
-        Map<String, Object> result = rows.isEmpty() ? new java.util.LinkedHashMap<>(Map.of("active", false)) : rows.get(0);
+        Map<String, Object> result = rows.isEmpty()
+            ? new java.util.LinkedHashMap<>(Map.of("active", false)) : rows.get(0);
         // 最後一次「成功」自動入帳（lastUsedAt 只代表金鑰被使用過，失敗的請求也會更新）
         List<java.sql.Timestamp> last = db.query("""
             SELECT max(create_time) FROM expense_record WHERE user_seq = ? AND record_json->>'source' = 'APPLE_PAY'
             """, (rs, row) -> rs.getTimestamp(1), userSeq);
         java.sql.Timestamp lastEntry = last.isEmpty() ? null : last.get(0);
         result.put("lastEntryAt", lastEntry == null ? null : lastEntry.toInstant().toString());
+        Integer open = db.queryForObject("""
+            SELECT count(*) FROM quick_entry_pairing WHERE user_seq = ? AND confirmed_at IS NULL
+              AND ((consumed_at IS NULL AND expires_at > now())
+                OR (consumed_at IS NOT NULL AND consumed_at > now() - interval '10 minutes'))
+            """, Integer.class, userSeq);
+        boolean pairing = open != null && open > 0;
+        result.put("pairingOpen", pairing);
+        result.put("setupState", setupState(result, lastEntry, pairing, userSeq));
         return result;
+    }
+
+    private String setupState(Map<String, Object> status, java.sql.Timestamp lastEntry, boolean pairing, long userSeq) {
+        if (Boolean.TRUE.equals(status.get("active"))) {
+            Instant created = Instant.parse(String.valueOf(status.get("createdAt")));
+            if (lastEntry != null && !lastEntry.toInstant().isBefore(created)) return "VERIFIED";
+            return status.get("confirmedAt") != null ? "WAITING_FOR_TRANSACTION" : "LINKED";
+        }
+        if (pairing) return "PAIRING";
+        Integer ever = db.queryForObject("SELECT count(*) FROM quick_entry_token WHERE user_seq = ?", Integer.class, userSeq);
+        return ever != null && ever > 0 ? "REVOKED" : "NOT_CONFIGURED";
     }
 
     void revoke(long userSeq) {
@@ -100,7 +138,7 @@ public class QuickEntryService {
         return users.get(0);
     }
 
-    private void throttle(String tokenHash) {
+    void throttle(String tokenHash) {
         long minute = Instant.now().getEpochSecond() / 60;
         long[] window = rate.compute(tokenHash, (key, old) ->
             old == null || old[0] != minute ? new long[] { minute, 1 } : new long[] { minute, old[1] + 1 });

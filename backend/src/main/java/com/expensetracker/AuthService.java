@@ -268,6 +268,8 @@ public class AuthService {
         "DELETE FROM user_activity_event WHERE user_seq = ?",
         "DELETE FROM user_role WHERE user_seq = ?",
         "DELETE FROM auth_session WHERE user_seq = ?",
+        // 配對紀錄引用 quick_entry_token，要先刪
+        "DELETE FROM quick_entry_pairing WHERE user_seq = ?",
         "DELETE FROM quick_entry_token WHERE user_seq = ?",
         "DELETE FROM merchant_category_rule WHERE user_seq = ?",
         // 驗證碼以 Email 為鍵，不含 user_seq；一併刪除未過期的驗證碼

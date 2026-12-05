@@ -114,7 +114,8 @@ public class QuickEntryService {
     // ---- 解析捷徑送來的資料（純函式，方便測試） ----
 
     private static final Pattern FOREIGN = Pattern.compile(
-        "(US|NZ|HK|SG|CA|NT)\\$|€|£|¥|₩|\\b(USD|NZD|EUR|GBP|JPY|TWD|HKD|SGD|CAD|KRW|CNY|RMB)\\b",
+        "(US|NZ|HK|SG|CA|NT)\\$|€|£|¥|₩|円|\\b(USD|NZD|EUR|GBP|JPY|TWD|HKD|SGD|CAD|KRW|CNY|RMB)\\b"
+            + "|美元|美金|日圓|日元|歐元|英鎊|台幣|臺幣|人民幣|韓元|港幣|港元|紐幣|紐西蘭元|新加坡元|加幣",
         Pattern.CASE_INSENSITIVE);
 
     /** 看起來不是澳幣（例如 US$、€、JPY），需要使用者確認金額。 */
@@ -123,12 +124,13 @@ public class QuickEntryService {
     }
 
     /**
-     * 金額轉成整數 cents：接受 12.5、"$12.50"、"A$1,234.00"、"AU$ 9"、"12.50 AUD"。
+     * 金額轉成整數 cents：接受 12.5、"$12.50"、"A$1,234.00"、"AU$ 9"、"12.50 AUD"、"12.50 澳元"。
      * 負數、0、超過 99,999.99 或看不懂都回 400。
      */
     static long parseAmountCents(Object value) {
         String text = value == null ? "" : String.valueOf(value).trim();
         String cleaned = text.replaceAll("(?i)\\b(AUD|USD|NZD|EUR|GBP|JPY|TWD|HKD|SGD|CAD)\\b", "")
+            .replaceAll("澳元|澳幣|澳币", "")
             .replaceAll("[A-Za-z$€£¥₩\\s,\\u00A0]", "");
         if (!cleaned.matches("\\d{1,5}(\\.\\d{1,2})?|\\d{1,5}\\.\\d{3,}"))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "看不懂金額：" + abbreviate(text, 30));
@@ -172,6 +174,13 @@ public class QuickEntryService {
             } else if (name.contains(keyword)) return true;
         }
         return false;
+    }
+
+    /** 保留換行的清理（交易文字需要分行解析）：去掉其他控制字元 */
+    static String cleanText(Object value, int max) {
+        String text = value == null ? "" : String.valueOf(value).replace("\r\n", "\n")
+            .replaceAll("[\\p{Cntrl}&&[^\\n]]", " ").trim();
+        return abbreviate(text, max);
     }
 
     static String clean(Object value, int max) {

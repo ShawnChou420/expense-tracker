@@ -114,7 +114,7 @@ class QuickEntryTest {
 
     @SuppressWarnings("unchecked")
     @Test
-    void createsPendingExpenseThroughLedger() {
+    void createsPaidExpenseWithoutReviewThroughLedger() {
         QuickEntryService keys = mock(QuickEntryService.class);
         LedgerController ledger = mock(LedgerController.class);
         JdbcTemplate db = mock(JdbcTemplate.class);
@@ -141,8 +141,10 @@ class QuickEntryTest {
         assertEquals("GROCERIES", saved.get("category"));
         assertEquals("PAID", saved.get("status"));
         assertEquals("NONE", saved.get("frequency"));
-        assertEquals(true, saved.get("needsReview"));
+        assertEquals(false, saved.get("needsReview"));
         assertEquals("APPLE_PAY", saved.get("source"));
+        assertEquals("APPLE_PAY", saved.get("paymentMethod"));
+        assertEquals("KEYWORD", saved.get("categorySource"));
         assertEquals("WOOLWORTHS GRIFFITH", saved.get("title"));
         assertEquals("Apple Pay · CommBank Debit", saved.get("note"));
         assertEquals("已記帳 $12.50 WOOLWORTHS GRIFFITH", result.get("message"));
@@ -178,18 +180,22 @@ class QuickEntryTest {
     }
 
     @Test
-    void foreignAmountIsNotedForReview() {
+    void foreignAmountIsRejectedInsteadOfBookedAsAud() {
         QuickEntryService keys = mock(QuickEntryService.class);
         LedgerController ledger = mock(LedgerController.class);
-        JdbcTemplate db = mock(JdbcTemplate.class);
         when(keys.userFor(any())).thenReturn(7L);
-        var controller = new QuickEntryController(keys, ledger, db, null);
-        controller.quickExpense("Bearer " + KEY, new HashMap<>(Map.of("amount", "US$10.00", "merchant", "Amazon US")));
-        @SuppressWarnings("unchecked")
-        ArgumentCaptor<Map<String, Object>> record = ArgumentCaptor.forClass(Map.class);
-        verify(ledger).saveExpense(any(), anyString(), record.capture());
-        assertTrue(String.valueOf(record.getValue().get("note")).startsWith("可能是外幣"));
+        var controller = new QuickEntryController(keys, ledger, mock(JdbcTemplate.class), null);
+        for (Map<String, Object> body : List.<Map<String, Object>>of(
+            Map.of("amount", "US$10.00", "merchant", "Amazon US"),
+            Map.of("amount", "10.00", "currency", "usd", "merchant", "Amazon US"),
+            Map.of("amount", "1200 日圓", "merchant", "Lawson"))) {
+            var error = assertThrows(ResponseStatusException.class,
+                () -> controller.quickExpense("Bearer " + KEY, new HashMap<>(body)), body.toString());
+            assertEquals(422, error.getStatusCode().value());
+        }
+        verify(ledger, never()).saveExpense(any(), anyString(), any());
     }
+
     @SuppressWarnings("unchecked")
     @Test
     void pingConfirmsKeyWithoutCreatingAnything() {
@@ -214,5 +220,194 @@ class QuickEntryTest {
         var controller = new QuickEntryController(keys, mock(LedgerController.class), mock(JdbcTemplate.class), null);
         var error = assertThrows(ResponseStatusException.class, () -> controller.ping("Bearer nope"));
         assertEquals(HttpStatus.UNAUTHORIZED, error.getStatusCode());
+    }
+
+    // ---- 交易文字解析（rawText） ----
+
+    private static final String COMMBANK =
+        "$43.54 spent at Coles (Griffith Plaza). So far this month you've spent $47.74 on Groceries.";
+
+    @Test
+    void parsesCommBankNotificationIgnoringMonthlyTotal() {
+        var parsed = QuickExpenseParser.parse(COMMBANK).orElseThrow();
+        assertEquals(4354, parsed.amountCents());
+        assertEquals("Coles", parsed.merchant());
+        assertEquals("Griffith Plaza", parsed.merchantLocation());
+        assertEquals("Groceries", parsed.categoryHint());
+
+        var curly = QuickExpenseParser.parse("A$1,204.50 spent at JB Hi-Fi. So far this month you’ve spent $1,300.00 on Shopping.")
+            .orElseThrow();
+        assertEquals(120_450, curly.amountCents());
+        assertEquals("JB Hi-Fi", curly.merchant());
+        assertEquals("", curly.merchantLocation());
+
+        var shortForm = QuickExpenseParser.parse("$5 spent at Bean Cafe.").orElseThrow();
+        assertEquals(500, shortForm.amountCents());
+        assertEquals("", shortForm.categoryHint());
+    }
+
+    @Test
+    void parsesWalletThreeLineFormat() {
+        var parsed = QuickExpenseParser.parse("Commonwealth Bank of Australia\nColes, Griffith, NSW\n$43.54").orElseThrow();
+        assertEquals(4354, parsed.amountCents());
+        assertEquals("Coles", parsed.merchant());
+        assertEquals("Griffith, NSW", parsed.merchantLocation());
+    }
+
+    @Test
+    void unsupportedTextIsNeverGuessed() {
+        for (String text : new String[] {
+            "", "hello", "Paid $12.00 and $3.00 tip", "US$43.54 spent at Amazon.",
+            "€10.00 spent at Lidl.", "$0.00 spent at Coles.", "$43.54 spent at .",
+            "So far this month you've spent $47.74 on Groceries.", "Bank\n$10.00\n$20.00" }) {
+            assertTrue(QuickExpenseParser.parse(text).isEmpty(), text);
+        }
+    }
+
+    @Test
+    void mapsOnlyValidCategoryHints() {
+        assertArrayEquals(new String[] { "FOOD", "GROCERIES" }, QuickExpenseParser.mapCategoryHint("Groceries").orElseThrow());
+        assertArrayEquals(new String[] { "TRANSPORT", "FUEL" }, QuickExpenseParser.mapCategoryHint("FUEL").orElseThrow());
+        assertTrue(QuickExpenseParser.mapCategoryHint("INVESTMENT_LOSS").isEmpty());
+        assertTrue(QuickExpenseParser.mapCategoryHint("Something else").isEmpty());
+        assertTrue(QuickExpenseParser.mapCategoryHint(null).isEmpty());
+    }
+
+    @Test
+    void acceptsChineseAudAmountAndRejectsChineseForeignNames() {
+        assertEquals(1250, QuickEntryService.parseAmountCents("12.50 澳元"));
+        assertEquals(1250, QuickEntryService.parseAmountCents("A$12.50"));
+        assertTrue(QuickEntryService.looksForeign("12.50 美元"));
+        assertFalse(QuickEntryService.looksForeign("12.50 澳幣"));
+    }
+
+    private record Setup(QuickEntryController controller, LedgerController ledger, JdbcTemplate db) {}
+
+    private static Setup setup() {
+        QuickEntryService keys = mock(QuickEntryService.class);
+        LedgerController ledger = mock(LedgerController.class);
+        JdbcTemplate db = mock(JdbcTemplate.class);
+        when(keys.userFor("Bearer " + KEY)).thenReturn(7L);
+        return new Setup(new QuickEntryController(keys, ledger, db, null), ledger, db);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> savedRecord(LedgerController ledger) {
+        ArgumentCaptor<Map<String, Object>> record = ArgumentCaptor.forClass(Map.class);
+        verify(ledger).saveExpense(any(), anyString(), record.capture());
+        return record.getValue();
+    }
+
+    @Test
+    void rawTextAloneCreatesCategorizedExpenseWithoutStoringTheText() {
+        var s = setup();
+        var result = s.controller().quickExpense("Bearer " + KEY,
+            new HashMap<>(Map.of("rawText", COMMBANK, "date", "2026-12-05")));
+        var saved = savedRecord(s.ledger());
+        assertEquals(4354L, saved.get("amountCents"));
+        assertEquals("Coles", saved.get("merchant"));
+        assertEquals("Griffith Plaza", saved.get("merchantLocation"));
+        assertEquals("FOOD", saved.get("group"));
+        assertEquals("GROCERIES", saved.get("category"));
+        assertEquals("HINT", saved.get("categorySource"));
+        assertEquals(false, saved.get("needsReview"));
+        assertFalse(saved.containsKey("rawText"));
+        assertFalse(saved.values().stream().anyMatch(value -> String.valueOf(value).contains("So far this month")));
+        assertEquals("已記帳 $43.54 Coles", result.get("message"));
+    }
+
+    @Test
+    void unsupportedRawTextWithoutAmountIsRejected() {
+        var s = setup();
+        var error = assertThrows(ResponseStatusException.class,
+            () -> s.controller().quickExpense("Bearer " + KEY, new HashMap<>(Map.of("rawText", "You paid something"))));
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        verify(s.ledger(), never()).saveExpense(any(), anyString(), any());
+    }
+
+    @Test
+    void conflictingAmountAndTextIsRejected() {
+        var s = setup();
+        var error = assertThrows(ResponseStatusException.class, () -> s.controller().quickExpense("Bearer " + KEY,
+            new HashMap<>(Map.of("amount", "47.74", "rawText", COMMBANK))));
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        verify(s.ledger(), never()).saveExpense(any(), anyString(), any());
+    }
+
+    @Test
+    void structuredFieldsWinWhenTheyAgreeWithText() {
+        var s = setup();
+        s.controller().quickExpense("Bearer " + KEY, new HashMap<>(Map.of(
+            "amount", "43.54", "merchant", "COLES 4521", "rawText", COMMBANK)));
+        var saved = savedRecord(s.ledger());
+        assertEquals("COLES 4521", saved.get("merchant"));
+        assertEquals(4354L, saved.get("amountCents"));
+    }
+
+    @Test
+    void transactionAtSetsSydneyDate() {
+        var s = setup();
+        s.controller().quickExpense("Bearer " + KEY, new HashMap<>(Map.of(
+            "amount", "9.90", "merchant", "Shell", "transactionAt", "2026-12-04T23:30:00Z")));
+        var saved = savedRecord(s.ledger());
+        assertEquals("2026-12-05", saved.get("date"));
+        assertEquals("2026-12-04T23:30Z", saved.get("transactionAt"));
+        assertThrows(ResponseStatusException.class, () -> QuickEntryController.parseTransactionAt("yesterday"));
+    }
+
+    @Test
+    void unknownMerchantFallsBackToOtherWithoutReview() {
+        var s = setup();
+        s.controller().quickExpense("Bearer " + KEY, new HashMap<>(Map.of("amount", "20", "merchant", "Tiny Shop")));
+        var saved = savedRecord(s.ledger());
+        assertEquals("OTHER", saved.get("category"));
+        assertEquals("DEFAULT", saved.get("categorySource"));
+        assertEquals(false, saved.get("needsReview"));
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test
+    void sameTransactionIdResendReturnsExistingRecord() {
+        var s = setup();
+        String id = "applepay-" + QuickEntryService.hash("tx-1").substring(0, 20);
+        when(s.db().query(anyString(), any(RowMapper.class), eq(7L), eq(id)))
+            .thenReturn(List.<Object[]>of(new Object[] { 4354L, "Coles" }));
+        var result = s.controller().quickExpense("Bearer " + KEY,
+            new HashMap<>(Map.of("amount", "43.54", "merchant", "Coles", "transactionId", "tx-1")));
+        assertEquals(true, result.get("duplicate"));
+        assertEquals(id, result.get("id"));
+        verify(s.ledger(), never()).saveExpense(any(), anyString(), any());
+        // 先取得交易鎖再查重複，確保同時重送也只會新增一筆
+        var order = org.mockito.Mockito.inOrder(s.db());
+        order.verify(s.db()).queryForList(eq("SELECT pg_advisory_xact_lock(?)"), eq(QuickEntryController.lockKey(7L, "tx-1")));
+        order.verify(s.db()).query(anyString(), any(RowMapper.class), eq(7L), eq(id));
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test
+    void sameTransactionIdWithDifferentContentIsConflict() {
+        var s = setup();
+        String id = "applepay-" + QuickEntryService.hash("tx-1").substring(0, 20);
+        when(s.db().query(anyString(), any(RowMapper.class), eq(7L), eq(id)))
+            .thenReturn(List.<Object[]>of(new Object[] { 4354L, "Coles" }));
+        var error = assertThrows(ResponseStatusException.class, () -> s.controller().quickExpense("Bearer " + KEY,
+            new HashMap<>(Map.of("amount", "50.00", "merchant", "Coles", "transactionId", "tx-1"))));
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        verify(s.ledger(), never()).saveExpense(any(), anyString(), any());
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test
+    void differentTransactionIdsWithSameAmountAndMerchantAreBothRecorded() {
+        var s = setup();
+        when(s.db().query(anyString(), any(RowMapper.class), eq(7L), anyString())).thenReturn(List.of());
+        s.controller().quickExpense("Bearer " + KEY,
+            new HashMap<>(Map.of("amount", "4.50", "merchant", "Bean Cafe", "transactionId", "tx-a")));
+        s.controller().quickExpense("Bearer " + KEY,
+            new HashMap<>(Map.of("amount", "4.50", "merchant", "Bean Cafe", "transactionId", "tx-b")));
+        ArgumentCaptor<String> ids = ArgumentCaptor.forClass(String.class);
+        verify(s.ledger(), org.mockito.Mockito.times(2)).saveExpense(any(), ids.capture(), any());
+        assertEquals("applepay-" + QuickEntryService.hash("tx-a").substring(0, 20), ids.getAllValues().get(0));
+        assertEquals("applepay-" + QuickEntryService.hash("tx-b").substring(0, 20), ids.getAllValues().get(1));
     }
 }

@@ -7,8 +7,8 @@ export const EXPENSE_GROUPS = [
     label: '住房',
     icon: 'home-o',
     categories: [
-      { id: 'RENT', label: '房租' },
-      { id: 'UTILITIES', label: '水電瓦斯' },
+      { id: 'RENT', icon: 'home-o', label: '房租' },
+      { id: 'UTILITIES', icon: 'bulb-o', label: '水電瓦斯' },
     ],
   },
   {
@@ -16,9 +16,9 @@ export const EXPENSE_GROUPS = [
     label: '飲食',
     icon: 'shop-o',
     categories: [
-      { id: 'GROCERIES', label: '採買' },
-      { id: 'DINING', label: '吃飯' },
-      { id: 'COFFEE', label: '咖啡飲料' },
+      { id: 'GROCERIES', icon: 'shopping-cart-o', label: '採買' },
+      { id: 'DINING', icon: 'fire-o', label: '吃飯' },
+      { id: 'COFFEE', icon: 'hot-o', label: '咖啡飲料' },
     ],
   },
   {
@@ -26,9 +26,9 @@ export const EXPENSE_GROUPS = [
     label: '交通',
     icon: 'logistics',
     categories: [
-      { id: 'FUEL', label: '加油' },
-      { id: 'CAR', label: '車輛維修' },
-      { id: 'TRANSIT', label: '大眾運輸' },
+      { id: 'FUEL', icon: 'logistics', label: '加油' },
+      { id: 'CAR', icon: 'setting-o', label: '車輛維修' },
+      { id: 'TRANSIT', icon: 'guide-o', label: '大眾運輸' },
     ],
   },
   {
@@ -36,11 +36,11 @@ export const EXPENSE_GROUPS = [
     label: '生活',
     icon: 'smile-o',
     categories: [
-      { id: 'FITNESS', label: '健身房' },
-      { id: 'PHONE', label: '手機網路' },
-      { id: 'SHOPPING', label: '購物' },
-      { id: 'TRAVEL', label: '旅遊' },
-      { id: 'FUN', label: '娛樂' },
+      { id: 'FITNESS', icon: 'medal-o', label: '健身房' },
+      { id: 'PHONE', icon: 'phone-o', label: '手機網路' },
+      { id: 'SHOPPING', icon: 'bag-o', label: '購物' },
+      { id: 'TRAVEL', icon: 'location-o', label: '旅遊' },
+      { id: 'FUN', icon: 'tv-o', label: '娛樂' },
     ],
   },
   {
@@ -48,9 +48,9 @@ export const EXPENSE_GROUPS = [
     label: '保險',
     icon: 'shield-o',
     categories: [
-      { id: 'HEALTH_INSURANCE', label: '醫療保險' },
-      { id: 'CAR_INSURANCE', label: '車險' },
-      { id: 'OTHER_INSURANCE', label: '其他保險' },
+      { id: 'HEALTH_INSURANCE', icon: 'shield-o', label: '醫療保險' },
+      { id: 'CAR_INSURANCE', icon: 'shield-o', label: '車險' },
+      { id: 'OTHER_INSURANCE', icon: 'shield-o', label: '其他保險' },
     ],
   },
   {
@@ -58,15 +58,15 @@ export const EXPENSE_GROUPS = [
     label: '財務',
     icon: 'balance-o',
     categories: [
-      { id: 'LOAN', label: '貸款還款' },
-      { id: 'INVESTMENT_LOSS', label: '已實現投資虧損' },
+      { id: 'LOAN', icon: 'balance-o', label: '貸款還款' },
+      { id: 'INVESTMENT_LOSS', icon: 'chart-trending-o', label: '已實現投資虧損' },
     ],
   },
   {
     id: 'OTHER',
     label: '其他',
     icon: 'ellipsis',
-    categories: [{ id: 'OTHER', label: '其他支出' }],
+    categories: [{ id: 'OTHER', icon: 'ellipsis', label: '其他支出' }],
   },
 ]
 
@@ -76,6 +76,22 @@ export const EXPENSE_FREQUENCIES = [
   { id: 'BIWEEKLY', label: '每兩週' },
   { id: 'MONTHLY', label: '每月' },
   { id: 'CUSTOM', label: '自訂天數' },
+]
+
+/** 付款方式（與「來源」分開：Apple Pay 自動記帳的來源是 APPLE_PAY，現金記帳的來源是 MANUAL） */
+export const PAYMENT_METHODS = ['APPLE_PAY', 'CASH', 'CARD', 'BANK_TRANSFER', 'UNKNOWN']
+
+/** 自動記帳或手動記帳時一併保存的中繼資料：編輯、確認、標記付款都必須原樣保留 */
+const EXPENSE_METADATA_FIELDS = [
+  'source',
+  'paymentMethod',
+  'merchant',
+  'merchantLocation',
+  'card',
+  'transactionAt',
+  'transactionId',
+  'currency',
+  'categorySource',
 ]
 
 export function getExpenseGroup(groupId) {
@@ -136,10 +152,14 @@ export function createExpense(input) {
     createdAt: input.createdAt || new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   }
-  // Apple Pay 自動記帳（iPhone 捷徑）帶來的欄位：確認或編輯儲存後 needsReview 會拿掉
-  if (input.source) expense.source = String(input.source)
-  if (input.merchant) expense.merchant = String(input.merchant)
-  if (input.card) expense.card = String(input.card)
+  // 來源與付款方式等中繼資料（Apple Pay 自動記帳、現金記帳）：有值就原樣保留
+  for (const field of EXPENSE_METADATA_FIELDS) {
+    if (input[field]) expense[field] = String(input[field])
+  }
+  if (expense.paymentMethod && !PAYMENT_METHODS.includes(expense.paymentMethod)) {
+    throw new Error('付款方式無效')
+  }
+  // 舊版 Apple Pay 紀錄的待確認標記：確認或編輯儲存後拿掉
   if (input.needsReview) expense.needsReview = true
   return expense
 }
@@ -241,14 +261,11 @@ const DEFAULT_QUICK_CATEGORIES = [
  * @param {number} [limit]
  * @returns {Array<{ group: string, category: string, label: string }>}
  */
-export function getQuickCategories(expenses, limit = 5) {
+export function getQuickCategories(expenses, limit = 5, defaults = DEFAULT_QUICK_CATEGORIES) {
   const recent = [...expenses].sort((a, b) =>
     (b.createdAt || b.date || '').localeCompare(a.createdAt || a.date || ''),
   )
-  const pairs = [
-    ...recent.map((expense) => [expense.group, expense.category]),
-    ...DEFAULT_QUICK_CATEGORIES,
-  ]
+  const pairs = [...recent.map((expense) => [expense.group, expense.category]), ...defaults]
   const seen = new Set()
   const result = []
   for (const [group, category] of pairs) {
@@ -260,4 +277,101 @@ export function getQuickCategories(expenses, limit = 5) {
     if (result.length >= limit) break
   }
   return result
+}
+
+/** 現金快速記帳的常用分類：固定順序，熟悉後不用找位置 */
+export const CASH_QUICK_CATEGORIES = [
+  ['FOOD', 'DINING'],
+  ['FOOD', 'GROCERIES'],
+  ['TRANSPORT', 'FUEL'],
+  ['HOUSING', 'RENT'],
+  ['FOOD', 'COFFEE'],
+  ['OTHER', 'OTHER'],
+]
+
+/**
+ * 現金快速記帳：只需要金額與分類；日期預設今天，商家、備註選填。
+ * @param {{ amountCents: number, group: string, category: string, date: string, title?: string, note?: string }} input
+ */
+export function createCashExpense(input) {
+  return createExpense({
+    date: input.date,
+    amountCents: input.amountCents,
+    group: input.group,
+    category: input.category,
+    title: input.title,
+    note: input.note,
+    frequency: 'NONE',
+    status: 'PAID',
+    source: 'MANUAL',
+    paymentMethod: 'CASH',
+  })
+}
+
+/**
+ * 付款方式：舊資料沒有記錄時，Apple Pay 自動記帳視為 APPLE_PAY，其餘一律 UNKNOWN（不假設是現金）。
+ * @param {{ paymentMethod?: string, source?: string }} expense
+ */
+export function getPaymentMethod(expense) {
+  if (expense.paymentMethod && PAYMENT_METHODS.includes(expense.paymentMethod)) {
+    return expense.paymentMethod
+  }
+  return expense.source === 'APPLE_PAY' ? 'APPLE_PAY' : 'UNKNOWN'
+}
+
+/**
+ * 列表上的來源文字：自動記帳／現金／刷卡…；固定帳單另外標示。
+ * @param {{ paymentMethod?: string, source?: string, frequency?: string }} expense
+ * @returns {'AUTO' | 'CASH' | 'CARD' | 'BANK_TRANSFER' | 'RECURRING' | 'MANUAL'}
+ */
+export function getExpenseSourceKind(expense) {
+  if (expense.source === 'APPLE_PAY') return 'AUTO'
+  if (expense.frequency && expense.frequency !== 'NONE') return 'RECURRING'
+  const method = getPaymentMethod(expense)
+  if (method === 'CASH' || method === 'CARD' || method === 'BANK_TRANSFER') return method
+  return 'MANUAL'
+}
+
+/**
+ * 最近消費：依日期分組，新的在前；同一天依建立時間新到舊。
+ * @template {{ date: string, createdAt?: string }} T
+ * @param {T[]} items
+ * @returns {Array<{ date: string, items: T[] }>}
+ */
+export function groupExpensesByDate(items) {
+  const sorted = [...items].sort(
+    (a, b) => b.date.localeCompare(a.date) || (b.createdAt || '').localeCompare(a.createdAt || ''),
+  )
+  /** @type {Array<{ date: string, items: T[] }>} */
+  const groups = []
+  for (const item of sorted) {
+    const last = groups[groups.length - 1]
+    if (last && last.date === item.date) last.items.push(item)
+    else groups.push({ date: item.date, items: [item] })
+  }
+  return groups
+}
+
+/** 數字鍵盤上限：與後端相同，最多 99,999.99 */
+const KEYPAD_MAX_INTEGER_DIGITS = 5
+
+/**
+ * 自訂數字鍵盤：把一個按鍵套用到目前的金額文字（例如 "12.5"）。
+ * 只允許一個小數點、最多兩位小數；開頭不留多餘的 0。
+ * @param {string} text
+ * @param {string} key '0'–'9'、'.' 或 'BACKSPACE'
+ */
+export function applyKeypadInput(text, key) {
+  const current = String(text || '')
+  if (key === 'BACKSPACE') return current.slice(0, -1)
+  if (key === '.') {
+    if (current.includes('.')) return current
+    return current === '' ? '0.' : `${current}.`
+  }
+  if (!/^\d$/.test(key)) return current
+  const [whole, fraction] = current.split('.')
+  if (fraction !== undefined) return fraction.length >= 2 ? current : `${current}${key}`
+  if (whole === '0') return key
+  if (whole.length >= KEYPAD_MAX_INTEGER_DIGITS) return current
+  return `${current}${key}`
 }

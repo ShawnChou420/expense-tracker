@@ -200,3 +200,34 @@ function calendarDaysInclusive(/** @type {string} */ start, /** @type {string} *
   if (!parseLocalDate(start) || !parseLocalDate(end) || end < start) return 0
   return toDay(end) - toDay(start) + 1
 }
+
+/**
+ * 消費分布（依支出小類加總，大到小）。預算卡與圓環圖都傳同一份 budget lines，總額一定一致。
+ * 超過 maxSlices 的小額分類只在圓環上合併成一塊「其他」（rest），明細仍保留各自的原始分類。
+ * @param {Array<{ group: string, category: string, amountCents: number }>} items
+ * @param {{ maxSlices?: number }} [options]
+ * @returns {{ totalCents: number, slices: Array<{ group: string, category: string, amountCents: number }>, restCents: number, detail: Array<{ group: string, category: string, amountCents: number }> }}
+ */
+export function getSpendingDistribution(items, { maxSlices = 5 } = {}) {
+  /** @type {Map<string, { group: string, category: string, amountCents: number }>} */
+  const byCategory = new Map()
+  for (const item of items) {
+    if (!item || !Number.isSafeInteger(item.amountCents) || item.amountCents <= 0) continue
+    const key = `${item.group}:${item.category}`
+    const current = byCategory.get(key)
+    if (current) current.amountCents += item.amountCents
+    else
+      byCategory.set(key, {
+        group: item.group,
+        category: item.category,
+        amountCents: item.amountCents,
+      })
+  }
+  const detail = [...byCategory.values()].sort(
+    (a, b) => b.amountCents - a.amountCents || a.category.localeCompare(b.category),
+  )
+  const totalCents = sumCents(detail.map((entry) => entry.amountCents))
+  const slices = detail.length > maxSlices ? detail.slice(0, maxSlices - 1) : detail
+  const restCents = totalCents - sumCents(slices.map((entry) => entry.amountCents))
+  return { totalCents, slices, restCents, detail }
+}

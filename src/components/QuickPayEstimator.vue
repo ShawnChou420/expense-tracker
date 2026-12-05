@@ -14,15 +14,18 @@ import {
   parseQuickMoney,
   parseQuickRate,
   quickGrossCents,
-  quickRemainingCents,
 } from '../domain/quickEstimate.js'
 import { useGuestEstimate } from '../composables/useGuestEstimate.js'
+import { summarizePlanner } from '../domain/guestPlanner.js'
+import { formatLocalDate } from '../domain/date.js'
 
 defineProps({
   // embedded：一般首頁裡展開的試算，不重複顯示大標題與開始設定按鈕
   embedded: { type: Boolean, default: false },
   // 費率已確認後，開始設定改成次要連結（主要行動是「算這一班能賺多少」）
   payReady: { type: Boolean, default: false },
+  // inHome：放在訪客首頁（3.0）裡，大標題由首頁 Hero 負責，這裡用小標題、不重複註冊提示
+  inHome: { type: Boolean, default: false },
 })
 const emit = defineEmits(['start', 'import-payslip', 'open-account', 'use-living-budget'])
 const { t } = useI18n()
@@ -36,9 +39,9 @@ const excludesText = computed(() =>
 const { wage, defaults, state, reset: resetState } = useGuestEstimate()
 // 以整數保存：時薪、房租、生活費 cents，工時 1/100 小時；滑桿與輸入框共用同一個值
 const quickGrossPayCents = computed(() => quickGrossCents(state.value.rateCents, state.value.hoursHundredths))
-const remainingCents = computed(() =>
-  quickRemainingCents(quickGrossPayCents.value, state.value.rentCents, state.value.livingCents),
-)
+// 稅後示意：依所得年度的 WHM 級距（taxSettings），需以 ATO 公告確認；正式薪資仍由班表計算
+const planner = computed(() => summarizePlanner(state.value, formatLocalDate(new Date())))
+const remainingCents = computed(() => planner.value.weeklyBalanceCents)
 
 const rateText = ref(formatRate(state.value.rateCents))
 const hoursText = ref(formatQuickHours(state.value.hoursHundredths))
@@ -151,9 +154,10 @@ const effectiveLabel = wage.effectiveDate.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '
 
 <template>
   <section class="quick-pay" aria-labelledby="quick-pay-title">
-    <h1 v-if="!embedded" id="quick-pay-title" class="quick-pay__title">{{ t('guest.title') }}</h1>
+    <h2 v-if="inHome" id="quick-pay-title" class="quick-pay__title quick-pay__title--small">{{ t('life.planner.title') }}</h2>
+    <h1 v-else-if="!embedded" id="quick-pay-title" class="quick-pay__title">{{ t('guest.title') }}</h1>
     <h2 v-else id="quick-pay-title" class="quick-pay__title quick-pay__title--small">{{ t('guest.costEstimateTitle') }}</h2>
-    <p v-if="!embedded" class="quick-pay__lede">{{ t('guest.subtitle') }}</p>
+    <p v-if="!embedded" class="quick-pay__lede">{{ inHome ? t('life.planner.lede') : t('guest.subtitle') }}</p>
 
     <div class="quick-pay__card">
       <div class="quick-pay__field">
@@ -306,12 +310,27 @@ const effectiveLabel = wage.effectiveDate.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '
         <strong class="quick-pay__amount--net" :class="{ 'is-negative': remainingCents < 0 }">
           {{ formatMoney(Math.abs(remainingCents)) }}
         </strong>
-        <span class="quick-pay__pretax">{{ t('guest.pretaxTag') }}</span>
+        <span class="quick-pay__pretax">{{ t('life.planner.afterTaxTag') }}</span>
         <p class="quick-pay__fine quick-pay__formula">
-          {{ t('guest.remainingFormula', { gross: formatMoney(quickGrossPayCents), rent: formatMoney(state.rentCents), living: formatMoney(state.livingCents) }) }}
+          {{ t('life.planner.formula', { net: formatMoney(planner.netCents), tax: formatMoney(planner.taxCents), rent: formatMoney(state.rentCents), living: formatMoney(state.livingCents) }) }}
           <template v-if="costsAreExample">{{ t('guest.costExample') }}</template>
         </p>
       </div>
+      <dl class="quick-pay__projection">
+        <div>
+          <dt>{{ t('life.planner.netWeekly') }}</dt>
+          <dd class="quick-pay__net-weekly">{{ formatMoney(planner.netCents) }}</dd>
+        </div>
+        <div>
+          <dt>{{ t('life.planner.monthly') }}</dt>
+          <dd :class="{ 'is-negative': planner.monthlyBalanceCents < 0 }">{{ planner.monthlyBalanceCents < 0 ? '−' : '' }}{{ formatMoney(Math.abs(planner.monthlyBalanceCents)) }}</dd>
+        </div>
+        <div>
+          <dt>{{ t('life.planner.halfYear') }}</dt>
+          <dd :class="{ 'is-negative': planner.halfYearBalanceCents < 0 }">{{ planner.halfYearBalanceCents < 0 ? '−' : '' }}{{ formatMoney(Math.abs(planner.halfYearBalanceCents)) }}</dd>
+        </div>
+      </dl>
+      <p class="quick-pay__fine">{{ t('life.planner.taxFine') }}</p>
       <div class="quick-pay__budget">
         <van-button type="primary" plain block round icon="balance-o" @click="useLivingBudget">
           {{ t('guest.useLivingBudget', { amount: formatMoney(state.livingCents) }) }}
@@ -338,7 +357,7 @@ const effectiveLabel = wage.effectiveDate.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '
       <button v-if="!payReady" type="button" class="quick-pay__link" @click="emit('import-payslip')">
         {{ t('guest.importPayslip') }}
       </button>
-      <p class="quick-pay__account">
+      <p v-if="!inHome" class="quick-pay__account">
         {{ t('guest.savePrompt') }}
         <button type="button" class="quick-pay__link quick-pay__link--inline" @click="emit('open-account')">
           {{ t('guest.signUpFree') }}
@@ -470,6 +489,32 @@ const effectiveLabel = wage.effectiveDate.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '
   color: var(--color-muted);
   font-size: 13px;
   font-weight: 700;
+}
+.quick-pay__projection {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.quick-pay__projection div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.quick-pay__projection dt {
+  color: var(--color-muted);
+  font-size: var(--font-caption);
+}
+.quick-pay__projection dd {
+  margin: 0;
+  color: var(--color-heading);
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.quick-pay__projection dd.is-negative {
+  color: var(--color-expense);
 }
 .quick-pay__formula {
   flex-basis: 100%;

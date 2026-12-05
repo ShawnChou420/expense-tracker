@@ -1,5 +1,5 @@
 <script setup>
-import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import LanguageSwitcher from './LanguageSwitcher.vue'
 import { formatDateRange, formatHoursLabel, formatLongDate, joinList } from '../i18n/format.js'
@@ -65,6 +65,19 @@ import TodaySection from './TodaySection.vue'
 import { getFocusShift, getGreetingKey } from '../domain/today.js'
 import { formatCentsIn, maskAmount } from '../domain/displayCurrency.js'
 import { amountsHidden, toggleAmountsHidden } from '../services/amountPrivacy.js'
+import GuestHome from './life/GuestHome.vue'
+import LifeJourneyCard from './life/LifeJourneyCard.vue'
+import TimelinePreview from './life/TimelinePreview.vue'
+import NewMemberStart from './life/NewMemberStart.vue'
+import SoftSignupPrompt from './life/SoftSignupPrompt.vue'
+import JourneyForm from './life/JourneyForm.vue'
+import { guestDraftStore } from '../services/guestDraftStore.js'
+import { journeyVersion, memberJourneyStore } from '../services/lifeJourneyStore.js'
+import { guestConversion } from '../services/guestConversion.js'
+import { track } from '../services/analytics.js'
+import { todayRepository } from '../repositories/todayRepository.js'
+import { buildTimelinePreview, getHomeState } from '../domain/lifeJourney.js'
+import { FEATURES } from '../config/features.js'
 const IncomeTrendChart = defineAsyncComponent(() => import('./IncomeTrendChart.vue'))
 const ExpenseDonutChart = defineAsyncComponent(() => import('./ExpenseDonutChart.vue'))
 
@@ -98,6 +111,8 @@ const emit = defineEmits([
   'open-expense',
   'open-entry',
   'signup',
+  'login',
+  'guest-cleared',
   'import-payslip',
   'work-setup',
   'visa-setup',
@@ -450,6 +465,121 @@ const guestNextStep = computed(() =>
     recordCount: props.workRecords.length,
   }),
 )
+// --- 3.0 Life Dashboard：首頁狀態、旅程、最近生活時間軸 ---
+const hasLedger = computed(
+  () =>
+    expenses.value.length > 0 ||
+    entries.value.length > 0 ||
+    trips.value.length > 0 ||
+    (salaryDeposits.value?.length ?? 0) > 0,
+)
+/** null＝尚未載入或載入失敗 */
+const lifeSummary = ref(/** @type {null | { recordDays: number, recent: Array<{ date: string, mood: string | null, excerpt: string }> }} */ (null))
+const lifeLoading = ref(false)
+const lifeFailed = ref(false)
+const homeState = computed(() =>
+  getHomeState({
+    isMember: Boolean(authToken.value),
+    personalized: guestDraftStore.personalized.value,
+    payReady: props.setup.payReady,
+    recordCount: props.workRecords.length,
+    hasLedger: hasLedger.value,
+    hasLifeRecords: (lifeSummary.value?.recordDays ?? 0) > 0,
+  }),
+)
+// 新會員還沒有資料時，數字型的模組（週薪、結餘、車資、稅務、進階統計）先不顯示，改用起步清單
+const NEW_MEMBER_HIDDEN = ['weekly-pay', 'weekly-balance', 'pending-fares', 'tax-progress', 'advanced']
+const memberJourney = ref(memberJourneyStore.load(authEmail.value))
+watch([authEmail, journeyVersion], ([email]) => (memberJourney.value = memberJourneyStore.load(email)))
+const journeySheetOpen = ref(false)
+function saveMemberJourney(/** @type {any} */ journey) {
+  memberJourney.value = memberJourneyStore.save(authEmail.value, journey)
+  journeySheetOpen.value = false
+  if (journey) track('journey_configured')
+  showToast(t('life.journey.savedOnDevice'))
+}
+const timelineDays = computed(() =>
+  buildTimelinePreview({
+    journals: lifeSummary.value?.recent ?? [],
+    income: transactions.value.income,
+    outgoings: transactions.value.outgoings,
+    workRecords: props.workRecords,
+    arrivalDate: memberJourney.value?.arrivalDate ?? null,
+    today: liveToday.value,
+  }),
+)
+let lifeLoadSeq = 0
+// 首頁其他區塊不等這個請求；失敗只影響生活紀錄天數與時間軸
+async function loadLifeSummary() {
+  if (!authToken.value || !FEATURES.TIMELINE_ENABLED) {
+    lifeSummary.value = null
+    return
+  }
+  const identity = authToken.value
+  const current = ++lifeLoadSeq
+  lifeLoading.value = true
+  try {
+    const result = await todayRepository.recentJournals(3)
+    if (identity === authToken.value && current === lifeLoadSeq) {
+      lifeSummary.value = result
+      lifeFailed.value = false
+    }
+  } catch {
+    if (identity === authToken.value && current === lifeLoadSeq) lifeFailed.value = true
+  } finally {
+    if (current === lifeLoadSeq) lifeLoading.value = false
+  }
+}
+async function writeFirstDiary() {
+  // 薪資優先的預設版面沒有「心情與備註」：使用者按下這個起步行動時才打開它
+  if (!show('mood-journal')) {
+    await updateLayout({
+      ...layout.value,
+      modules: layout.value.modules.map((module) =>
+        module.id === 'mood-journal' ? { ...module, visible: true } : module,
+      ),
+    })
+    await nextTick()
+  }
+  const section = document.getElementById('today-mood-title')?.closest('section')
+  if (!section) {
+    showToast(t('life.start.diaryHidden'))
+    return
+  }
+  section.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  section.querySelector('textarea')?.focus({ preventScroll: true })
+}
+// 第一次完成薪資費率（訪客）：首頁頂端顯示一次柔性註冊提示（不是彈窗）；略過後本次不再出現
+const softPromptVisible = ref(false)
+watch(
+  () => props.setup.payReady,
+  (ready, previous) => {
+    if (!ready || previous || authToken.value || !FEATURES.GUEST_CONVERSION_ENABLED) return
+    track('pay_rate_completed')
+    if (!guestConversion.canShowPayPrompt()) return
+    softPromptVisible.value = true
+    guestConversion.markPromptShown('PAY_RATE_COMPLETED')
+    track('signup_prompt_shown', { source: 'PAY_RATE_COMPLETED' })
+  },
+)
+watch(authToken, (token) => {
+  if (token) softPromptVisible.value = false
+})
+function dismissSoftPrompt() {
+  softPromptVisible.value = false
+  guestConversion.dismiss()
+  track('signup_prompt_dismissed', { source: 'PAY_RATE_COMPLETED' })
+}
+function softPromptRegister() {
+  softPromptVisible.value = false
+  track('signup_cta_clicked', { source: 'PAY_RATE_COMPLETED' })
+  emit('signup', 'PAY_RATE_COMPLETED')
+}
+function softPromptLogin() {
+  softPromptVisible.value = false
+  emit('login')
+}
+
 // 一般首頁的訪客仍可展開成本試算（輸入值保留在本次開啟的記憶體）
 const guestEstimatorOpen = ref(false)
 function startFirstShift() {
@@ -539,11 +669,11 @@ function onVisibilityChange() {
   refreshDashboardData().catch(() => {})
 }
 
-const visibleModuleIds = computed(() =>
-  guestWelcome.value
-    ? [...(weeklyBudgetCents.value !== null ? ['weekly-budget'] : []), 'daily-quote']
-    : getVisibleModuleIds(layout.value, layoutContext.value),
-)
+const visibleModuleIds = computed(() => {
+  if (guestWelcome.value) return [...(weeklyBudgetCents.value !== null ? ['weekly-budget'] : []), 'daily-quote']
+  const ids = getVisibleModuleIds(layout.value, layoutContext.value)
+  return homeState.value === 'C' ? ids.filter((id) => !NEW_MEMBER_HIDDEN.includes(id)) : ids
+})
 const show = (/** @type {string} */ id) => visibleModuleIds.value.includes(id)
 // 今天有班（不含請假）時，今日班表排到最前面；只影響畫面順序，不改儲存的版面
 const hasShiftToday = computed(() =>
@@ -578,8 +708,16 @@ onMounted(() => {
   clockTimer = setInterval(() => (now.value = new Date()), 60_000)
   unsubscribe = subscribeToLedgerChanges(() => refreshDashboardData().catch((error) => showToast(error.message)))
   refreshDashboardData().catch((error) => showToast(error.message))
+  loadLifeSummary()
   document.addEventListener('visibilitychange', onVisibilityChange)
 })
+// 回到首頁時重讀最近生活紀錄（日記可能在別處更新）
+watch(
+  () => props.active,
+  (active) => {
+    if (active) loadLifeSummary()
+  },
+)
 onUnmounted(() => {
   document.removeEventListener('visibilitychange', onVisibilityChange)
   unsubscribe?.()
@@ -600,6 +738,9 @@ watch(authToken, async () => {
   budgetLoaded.value = false
   budgetRefreshFailed.value = false
   budgetPartial.value = false
+  lifeSummary.value = null
+  lifeFailed.value = false
+  loadLifeSummary()
   try {
     await refreshDashboardData()
   } catch (error) { showToast(error.message) }
@@ -735,15 +876,43 @@ async function saveTarget() {
         {{ t('guest.firstShiftCta') }}
       </van-button>
     </section>
-    <SignupInvite @create="emit('signup')" />
-    <QuickPayEstimator
+    <SoftSignupPrompt
+      v-if="softPromptVisible && !authToken"
+      @register="softPromptRegister"
+      @login="softPromptLogin"
+      @dismiss="dismissSoftPrompt"
+    />
+    <SignupInvite v-else @create="emit('signup')" />
+    <GuestHome
       v-if="guestWelcome"
+      :state="homeState"
       :pay-ready="setup.payReady"
+      :today="liveToday"
       @use-living-budget="useLivingBudget"
       @start="emit('work-setup', setup.payReady ? 2 : 1)"
       @import-payslip="emit('import-payslip')"
-      @open-account="emit('open-account')"
+      @login="emit('login')"
+      @signup="emit('signup', $event)"
+      @cleared="emit('guest-cleared')"
     />
+    <template v-if="authToken && FEATURES.LIFE_DASHBOARD_ENABLED">
+      <LifeJourneyCard
+        :journey="memberJourney"
+        :today="liveToday"
+        :record-days="lifeSummary?.recordDays ?? null"
+        :saving-goal="savingGoal"
+        :saving="saving"
+        :money="money"
+        @edit-journey="journeySheetOpen = true"
+        @edit-goal="openGoalEditor"
+      />
+      <NewMemberStart
+        v-if="homeState === 'C'"
+        @first-shift="emit('quick-action', 'shift')"
+        @first-expense="emit('quick-action', 'expense')"
+        @first-diary="writeFirstDiary"
+      />
+    </template>
     <button v-if="!authToken && !guestWelcome" type="button" class="guest-banner" @click="emit('open-account')">
       <van-icon name="info-o" aria-hidden="true" />
       <span>{{ t('dashboard.guestBanner') }}</span>
@@ -1272,7 +1441,39 @@ async function saveTarget() {
         </div>
       </section>
     </div>
+    <!-- 最近生活時間軸：放在進階統計之前 -->
+    <div
+      v-if="authToken && FEATURES.TIMELINE_ENABLED && homeState === 'D'"
+      class="home-module"
+      :style="{ order: show('advanced') ? orderStyle('advanced').order - 5 : 9999 }"
+    >
+      <TimelinePreview
+        class="home-block"
+        :days="timelineDays"
+        :money="money"
+        :loading="lifeLoading"
+        :failed="lifeFailed"
+        @write-first="writeFirstDiary"
+        @retry="loadLifeSummary"
+      />
     </div>
+    </div>
+
+    <van-popup
+      v-model:show="journeySheetOpen"
+      position="bottom"
+      round
+      closeable
+      safe-area-inset-bottom
+      class="journey-sheet"
+      :aria-label="t('life.journey.title')"
+    >
+      <div class="journey-sheet__body">
+        <h2>{{ t('life.journey.title') }}</h2>
+        <p>{{ t('life.journey.deviceOnly') }}</p>
+        <JourneyForm v-if="journeySheetOpen" :initial="memberJourney" @save="saveMemberJourney" @cancel="journeySheetOpen = false" />
+      </div>
+    </van-popup>
 
     <DashboardCustomizeSheet
       v-model:show="customizeOpen"
@@ -2128,5 +2329,20 @@ async function saveTarget() {
   .summary-tile--net {
     grid-column: auto;
   }
+}
+.journey-sheet__body {
+  display: grid;
+  gap: 10px;
+  padding: 20px 16px 16px;
+}
+.journey-sheet__body h2 {
+  margin: 0;
+  color: var(--color-heading);
+  font-size: 18px;
+}
+.journey-sheet__body p {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--font-caption);
 }
 </style>

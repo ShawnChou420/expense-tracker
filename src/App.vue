@@ -23,7 +23,12 @@ import { startPerfPhase } from './services/perfTrace.js'
 import { useHomeWidgetSync } from './services/widgetBridge.js'
 import { useWorkRecordsPersistence } from './composables/useWorkRecordsPersistence.js'
 import { getGuestLedgerSnapshot, notifyLedgerChanged, passengerRepository, tripRepository, expenseRepository, salaryDepositRepository, financialEntryRepository } from './repositories/appRepositories.js'
-import { dashboardSettingsRepository, getGuestDashboardSettings } from './repositories/inMemoryDashboardSettingsRepository.js'
+import { dashboardSettingsRepository, getGuestDashboardSettings, resetGuestDashboardSettings } from './repositories/inMemoryDashboardSettingsRepository.js'
+import { guestDraftStore } from './services/guestDraftStore.js'
+import { memberJourneyStore } from './services/lifeJourneyStore.js'
+import { guestConversion } from './services/guestConversion.js'
+import { track } from './services/analytics.js'
+import { isSafeReturnTab } from './domain/guestConversion.js'
 import { leaveBlackoutRepository, getGuestLeaveBlackouts } from './repositories/leaveBlackoutRepository.js'
 import { shoppingRepository, getGuestShoppingItems, notifyShoppingChanged } from './repositories/shoppingRepository.js'
 import { getNoticesForDate, legacyBlackoutToNotice, removeLeaveBlackout, upsertBlackoutNotice } from './domain/leaveBlackouts.js'
@@ -53,7 +58,7 @@ import TimeTextField from './components/TimeTextField.vue'
 import { timePickerFilter } from './domain/timeInput.js'
 import { isDayEditorDirty, snapshotDayEditor } from './domain/dayEditor.js'
 import { useWorkSetup } from './composables/useWorkSetup.js'
-import { getGuestWorkSetup, payslipImportRepository, workProfileRepository } from './repositories/workSetupRepositories.js'
+import { getGuestWorkSetup, payslipImportRepository, resetGuestWorkSetup, workProfileRepository } from './repositories/workSetupRepositories.js'
 import {
   PAY_STATUS,
   describeSmoko,
@@ -189,6 +194,8 @@ onMounted(async () => {
   } catch (error) {
     console.error(error)
   } finally {
+    // 3.0：訪客在這台裝置保存過的費率與工作設定，重新整理後不需重設
+    if (!authToken.value) await hydrateGuestFromDraft().catch(() => {})
     clearTimeout(slowTimer)
     appReady.value = true
   }
@@ -313,9 +320,24 @@ function openHomeEntry(entry) {
 // --- 訪客轉會員：註冊邀請與返回原畫面 ---
 const signup = useSignupHandoff()
 const authPanelMode = ref('login')
-function openSignupFromInvite() {
+/**
+ * 建立帳號並保留資料。source：註冊來源（轉換事件用，例如 PAY_RATE_COMPLETED）；
+ * 從 SignupInvite 進來時沒有來源，依邀請類型推斷。
+ * @param {string} [source]
+ */
+function openSignupFromInvite(source) {
+  const conversionSource =
+    typeof source === 'string' ? source : signup.invite.value?.source === 'expense' ? 'EXPENSE_SAVE' : 'SCHEDULE_SAVE'
   signup.handoff.value = { source: signup.invite.value?.source || 'shift', tab: activeTab.value, date: workDate.value }
+  guestConversion.setSource(conversionSource)
+  track('signup_started', { source: conversionSource })
   authPanelMode.value = 'register'
+  authPanelOpen.value = true
+}
+// 首頁「已有帳號？登入」：同樣記下返回畫面，登入後回到原處（一般登入仍會詢問是否匯入訪客資料）
+function openLoginFromHome() {
+  signup.handoff.value = { source: 'shift', tab: activeTab.value, date: workDate.value }
+  authPanelMode.value = 'login'
   authPanelOpen.value = true
 }
 // Apple Pay 自動記帳設定精靈：訪客先登入或註冊（保留訪客資料），登入成功後直接回到設定精靈；會員直接打開
@@ -330,11 +352,14 @@ function openApplePaySetup() {
     return
   }
   signup.handoff.value = { source: 'expense', tab: activeTab.value, date: workDate.value, next: 'quick-entry' }
+  guestConversion.setSource('AUTO_EXPENSE_SETUP')
+  track('login_required', { source: 'AUTO_EXPENSE_SETUP' })
   authPanelMode.value = 'register'
   authPanelOpen.value = true
 }
 function returnToHandoff(target) {
-  activeTab.value = target.tab
+  // 只回到站內分頁白名單（App 沒有 URL 路由，不接受任何網址）
+  activeTab.value = isSafeReturnTab(target.tab) ? target.tab : 'dashboard'
   if (target.next === 'quick-entry') quickEntryWizard.open()
   if (target.tab === 'payroll' && target.date) {
     workDate.value = target.date
@@ -375,6 +400,40 @@ async function restoreGuestSettings() {
   await nextTick()
   rateWritePaused = false
   loadSelectedDate()
+}
+
+// 3.0：訪客本機草稿裡的費率與工作設定（工作設定由 workSetupRepositories 在載入時讀回）
+async function hydrateGuestFromDraft() {
+  const paySetup = guestDraftStore.draft.value?.paySetup
+  if (!paySetup) return
+  const rates = paySetup.rates || {}
+  guestRates = {
+    baseRate: Number(rates.baseRate) || 0,
+    ppeAllowance: Number(rates.ppeAllowance) || 0,
+    withholdingTaxRate: Number(rates.withholdingTaxRate) || 0,
+    confirmedLoadingRates: rates.confirmedLoadingRates && typeof rates.confirmedLoadingRates === 'object' ? { ...rates.confirmedLoadingRates } : {},
+  }
+  await restoreGuestSettings()
+}
+// 首頁「清除這台裝置的訪客資料」：清掉本機草稿與記憶體裡的訪客設定（班表、支出等體驗資料不在草稿裡，維持原本行為）
+async function clearGuestLocalData() {
+  guestDraftStore.clear()
+  resetGuestDashboardSettings()
+  resetGuestWorkSetup()
+  guestRates = { baseRate: 0, ppeAllowance: 0, withholdingTaxRate: 0, confirmedLoadingRates: {} }
+  await restoreGuestSettings()
+  notifyLedgerChanged()
+  showToast(t('life.guest.cleared'))
+}
+// 登入後訪客草稿已處理完（全部匯入，或沒有需要匯入的項目）：旅程設定移到該帳號在這台裝置的設定，再清除草稿
+function finishGuestDraft() {
+  const journey = guestDraftStore.draft.value?.journey
+  if (journey && authEmail.value && !memberJourneyStore.load(authEmail.value)) memberJourneyStore.save(authEmail.value, journey)
+  guestDraftStore.clear()
+  // 設定已在帳號裡：登出後回到全新訪客，不在這台裝置留下上一位使用者的費率與目標
+  resetGuestDashboardSettings()
+  resetGuestWorkSetup()
+  guestRates = { baseRate: 0, ppeAllowance: 0, withholdingTaxRate: 0, confirmedLoadingRates: {} }
 }
 
 // 訪客資料匯入的進度：綁定登入身分（Email）。部分失敗時保留已完成項目，重試只補缺項；
@@ -507,6 +566,8 @@ async function handleSignedIn(options = {}) {
     )
     // 有匯入訪客資料時，下面要重新讀取；沒有匯入就直接重用剛讀到的資料，不重複請求
     let imported = false
+    let importComplete = plan.tasks.length === 0
+    if (options.kind === 'register') track('signup_completed', { source: guestConversion.state.value.source ?? 'MANUAL_SIGNUP' })
     const memberHasData = memberWork.length || memberPassengers.length || memberTrips.length || memberExpenses.length || memberEntries?.length || memberBlackouts.length || memberShopping?.length
     if (plan.tasks.length) {
       // 從邀請建立新帳號、或重試上次未完成的匯入：已同意過，不再詢問。一般登入保留原本的確認
@@ -527,6 +588,7 @@ async function handleSignedIn(options = {}) {
       }
       if (consent) {
         imported = true
+        track('guest_import_started')
         const owner = authEmail.value
         const token = authToken.value
         guestImportRunning.value = true
@@ -547,6 +609,8 @@ async function handleSignedIn(options = {}) {
             completed: result.completed,
             guestRates: { ...guestRates, confirmedLoadingRates: { ...guestRates.confirmedLoadingRates } },
           }
+          importComplete = !result.failed
+          track(result.failed ? 'guest_import_failed' : 'guest_import_completed')
           if (result.failed) showToast(t('signup.importPartial'))
           else if (plan.kept.length) showToast(t('signup.keptMemberSettings'))
           else showToast(t('signup.importDone'))
@@ -555,6 +619,8 @@ async function handleSignedIn(options = {}) {
     } else if (plan.kept.length && !previousJob) {
       showToast(t('signup.keptMemberSettings'))
     }
+    // 確認匯入完成（或沒有需要匯入的項目）後才清除本機草稿；拒絕匯入或部分失敗時保留
+    if (importComplete) finishGuestDraft()
     await workPersistence.loadMemberRecords(imported ? undefined : memberWork)
     leaveBlackouts.value = imported ? await leaveBlackoutRepository.list() : memberBlackouts
     visaJourney.value = imported ? await visaJourneyRepository.load().catch(() => memberVisa ?? null) : memberVisa ?? null
@@ -1369,6 +1435,24 @@ watch([baseRate, ppeAllowance, withholdingTaxRate, confirmedLoadingRates], async
   } catch (error) { showToast(error.message) }
 })
 
+// 3.0：訪客完成薪資設定後，費率存進這台裝置的本機草稿（重新整理後不需重設）
+// 也監看工作設定：費率可能比 payStatus 早一步寫入
+watch([baseRate, ppeAllowance, withholdingTaxRate, confirmedLoadingRates, () => workSetup.profile.value], () => {
+  if (authToken.value || rateWritePaused || switchingAccount) return
+  if (workSetup.profile.value.payStatus === PAY_STATUS.NOT_CONFIGURED) return
+  guestDraftStore.update({
+    paySetup: {
+      rates: {
+        baseRate: baseRate.value,
+        ppeAllowance: ppeAllowance.value,
+        withholdingTaxRate: withholdingTaxRate.value,
+        confirmedLoadingRates: { ...confirmedLoadingRates.value },
+      },
+      profile: guestDraftStore.draft.value?.paySetup?.profile ?? null,
+    },
+  })
+}, { deep: true })
+
 watch([workDate, startTime, endTime, shiftType], () => {
   smokoCountOverride.value = null
 })
@@ -1917,6 +2001,8 @@ const markDesignatedWorkDate = ({ date, marked }) => {
       @open-expense="(sourceId) => expenseTrackerRef?.openForm({ sourceId })"
       @open-entry="openHomeEntry"
       @signup="openSignupFromInvite"
+      @login="openLoginFromHome"
+      @guest-cleared="clearGuestLocalData"
       @import-payslip="payslipImportOpen = true"
       @work-setup="openWorkSetup($event)"
     />

@@ -14,3 +14,27 @@ export function getFirstBracketLimitCents(startYear) {
   const earlier = sorted.filter((entry) => entry.startYear <= startYear)
   return (earlier.at(-1) ?? sorted[0]).cents
 }
+
+/**
+ * 打工度假（WHM）所得稅級距，用於訪客試算的「稅後示意」。**需以 ATO 公告確認**。
+ * 每個級距：upToCents＝該級距上限（年所得，含），null 代表以上全部；rate＝邊際稅率（basis points，1500＝15%）。
+ * 2024-25 起：0–45,000 15%、45,001–135,000 30%、135,001–190,000 37%、190,001 以上 45%。
+ */
+export const WHM_TAX_BRACKETS = [
+  {
+    startYear: 2024,
+    brackets: [
+      { upToCents: 4_500_000, rateBp: 1500 },
+      { upToCents: 13_500_000, rateBp: 3000 },
+      { upToCents: 19_000_000, rateBp: 3700 },
+      { upToCents: null, rateBp: 4500 },
+    ],
+  },
+]
+
+/** @param {number} startYear */
+export function getWhmTaxBrackets(startYear) {
+  const sorted = [...WHM_TAX_BRACKETS].sort((a, b) => a.startYear - b.startYear)
+  const earlier = sorted.filter((entry) => entry.startYear <= startYear)
+  return (earlier.at(-1) ?? sorted[0]).brackets
+}

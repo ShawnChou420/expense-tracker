@@ -1919,7 +1919,7 @@
     "title": "建立帳號並保留資料",
     "bodyShift": "你已經記下班表與費率。建立免費帳號，換手機或重新整理也不會不見。",
     "bodyExpense": "你已經設好週預算並記了支出。建立免費帳號，換手機或重新整理也不會不見。",
-    "temporaryNote": "訪客資料暫存於本次開啟，關閉或重新整理會清除。",
+    "temporaryNote": "薪資設定、存款目標與旅程已保存在這台裝置；班表、支出等體驗資料只在本次開啟，重新整理會清除。",
     "create": "建立帳號並保留資料",
     "continueGuest": "繼續當訪客",
     "importing": "正在匯入訪客資料…",
@@ -1995,5 +1995,150 @@
     "sampleMeta": "超市食品 · Apple Pay",
     "backToLink": "回到第 2 步連結帳號",
     "finish": "返回記帳頁面"
+  },
+  "life": {
+    "dayN": "Day {day}",
+    "hero": {
+      "title": "你的澳洲生活，值得被記錄。",
+      "subtitle": "賺錢、存錢、探索世界，留下屬於自己的打工度假故事。"
+    },
+    "planner": {
+      "title": "薪資與生活試算",
+      "lede": "動動滑桿，看看每週能存下多少。",
+      "afterTaxTag": "（稅後示意）",
+      "formula": "稅後 {net}（示意稅額 {tax}）− 房租 {rent} − 生活費 {living}。",
+      "netWeekly": "每週稅後（示意）",
+      "monthly": "每月結餘",
+      "halfYear": "六個月結餘",
+      "taxFine": "稅額依本所得年度的打工度假級距粗估，需以 ATO 公告確認；實際薪資以你的班表、費率與薪資單為準。"
+    },
+    "goal": {
+      "title": "存款目標試算",
+      "presetsAria": "選擇存款目標",
+      "presets": {
+        "car": "買車",
+        "travel": "旅行",
+        "firstPot": "第一桶金",
+        "goHome": "帶著存款回家",
+        "custom": "自訂"
+      },
+      "name": "目標名稱",
+      "target": "目標金額（AUD）",
+      "current": "現有存款（AUD）",
+      "weeklySaving": "以試算的每週結餘 {amount} 推算",
+      "eta": "預估 {date} 達成",
+      "tooLong": "以目前結餘需要超過 10 年",
+      "weeks": "約 {weeks} 週，還差 {amount}",
+      "reached": "已達成目標，恭喜！",
+      "noSurplus": "目前每週沒有結餘",
+      "noSurplusHint": "試著調整房租、生活費或工時，再看看什麼時候能達成。",
+      "invalid": "請輸入大於 0 的目標金額。",
+      "progressAria": "存款目標進度",
+      "save": "儲存我的澳洲生活計畫",
+      "savedOnDevice": "已保存在這台裝置",
+      "reachedShort": "已達成",
+      "adjustShort": "需要調整預算"
+    },
+    "journey": {
+      "title": "My Australian Journey",
+      "setupTitle": "設定我的澳洲旅程（選填）",
+      "setupHint": "填上抵澳日期，首頁會顯示你在澳洲的第幾天",
+      "saved": "已設定",
+      "arrivalDate": "抵澳日期",
+      "departureDate": "預計離澳日期",
+      "dateError": "離澳日期不可早於抵澳日期",
+      "city": "目前城市",
+      "cityPlaceholder": "例如 Sydney",
+      "goals": "這趟旅程想做的事",
+      "goal": {
+        "save": "存錢",
+        "travel": "旅行",
+        "english": "學英文",
+        "friends": "認識朋友",
+        "visa": "集二簽或三簽",
+        "explore": "探索人生"
+      },
+      "optionalNote": "全部都是選填，不需要定位。",
+      "edit": "編輯澳洲旅程",
+      "setArrival": "設定抵澳日期",
+      "inCity": "在 {city}",
+      "inAustralia": "在澳洲",
+      "countdown": "還有 {days} 天出發",
+      "beforeArrival": "準備出發",
+      "recordDays": "生活紀錄",
+      "days": "{days} 天",
+      "savingGoal": "存款目標",
+      "savedOnDevice": "旅程設定已保存在這台裝置",
+      "deviceOnly": "目前只保存在這台裝置，之後會開放跨裝置同步。"
+    },
+    "timeline": {
+      "title": "最近的生活",
+      "demoTitle": "生活時間軸範例",
+      "demoNote": "以下是範例，不是真實資料。照片功能尚未開放。",
+      "loadFailed": "最近的生活紀錄暫時載入不了。",
+      "empty": "還沒有生活紀錄。",
+      "writeFirst": "寫下第一篇生活紀錄",
+      "income": "收入",
+      "expense": "支出",
+      "balance": "結餘",
+      "shifts": "{count} 個班次",
+      "estimatedGross": "預估 {amount}"
+    },
+    "softSignup": {
+      "title": "你的薪資設定已完成！",
+      "body": "將設定保存到帳號，就能開始追蹤每天的工作收入與澳洲生活。",
+      "benefits": {
+        "dailyPay": "自動計算每日工作薪資",
+        "saveSchedule": "保存班表及存款目標",
+        "photos": "記錄生活照片及日記",
+        "sync": "跨裝置同步",
+        "noReentry": "不需重新輸入薪資設定"
+      },
+      "register": "免費建立我的帳號",
+      "login": "已有帳號？登入",
+      "later": "稍後再說，繼續試算"
+    },
+    "inlineCta": {
+      "title": "保存我的生活計畫",
+      "body": "建立免費帳號，讓你的設定可以跨裝置同步。",
+      "action": "免費建立帳號"
+    },
+    "guest": {
+      "planTitle": "我的澳洲生活計畫",
+      "weeklyBalance": "每週預估結餘",
+      "savedOnDevice": "你的生活計畫已保存在這台裝置。",
+      "deviceCaveat": "清除瀏覽器資料或換裝置時，這些草稿可能會不見。",
+      "sync": "同步至我的帳號",
+      "clear": "清除這台裝置的訪客資料",
+      "clearTitle": "清除訪客資料？",
+      "clearMessage": "會清除這台裝置上的試算、存款目標、旅程與費率設定，無法復原。",
+      "cleared": "已清除這台裝置的訪客資料",
+      "accountPrompt": "想長期記錄班表、收支與生活？",
+      "signupFree": "免費建立帳號",
+      "daysInAu": "在澳天數"
+    },
+    "start": {
+      "title": "開始你的澳洲生活紀錄",
+      "body": "從一件小事開始，首頁會慢慢長出你的生活。",
+      "imported": "已匯入你在訪客模式的設定，接著從一件小事開始。",
+      "firstShift": "新增第一個班次",
+      "firstExpense": "新增第一筆支出",
+      "firstDiary": "寫下第一篇日記",
+      "diaryHidden": "心情與備註區塊已在自訂首頁隱藏，請先打開。"
+    },
+    "demo": {
+      "day3": {
+        "title": "週末",
+        "excerpt": "第一次在 Bondi 下水，冷到尖叫，但很值得。"
+      },
+      "day2": {
+        "title": "上班日",
+        "excerpt": "夜班結束看到日出，回家倒頭就睡。"
+      },
+      "day1": {
+        "title": "里程碑",
+        "milestone": "領到第一份薪水"
+      }
+    }
   }
 }

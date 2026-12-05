@@ -1919,7 +1919,7 @@
     "title": "계정을 만들고 데이터 보관하기",
     "bodyShift": "근무와 시급을 기록했어요. 무료 계정을 만들면 새로고침하거나 휴대폰을 바꿔도 사라지지 않아요.",
     "bodyExpense": "주간 예산과 지출을 기록했어요. 무료 계정을 만들면 새로고침하거나 휴대폰을 바꿔도 사라지지 않아요.",
-    "temporaryNote": "게스트 데이터는 앱을 열어 둔 동안만 보관돼요. 닫거나 새로고침하면 지워져요.",
+    "temporaryNote": "급여 설정, 저축 목표, 여정은 이 기기에 저장되어 있어요. 체험용 근무표와 지출은 이번에만 유지되며 새로고침하면 사라져요.",
     "create": "계정 만들고 데이터 보관",
     "continueGuest": "게스트로 계속하기",
     "importing": "게스트 데이터를 가져오는 중…",
@@ -1995,5 +1995,150 @@
     "sampleMeta": "장보기 · Apple Pay",
     "backToLink": "2단계로 돌아가기",
     "finish": "지출 페이지로 돌아가기"
+  },
+  "life": {
+    "dayN": "Day {day}",
+    "hero": {
+      "title": "당신의 호주 생활은 기록할 가치가 있어요.",
+      "subtitle": "돈을 벌고, 모으고, 세상을 탐험하며 나만의 워홀 이야기를 남겨요."
+    },
+    "planner": {
+      "title": "급여와 생활비 계산",
+      "lede": "슬라이더를 움직여 매주 얼마를 모을 수 있는지 확인해 보세요.",
+      "afterTaxTag": "(세후 추정)",
+      "formula": "세후 {net}(추정 세금 {tax}) − 집세 {rent} − 생활비 {living}.",
+      "netWeekly": "주간 세후(추정)",
+      "monthly": "월 잔액",
+      "halfYear": "6개월 잔액",
+      "taxFine": "세금은 이번 소득 연도 워킹홀리데이 세율로 대략 계산한 값이에요. ATO 공지로 확인하세요. 실제 급여는 근무표, 시급, 급여명세서에 따라 달라요."
+    },
+    "goal": {
+      "title": "저축 목표 계산",
+      "presetsAria": "저축 목표 선택",
+      "presets": {
+        "car": "차 사기",
+        "travel": "여행",
+        "firstPot": "첫 목돈",
+        "goHome": "저축하고 귀국",
+        "custom": "직접 입력"
+      },
+      "name": "목표 이름",
+      "target": "목표 금액(AUD)",
+      "current": "현재 저축(AUD)",
+      "weeklySaving": "계산된 주간 잔액 {amount} 기준",
+      "eta": "{date} 달성 예상",
+      "tooLong": "현재 잔액으로는 10년 이상 걸려요",
+      "weeks": "약 {weeks}주, {amount} 남음",
+      "reached": "목표 달성, 축하해요!",
+      "noSurplus": "지금은 매주 남는 돈이 없어요",
+      "noSurplusHint": "집세, 생활비, 근무 시간을 조정해서 언제 달성할 수 있을지 확인해 보세요.",
+      "invalid": "0보다 큰 목표 금액을 입력하세요.",
+      "progressAria": "저축 목표 진행률",
+      "save": "나의 호주 생활 계획 저장",
+      "savedOnDevice": "이 기기에 저장됨",
+      "reachedShort": "달성",
+      "adjustShort": "예산 조정 필요"
+    },
+    "journey": {
+      "title": "My Australian Journey",
+      "setupTitle": "나의 호주 여정 설정(선택)",
+      "setupHint": "도착일을 입력하면 홈에 호주 생활 며칠째인지 표시돼요",
+      "saved": "설정됨",
+      "arrivalDate": "도착일",
+      "departureDate": "출국 예정일",
+      "dateError": "출국일은 도착일보다 앞설 수 없어요",
+      "city": "현재 도시",
+      "cityPlaceholder": "예: Sydney",
+      "goals": "이번 여정에서 하고 싶은 것",
+      "goal": {
+        "save": "저축",
+        "travel": "여행",
+        "english": "영어 공부",
+        "friends": "친구 사귀기",
+        "visa": "세컨드·서드 비자",
+        "explore": "인생 탐험"
+      },
+      "optionalNote": "모두 선택 사항이에요. 위치 정보는 필요 없어요.",
+      "edit": "호주 여정 편집",
+      "setArrival": "도착일 설정",
+      "inCity": "{city}에서",
+      "inAustralia": "호주에서",
+      "countdown": "출발까지 {days}일",
+      "beforeArrival": "출발 준비 중",
+      "recordDays": "생활 기록",
+      "days": "{days}일",
+      "savingGoal": "저축 목표",
+      "savedOnDevice": "여정 설정을 이 기기에 저장했어요",
+      "deviceOnly": "지금은 이 기기에만 저장돼요. 기기 간 동기화는 나중에 지원할 예정이에요."
+    },
+    "timeline": {
+      "title": "최근 생활",
+      "demoTitle": "생활 타임라인 예시",
+      "demoNote": "아래는 예시이며 실제 데이터가 아니에요. 사진 기능은 아직 열리지 않았어요.",
+      "loadFailed": "최근 생활 기록을 불러오지 못했어요.",
+      "empty": "아직 생활 기록이 없어요.",
+      "writeFirst": "첫 생활 기록 쓰기",
+      "income": "수입",
+      "expense": "지출",
+      "balance": "잔액",
+      "shifts": "근무 {count}회",
+      "estimatedGross": "예상 {amount}"
+    },
+    "softSignup": {
+      "title": "급여 설정을 마쳤어요!",
+      "body": "설정을 계정에 저장하면 매일의 근무 수입과 호주 생활을 기록할 수 있어요.",
+      "benefits": {
+        "dailyPay": "매일 급여 자동 계산",
+        "saveSchedule": "근무표와 저축 목표 저장",
+        "photos": "생활 사진과 일기 기록",
+        "sync": "기기 간 동기화",
+        "noReentry": "급여 설정을 다시 입력할 필요 없음"
+      },
+      "register": "무료 계정 만들기",
+      "login": "계정이 있나요? 로그인",
+      "later": "나중에, 계속 계산하기"
+    },
+    "inlineCta": {
+      "title": "나의 생활 계획 저장",
+      "body": "무료 계정을 만들면 설정을 기기 간에 동기화할 수 있어요.",
+      "action": "무료 계정 만들기"
+    },
+    "guest": {
+      "planTitle": "나의 호주 생활 계획",
+      "weeklyBalance": "주간 예상 잔액",
+      "savedOnDevice": "생활 계획이 이 기기에 저장되어 있어요.",
+      "deviceCaveat": "브라우저 데이터를 지우거나 기기를 바꾸면 초안이 사라질 수 있어요.",
+      "sync": "내 계정에 동기화",
+      "clear": "이 기기의 게스트 데이터 지우기",
+      "clearTitle": "게스트 데이터를 지울까요?",
+      "clearMessage": "이 기기의 계산, 저축 목표, 여정, 시급 설정이 지워지며 되돌릴 수 없어요.",
+      "cleared": "이 기기의 게스트 데이터를 지웠어요",
+      "accountPrompt": "근무표, 돈, 생활을 오래 기록하고 싶나요?",
+      "signupFree": "무료 계정 만들기",
+      "daysInAu": "호주 생활"
+    },
+    "start": {
+      "title": "호주 생활 기록 시작하기",
+      "body": "작은 것부터 시작하면 홈이 조금씩 채워져요.",
+      "imported": "게스트 모드 설정을 가져왔어요. 이제 작은 것부터 시작해 보세요.",
+      "firstShift": "첫 근무 추가",
+      "firstExpense": "첫 지출 추가",
+      "firstDiary": "첫 일기 쓰기",
+      "diaryHidden": "기분과 메모 영역이 홈 꾸미기에서 숨겨져 있어요. 먼저 켜 주세요."
+    },
+    "demo": {
+      "day3": {
+        "title": "주말",
+        "excerpt": "처음으로 Bondi에서 수영했다. 너무 추웠지만 최고였다."
+      },
+      "day2": {
+        "title": "근무일",
+        "excerpt": "야간 근무 끝나고 해돋이를 보고 바로 잠들었다."
+      },
+      "day1": {
+        "title": "마일스톤",
+        "milestone": "첫 월급날"
+      }
+    }
   }
 }

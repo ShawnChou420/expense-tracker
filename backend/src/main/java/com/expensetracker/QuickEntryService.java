@@ -69,7 +69,14 @@ public class QuickEntryService {
                 map.put("lastUsedAt", used == null ? null : used.toInstant().toString());
                 return (Map<String, Object>) map;
             }, userSeq);
-        return rows.isEmpty() ? Map.of("active", false) : rows.get(0);
+        Map<String, Object> result = rows.isEmpty() ? new java.util.LinkedHashMap<>(Map.of("active", false)) : rows.get(0);
+        // 最後一次「成功」自動入帳（lastUsedAt 只代表金鑰被使用過，失敗的請求也會更新）
+        List<java.sql.Timestamp> last = db.query("""
+            SELECT max(create_time) FROM expense_record WHERE user_seq = ? AND record_json->>'source' = 'APPLE_PAY'
+            """, (rs, row) -> rs.getTimestamp(1), userSeq);
+        java.sql.Timestamp lastEntry = last.isEmpty() ? null : last.get(0);
+        result.put("lastEntryAt", lastEntry == null ? null : lastEntry.toInstant().toString());
+        return result;
     }
 
     void revoke(long userSeq) {

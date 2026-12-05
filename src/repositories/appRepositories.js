@@ -112,6 +112,18 @@ export const salaryDepositRepository = {
   },
 }
 
+/**
+ * 個人商家分類記憶（只影響之後的 Apple Pay 自動記帳）。Apple Pay 自動記帳只開放會員，訪客沒有規則。
+ */
+export const merchantRuleRepository = {
+  list: () => (authToken.value ? apiRequest('/merchant-category-rules') : Promise.resolve([])),
+  /** @param {{ merchant: string, group: string, category: string }} rule */
+  save: (rule) => apiRequest('/merchant-category-rules', { method: 'PUT', body: rule }),
+  /** @param {number} id */
+  remove: (id) =>
+    apiRequest(`/merchant-category-rules/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+}
+
 export const financialEntryRepository = {
   list: () => (authToken.value ? apiRequest('/financial-entries') : entries.list()),
   async save(entry) {

@@ -7,7 +7,12 @@ const invite = ref(/** @type {null | { source: 'shift' | 'expense' }} */ (null))
 /** 按「繼續當訪客」後，本次訪客期間不再顯示 */
 const dismissed = ref(false)
 /** 按「建立帳號並保留資料」時記下來源與返回畫面，登入成功後回到這裡 */
-const handoff = ref(/** @type {null | { source: 'shift' | 'expense', tab: string, date: string }} */ (null))
+/** next: 'quick-entry'＝回到原畫面後再打開帳號頁的 Apple Pay 設定 */
+const handoff = ref(
+  /** @type {null | { source: 'shift' | 'expense', tab: string, date: string, next?: 'quick-entry' }} */ (
+    null
+  ),
+)
 
 export function useSignupHandoff() {
   return {

@@ -316,8 +316,19 @@ function openSignupFromInvite() {
   authPanelMode.value = 'register'
   authPanelOpen.value = true
 }
+// 支出頁的 Apple Pay 自動記帳卡：訪客先登入或註冊（保留訪客資料），回到支出頁後打開帳號頁的捷徑設定；會員直接打開
+function openApplePaySetup() {
+  if (authToken.value) {
+    accountSheetOpen.value = true
+    return
+  }
+  signup.handoff.value = { source: 'expense', tab: activeTab.value, date: workDate.value, next: 'quick-entry' }
+  authPanelMode.value = 'register'
+  authPanelOpen.value = true
+}
 function returnToHandoff(target) {
   activeTab.value = target.tab
+  if (target.next === 'quick-entry') accountSheetOpen.value = true
   if (target.tab === 'payroll' && target.date) {
     workDate.value = target.date
     visibleMonth.value = target.date.slice(0, 7)
@@ -2591,7 +2602,7 @@ const markDesignatedWorkDate = ({ date, marked }) => {
       <button type="button" @click="activeTab = 'finances'"><van-icon name="arrow-left" /> {{ t('app.backToFinances') }}</button>
     </div>
     <TripTracker v-show="activeTab === 'trips'" ref="tripTrackerRef" />
-    <ExpenseTracker v-show="activeTab === 'expenses'" ref="expenseTrackerRef" />
+    <ExpenseTracker v-show="activeTab === 'expenses'" ref="expenseTrackerRef" @enable-apple-pay="openApplePaySetup" />
     <MorePage v-show="activeTab === 'more'" @navigate="handlePageNavigate" />
     <AdminPage v-if="activeTab === 'admin' && isSuperAdmin" @back="activeTab = 'more'" />
     <div v-if="activeTab === 'shopping'" class="sub-page-back">

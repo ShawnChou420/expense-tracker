@@ -44,9 +44,21 @@ const ExpenseDonutChart = defineAsyncComponent(() => import('./ExpenseDonutChart
 
 const { t, locale } = useI18n()
 const repository = expenseRepository
+const emit = defineEmits(['enable-apple-pay'])
 const expenses = ref([])
 /** 第一次讀取完成前不顯示「沒有支出」，避免網路失敗時誤顯為 A$0 */
 const expensesLoaded = ref(false)
+/** 第一次讀取失敗：顯示重試，而不是一直停在「載入中」 */
+const expensesLoadFailed = ref(false)
+/**
+ * Apple Pay 自動記帳入口：訪客引導登入（後端需要會員帳號與專屬金鑰）；
+ * 會員還沒有任何 Apple Pay 紀錄時提示設定。只是頁面上的一張卡，不會自動彈出登入視窗。
+ */
+const showApplePayPrompt = computed(
+  () =>
+    expensesLoaded.value &&
+    (!authToken.value || !expenses.value.some((expense) => expense.source === 'APPLE_PAY')),
+)
 const today = ref(formatLocalDate(new Date()))
 const selectedDate = ref(today.value)
 /** 'ALL'、'REVIEW'（舊版待確認），或某個分類 `${group}:${category}` */
@@ -667,10 +679,17 @@ async function saveCash() {
 let unsubscribeLedger = null
 async function refreshExpenses() {
   const identity = authToken.value
-  const next = await repository.list()
+  let next
+  try {
+    next = await repository.list()
+  } catch (error) {
+    if (identity === authToken.value && !expensesLoaded.value) expensesLoadFailed.value = true
+    throw error
+  }
   if (identity === authToken.value) {
     expenses.value = next
     expensesLoaded.value = true
+    expensesLoadFailed.value = false
   }
 }
 let budgetLoadSeq = 0
@@ -700,6 +719,14 @@ async function refreshBudget() {
 function refreshAll() {
   today.value = formatLocalDate(new Date())
   return Promise.all([refreshExpenses(), refreshBudget()])
+}
+async function retryLoad() {
+  expensesLoadFailed.value = false
+  try {
+    await refreshAll()
+  } catch (error) {
+    showToast(localizeMessage(error.message))
+  }
 }
 const refreshing = ref(false)
 async function onPullRefresh() {
@@ -734,6 +761,7 @@ watch(authToken, () => {
   expenses.value = []
   entries.value = []
   expensesLoaded.value = false
+  expensesLoadFailed.value = false
   budgetLoaded.value = false
   budgetCents.value = null
   refreshAll().catch((error) => showToast(localizeMessage(error.message)))
@@ -872,7 +900,14 @@ defineExpose({ openForm, openEditor })
             {{ t('expenses.clearFilter') }}
           </button>
         </div>
-        <div v-if="!expensesLoaded" class="empty-card" aria-live="polite">
+        <div v-if="!expensesLoaded && expensesLoadFailed" class="empty-card" role="alert">
+          <strong>{{ t('expenses.loadFailed') }}</strong>
+          <span>{{ t('expenses.loadFailedHint') }}</span>
+          <van-button size="small" round plain type="primary" @click="retryLoad">
+            {{ t('expenses.retry') }}
+          </van-button>
+        </div>
+        <div v-else-if="!expensesLoaded" class="empty-card" aria-live="polite">
           <span>{{ t('weeklyBudget.loading') }}</span>
         </div>
         <div v-else-if="visibleExpenses.length === 0" class="empty-card">
@@ -925,6 +960,18 @@ defineExpose({ openForm, openEditor })
           })
         }}
       </p>
+      <section v-if="showApplePayPrompt" class="apple-pay-card" aria-labelledby="apple-pay-title">
+        <van-icon name="phone-o" class="apple-pay-card__icon" />
+        <div>
+          <h2 id="apple-pay-title">{{ t('expenses.applePayTitle') }}</h2>
+          <p>
+            {{ authToken ? t('expenses.applePayMemberHint') : t('expenses.applePayGuestHint') }}
+          </p>
+        </div>
+        <button type="button" @click="emit('enable-apple-pay')">
+          {{ authToken ? t('expenses.applePaySetup') : t('expenses.applePaySignIn') }}
+        </button>
+      </section>
     </van-pull-refresh>
 
     <!-- D. 新增支出：主要是現金支出；其他支出、固定帳單走完整表單 -->
@@ -2019,6 +2066,44 @@ defineExpose({ openForm, openEditor })
   color: var(--color-muted, #8290a0);
   font-size: 12px;
   line-height: 1.5;
+}
+.apple-pay-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  align-items: start;
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid #dbe6f3;
+  border-radius: 16px;
+  background: var(--color-surface, #fff);
+}
+.apple-pay-card__icon {
+  grid-row: span 2;
+  color: var(--color-primary, #1268da);
+  font-size: 22px;
+}
+.apple-pay-card h2 {
+  margin: 0;
+  font-size: 14px;
+}
+.apple-pay-card p {
+  margin: 2px 0 0;
+  color: var(--color-muted, #657588);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.apple-pay-card button {
+  grid-column: 2;
+  justify-self: start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary, #1268da);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
 }
 .add-bar {
   position: sticky;

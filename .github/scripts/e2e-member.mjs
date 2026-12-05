@@ -236,7 +236,7 @@ try {
   check('manualTimePersisted', (await times.nth(0).inputValue()) === '09:00' && (await times.nth(1).inputValue()) === '17:00')
   await shot('manual-time-after-reload')
 
-  // Apple Pay 自動記帳（#67）：快速記帳金鑰只能新增支出，記進來的是「待確認」，重送不重複
+  // Apple Pay 自動記帳（#67、#78）：快速記帳金鑰只能新增支出，正常交易直接入帳（不再待確認），重送不重複
   const api = process.env.API_URL || 'http://127.0.0.1:8080/api'
   const session = await page.evaluate(() =>
     JSON.parse(localStorage.getItem('expense-tracker.session') || 'null'),
@@ -253,10 +253,10 @@ try {
   check('quickExpenseDeduped', again.duplicate === true && again.id === quickBody.id)
   check('quickKeyCannotRead', (await fetch(`${api}/expenses`, { headers: keyHeaders })).status === 401)
   const expenseList = await (await fetch(`${api}/expenses`, { headers: authed })).json()
-  const pending = expenseList.find((expense) => expense.id === quickBody.id)
+  const booked = expenseList.find((expense) => expense.id === quickBody.id)
   check(
-    'quickExpensePending',
-    pending?.needsReview === true && pending.amountCents === 1250 && pending.category === 'GROCERIES' && pending.status === 'PAID',
+    'quickExpenseBooked',
+    booked?.needsReview === false && booked.amountCents === 1250 && booked.category === 'GROCERIES' && booked.status === 'PAID',
   )
   const ping = await fetch(`${api}/quick-expense/ping`, { headers: keyHeaders })
   check('quickPing', ping.status === 200 && (await ping.json()).ok === true)

@@ -1919,7 +1919,7 @@
     "title": "アカウントを作成してデータを保存",
     "bodyShift": "シフトと時給を記録しました。無料アカウントを作れば、再読み込みや機種変更でも消えません。",
     "bodyExpense": "週の予算と支出を記録しました。無料アカウントを作れば、再読み込みや機種変更でも消えません。",
-    "temporaryNote": "ゲストのデータは開いている間だけ保存されます。閉じるか再読み込みすると消えます。",
+    "temporaryNote": "給料の設定、貯金目標、旅の設定はこの端末に保存されています。お試しのシフトや支出は今回だけで、再読み込みすると消えます。",
     "create": "アカウントを作成して保存",
     "continueGuest": "ゲストのまま続ける",
     "importing": "ゲストのデータを取り込み中…",
@@ -1995,5 +1995,150 @@
     "sampleMeta": "食料品 · Apple Pay",
     "backToLink": "ステップ 2 に戻る",
     "finish": "支出ページに戻る"
+  },
+  "life": {
+    "dayN": "Day {day}",
+    "hero": {
+      "title": "あなたのオーストラリア生活は、記録する価値がある。",
+      "subtitle": "稼いで、貯めて、世界を知る。自分だけのワーホリの物語を残そう。"
+    },
+    "planner": {
+      "title": "給料と生活の試算",
+      "lede": "スライダーを動かして、毎週いくら貯められるか確認しましょう。",
+      "afterTaxTag": "（税引き後の目安）",
+      "formula": "税引き後 {net}（税額の目安 {tax}）− 家賃 {rent} − 生活費 {living}。",
+      "netWeekly": "週の手取り（目安）",
+      "monthly": "毎月の残高",
+      "halfYear": "6か月の残高",
+      "taxFine": "税額は今年度のワーキングホリデー税率による概算です。ATO の公表内容で確認してください。実際の給料はシフト、時給、給与明細によります。"
+    },
+    "goal": {
+      "title": "貯金目標の試算",
+      "presetsAria": "貯金目標を選ぶ",
+      "presets": {
+        "car": "車を買う",
+        "travel": "旅行",
+        "firstPot": "最初の貯金",
+        "goHome": "貯金を持って帰国",
+        "custom": "カスタム"
+      },
+      "name": "目標の名前",
+      "target": "目標金額（AUD）",
+      "current": "現在の貯金（AUD）",
+      "weeklySaving": "試算の週残高 {amount} で計算",
+      "eta": "{date} 達成見込み",
+      "tooLong": "今の残高だと 10 年以上かかります",
+      "weeks": "約 {weeks} 週、あと {amount}",
+      "reached": "目標達成、おめでとう！",
+      "noSurplus": "今は毎週の残高がありません",
+      "noSurplusHint": "家賃、生活費、勤務時間を調整して、いつ達成できるか見てみましょう。",
+      "invalid": "0 より大きい目標金額を入力してください。",
+      "progressAria": "貯金目標の進み具合",
+      "save": "オーストラリア生活プランを保存",
+      "savedOnDevice": "この端末に保存済み",
+      "reachedShort": "達成",
+      "adjustShort": "予算の見直しが必要"
+    },
+    "journey": {
+      "title": "My Australian Journey",
+      "setupTitle": "オーストラリアの旅を設定（任意）",
+      "setupHint": "到着日を入れると、ホームに滞在何日目かが表示されます",
+      "saved": "設定済み",
+      "arrivalDate": "到着日",
+      "departureDate": "出国予定日",
+      "dateError": "出国日は到着日より前にできません",
+      "city": "今いる都市",
+      "cityPlaceholder": "例：Sydney",
+      "goals": "この旅でやりたいこと",
+      "goal": {
+        "save": "貯金",
+        "travel": "旅行",
+        "english": "英語を学ぶ",
+        "friends": "友達を作る",
+        "visa": "セカンド・サードビザ",
+        "explore": "人生を探す"
+      },
+      "optionalNote": "すべて任意です。位置情報は不要です。",
+      "edit": "オーストラリアの旅を編集",
+      "setArrival": "到着日を設定",
+      "inCity": "{city} にて",
+      "inAustralia": "オーストラリアにて",
+      "countdown": "出発まであと {days} 日",
+      "beforeArrival": "準備中",
+      "recordDays": "生活の記録",
+      "days": "{days} 日",
+      "savingGoal": "貯金目標",
+      "savedOnDevice": "旅の設定をこの端末に保存しました",
+      "deviceOnly": "今はこの端末にだけ保存されます。端末間の同期は今後対応予定です。"
+    },
+    "timeline": {
+      "title": "最近の生活",
+      "demoTitle": "生活タイムラインの例",
+      "demoNote": "これは例で、実際のデータではありません。写真機能はまだ使えません。",
+      "loadFailed": "最近の生活記録を読み込めませんでした。",
+      "empty": "まだ生活の記録がありません。",
+      "writeFirst": "最初の生活記録を書く",
+      "income": "収入",
+      "expense": "支出",
+      "balance": "残高",
+      "shifts": "シフト {count} 件",
+      "estimatedGross": "見込み {amount}"
+    },
+    "softSignup": {
+      "title": "給料の設定が完了しました！",
+      "body": "設定をアカウントに保存すると、毎日の収入とオーストラリア生活を記録できます。",
+      "benefits": {
+        "dailyPay": "毎日の給料を自動計算",
+        "saveSchedule": "シフトと貯金目標を保存",
+        "photos": "生活の写真と日記を記録",
+        "sync": "端末間で同期",
+        "noReentry": "給料の設定を入力し直す必要なし"
+      },
+      "register": "無料でアカウントを作成",
+      "login": "アカウントをお持ちの方はログイン",
+      "later": "あとで、試算を続ける"
+    },
+    "inlineCta": {
+      "title": "生活プランを保存",
+      "body": "無料アカウントを作ると、設定を端末間で同期できます。",
+      "action": "無料でアカウントを作成"
+    },
+    "guest": {
+      "planTitle": "わたしのオーストラリア生活プラン",
+      "weeklyBalance": "週の残高（目安）",
+      "savedOnDevice": "生活プランはこの端末に保存されています。",
+      "deviceCaveat": "ブラウザのデータを消したり端末を変えたりすると、下書きが消えることがあります。",
+      "sync": "アカウントに同期",
+      "clear": "この端末のゲストデータを消去",
+      "clearTitle": "ゲストデータを消去しますか？",
+      "clearMessage": "この端末の試算、貯金目標、旅、時給の設定を消去します。元に戻せません。",
+      "cleared": "この端末のゲストデータを消去しました",
+      "accountPrompt": "シフト、お金、生活をずっと記録したいですか？",
+      "signupFree": "無料でアカウントを作成",
+      "daysInAu": "滞在日数"
+    },
+    "start": {
+      "title": "オーストラリア生活の記録を始めよう",
+      "body": "小さなことから始めれば、ホームが少しずつ育っていきます。",
+      "imported": "ゲストモードの設定を取り込みました。次は小さなことから始めましょう。",
+      "firstShift": "最初のシフトを追加",
+      "firstExpense": "最初の支出を追加",
+      "firstDiary": "最初の日記を書く",
+      "diaryHidden": "気分とメモの欄はホームのカスタマイズで非表示になっています。先に表示してください。"
+    },
+    "demo": {
+      "day3": {
+        "title": "週末",
+        "excerpt": "初めて Bondi で泳いだ。冷たかったけど最高。"
+      },
+      "day2": {
+        "title": "仕事の日",
+        "excerpt": "夜勤明けに日の出を見て、帰ってすぐ寝た。"
+      },
+      "day1": {
+        "title": "マイルストーン",
+        "milestone": "初めての給料日"
+      }
+    }
   }
 }

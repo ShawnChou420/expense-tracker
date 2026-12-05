@@ -142,6 +142,26 @@ export const todayRepository = {
     return guestJournal(date)
   },
 
+  /**
+   * 首頁生活時間軸：生活紀錄天數與最近幾天的心情、摘要（會員一次 API；訪客從記憶體算）。
+   * @param {number} [limit]
+   * @returns {Promise<{ recordDays: number, recent: Array<{ date: string, mood: string | null, excerpt: string }> }>}
+   */
+  async recentJournals(limit = 3) {
+    if (authToken.value) return apiRequest(`/daily-journal/recent?limit=${limit}`)
+    const rows = [...guest.journals.entries()]
+      .filter(([, journal]) => journal.mood || journal.content.trim())
+      .sort((a, b) => b[0].localeCompare(a[0]))
+    return {
+      recordDays: rows.length,
+      recent: rows.slice(0, limit).map(([date, journal]) => ({
+        date,
+        mood: journal.mood,
+        excerpt: journal.content.replace(/\s+/g, ' ').trim().slice(0, 120),
+      })),
+    }
+  },
+
   async refreshQuote(/** @type {string} */ date) {
     if (!authToken.value) throw new Error('登入後可以換一句')
     return apiRequest('/daily-quotes/refresh', { method: 'POST', body: { date } })

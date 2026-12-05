@@ -61,6 +61,13 @@ export function formatDateLabel(/** @type {string} */ dateText) {
   return t('format.dateWithWeekday', { month: date.getMonth() + 1, day: date.getDate(), weekday })
 }
 
+/** YYYY-MM-DD → 含年份的日期（存款目標的預估達成日可能在明年以後） */
+export function formatFullDate(/** @type {string} */ dateText) {
+  const date = parseDate(dateText)
+  if (!date) return dateText
+  return new Intl.DateTimeFormat(currentLocale(), { year: 'numeric', month: 'short', day: 'numeric' }).format(date)
+}
+
 const localDay = (/** @type {Date} */ date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 

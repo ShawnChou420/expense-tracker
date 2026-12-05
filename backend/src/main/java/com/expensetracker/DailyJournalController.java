@@ -26,6 +26,9 @@ import org.springframework.web.server.ResponseStatusException;
 public class DailyJournalController {
     static final List<String> MOODS = List.of("GREAT", "OKAY", "TIRED", "LOW", "STRESSED");
     static final int MAX_CONTENT = 2000;
+    /** 首頁最近生活時間軸：最多取幾天、摘要最多幾個字 */
+    static final int MAX_RECENT = 10;
+    static final int EXCERPT_LENGTH = 120;
     private final JdbcTemplate db;
 
     DailyJournalController(JdbcTemplate db) {
@@ -35,6 +38,42 @@ public class DailyJournalController {
     @GetMapping
     Map<String, Object> get(Authentication auth, @RequestParam String date) {
         return find(LedgerController.owner(auth), LocalDay.parse(date, "date"));
+    }
+
+    /**
+     * 首頁用：生活紀錄天數（有心情或備註的不同日期數）與最近幾天的心情、摘要。唯讀，只讀本人資料。
+     * 摘要只截前 120 字，完整內容仍要用 GET /api/daily-journal?date= 讀取。
+     */
+    @GetMapping("/recent")
+    Map<String, Object> recent(Authentication auth, @RequestParam(defaultValue = "3") int limit) {
+        long owner = LedgerController.owner(auth);
+        int size = Math.max(1, Math.min(MAX_RECENT, limit));
+        // 「有紀錄」＝有心情或有非空白備註
+        Integer days = db.queryForObject("""
+            SELECT COUNT(*) FROM daily_journal
+            WHERE user_seq = ? AND (mood IS NOT NULL OR btrim(content) <> '')
+            """, Integer.class, owner);
+        List<Map<String, Object>> recent = db.query("""
+            SELECT journal_date, mood, content FROM daily_journal
+            WHERE user_seq = ? AND (mood IS NOT NULL OR btrim(content) <> '')
+            ORDER BY journal_date DESC LIMIT ?
+            """,
+            (rs, row) -> {
+                Map<String, Object> item = new HashMap<>();
+                item.put("date", rs.getDate("journal_date").toLocalDate().toString());
+                item.put("mood", rs.getString("mood"));
+                item.put("excerpt", excerpt(rs.getString("content")));
+                return item;
+            }, owner, size);
+        return Map.of("recordDays", days == null ? 0 : days, "recent", recent);
+    }
+
+    /** 摘要：合併空白、最多 120 個字（以 Unicode code point 計，不切壞 emoji） */
+    static String excerpt(String content) {
+        if (content == null) return "";
+        String text = content.replaceAll("\\s+", " ").strip();
+        if (text.codePointCount(0, text.length()) <= EXCERPT_LENGTH) return text;
+        return text.substring(0, text.offsetByCodePoints(0, EXCERPT_LENGTH)) + "…";
     }
 
     /** 只更新有傳的欄位：只點心情不會清掉備註，只存備註也不會清掉心情。mood 傳 null 代表取消選擇。 */

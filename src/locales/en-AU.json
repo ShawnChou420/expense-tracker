@@ -1919,7 +1919,7 @@
     "title": "Create an account to keep your data",
     "bodyShift": "You've saved a shift and your pay rates. Create a free account so they're kept if you refresh or switch phones.",
     "bodyExpense": "You've set a weekly budget and logged spending. Create a free account so they're kept if you refresh or switch phones.",
-    "temporaryNote": "Guest data is only kept while this app is open. Closing or refreshing clears it.",
+    "temporaryNote": "Your pay setup, savings goal and journey are saved on this device. Trial shifts and expenses last only for this session and clear on refresh.",
     "create": "Create account and keep data",
     "continueGuest": "Continue as guest",
     "importing": "Importing your guest data…",
@@ -1995,5 +1995,150 @@
     "sampleMeta": "Groceries · Apple Pay",
     "backToLink": "Back to step 2",
     "finish": "Back to expenses"
+  },
+  "life": {
+    "dayN": "Day {day}",
+    "hero": {
+      "title": "Your life in Australia deserves to be remembered.",
+      "subtitle": "Earn, save and explore — and keep the story of your working holiday."
+    },
+    "planner": {
+      "title": "Pay & living planner",
+      "lede": "Move the sliders to see what you could save each week.",
+      "afterTaxTag": "(after-tax estimate)",
+      "formula": "After tax {net} (estimated tax {tax}) − rent {rent} − living {living}.",
+      "netWeekly": "Weekly after tax (est.)",
+      "monthly": "Monthly balance",
+      "halfYear": "6-month balance",
+      "taxFine": "Tax is a rough estimate using this income year's working holiday maker rates — confirm with the ATO. Your real pay depends on your shifts, rates and payslips."
+    },
+    "goal": {
+      "title": "Savings goal planner",
+      "presetsAria": "Choose a savings goal",
+      "presets": {
+        "car": "Buy a car",
+        "travel": "Travel",
+        "firstPot": "First nest egg",
+        "goHome": "Go home with savings",
+        "custom": "Custom"
+      },
+      "name": "Goal name",
+      "target": "Target (AUD)",
+      "current": "Current savings (AUD)",
+      "weeklySaving": "Based on the planner's weekly balance of {amount}",
+      "eta": "On track for {date}",
+      "tooLong": "More than 10 years at the current balance",
+      "weeks": "About {weeks} weeks, {amount} to go",
+      "reached": "Goal reached — congratulations!",
+      "noSurplus": "No weekly surplus right now",
+      "noSurplusHint": "Try adjusting rent, living costs or hours to see when you could get there.",
+      "invalid": "Enter a target above 0.",
+      "progressAria": "Savings goal progress",
+      "save": "Save my Australian life plan",
+      "savedOnDevice": "Saved on this device",
+      "reachedShort": "Reached",
+      "adjustShort": "Budget needs a tweak"
+    },
+    "journey": {
+      "title": "My Australian Journey",
+      "setupTitle": "Set up my Australian journey (optional)",
+      "setupHint": "Add your arrival date to see which day of your journey it is",
+      "saved": "Set",
+      "arrivalDate": "Arrival date",
+      "departureDate": "Planned departure",
+      "dateError": "Departure can't be before arrival",
+      "city": "Current city",
+      "cityPlaceholder": "e.g. Sydney",
+      "goals": "What you want from this trip",
+      "goal": {
+        "save": "Save money",
+        "travel": "Travel",
+        "english": "Learn English",
+        "friends": "Make friends",
+        "visa": "Second or third visa",
+        "explore": "Explore life"
+      },
+      "optionalNote": "Everything is optional. No location access needed.",
+      "edit": "Edit Australian journey",
+      "setArrival": "Set arrival date",
+      "inCity": "in {city}",
+      "inAustralia": "in Australia",
+      "countdown": "{days} days to go",
+      "beforeArrival": "Getting ready",
+      "recordDays": "Life records",
+      "days": "{days} days",
+      "savingGoal": "Savings goal",
+      "savedOnDevice": "Journey saved on this device",
+      "deviceOnly": "Saved on this device only for now. Sync across devices is coming later."
+    },
+    "timeline": {
+      "title": "Recent life",
+      "demoTitle": "Life timeline example",
+      "demoNote": "This is an example, not real data. Photos aren't available yet.",
+      "loadFailed": "Recent life records couldn't load right now.",
+      "empty": "No life records yet.",
+      "writeFirst": "Write your first life record",
+      "income": "Income",
+      "expense": "Spent",
+      "balance": "Balance",
+      "shifts": "{count} shift(s)",
+      "estimatedGross": "est. {amount}"
+    },
+    "softSignup": {
+      "title": "Your pay setup is done!",
+      "body": "Save it to an account to start tracking your daily earnings and life in Australia.",
+      "benefits": {
+        "dailyPay": "Daily pay worked out automatically",
+        "saveSchedule": "Keep your shifts and savings goal",
+        "photos": "Record life photos and a diary",
+        "sync": "Sync across devices",
+        "noReentry": "No need to re-enter your pay setup"
+      },
+      "register": "Create my free account",
+      "login": "Already have an account? Log in",
+      "later": "Maybe later, keep planning"
+    },
+    "inlineCta": {
+      "title": "Save my life plan",
+      "body": "Create a free account so your settings sync across devices.",
+      "action": "Create a free account"
+    },
+    "guest": {
+      "planTitle": "My Australian life plan",
+      "weeklyBalance": "Weekly balance (est.)",
+      "savedOnDevice": "Your life plan is saved on this device.",
+      "deviceCaveat": "Clearing browser data or switching devices may lose these drafts.",
+      "sync": "Sync to my account",
+      "clear": "Clear guest data on this device",
+      "clearTitle": "Clear guest data?",
+      "clearMessage": "This clears the planner, savings goal, journey and pay setup on this device. It can't be undone.",
+      "cleared": "Guest data on this device cleared",
+      "accountPrompt": "Want to keep your shifts, money and life over time?",
+      "signupFree": "Create a free account",
+      "daysInAu": "In Australia"
+    },
+    "start": {
+      "title": "Start your Australian life record",
+      "body": "Start small — your home page grows as you go.",
+      "imported": "Your guest settings are in. Next, start with one small thing.",
+      "firstShift": "Add your first shift",
+      "firstExpense": "Add your first expense",
+      "firstDiary": "Write your first diary entry",
+      "diaryHidden": "The mood and notes section is hidden in Customise home. Turn it on first."
+    },
+    "demo": {
+      "day3": {
+        "title": "Weekend",
+        "excerpt": "First swim at Bondi. Freezing, but worth it."
+      },
+      "day2": {
+        "title": "Work day",
+        "excerpt": "Saw the sunrise after a night shift, then slept all day."
+      },
+      "day1": {
+        "title": "Milestone",
+        "milestone": "First pay day"
+      }
+    }
   }
 }

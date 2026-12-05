@@ -1,9 +1,11 @@
 import { apiRequest, authToken } from '../services/authSession.js'
 import { notifyLedgerChanged } from './appRepositories.js'
+import { guestDraftStore } from '../services/guestDraftStore.js'
 
-// 訪客的工作設定與薪資單只存在這次開啟 App 的記憶體中；會員存到資料庫。
+// 訪客的薪資單只存在這次開啟 App 的記憶體中；會員存到資料庫。
+// 3.0：訪客的工作設定另存一份在這台裝置的本機草稿，重新整理後不需重設。
 /** @type {Record<string, unknown> | null} */
-let guestProfile = null
+let guestProfile = guestDraftStore.draft.value?.paySetup?.profile ?? null
 /** @type {any[]} */
 let guestPayslips = []
 
@@ -21,6 +23,12 @@ export const workProfileRepository = {
   async save(profile) {
     if (!authToken.value) {
       guestProfile = clonePlain(profile)
+      guestDraftStore.update({
+        paySetup: {
+          rates: guestDraftStore.draft.value?.paySetup?.rates ?? null,
+          profile: guestProfile,
+        },
+      })
       return guestProfile
     }
     const result = await apiRequest('/work-profile', { method: 'PUT', body: profile })
@@ -71,4 +79,10 @@ export const payslipImportRepository = {
 
 export function getGuestWorkSetup() {
   return { profile: guestProfile, payslips: [...guestPayslips] }
+}
+
+/** 匯入會員完成或清除本機草稿後：清空訪客的工作設定與薪資單 */
+export function resetGuestWorkSetup() {
+  guestProfile = null
+  guestPayslips = []
 }

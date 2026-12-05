@@ -1,12 +1,14 @@
 // Temporary settings only. Reloading or restarting the app removes the goal and day target.
 import { apiRequest, authToken } from '../services/authSession.js'
+import { guestDraftStore } from '../services/guestDraftStore.js'
+// 3.0：訪客的存款目標與每週預算也存進這台裝置的本機草稿，重新整理後仍在；登入時照舊匯入
 /** @type {Record<string, any> | null} */
-let savingGoal = null
+let savingGoal = guestDraftStore.draft.value?.savingGoal ?? null
 /** @type {number | null} */
 let workDayTarget = null
 /** 訪客的每週生活費預算（AUD cents）：只在記憶體，登入時可匯入 */
 /** @type {number | null} */
-let weeklyBudgetCents = null
+let weeklyBudgetCents = guestDraftStore.draft.value?.weeklyBudgetCents ?? null
 /** 訪客的首頁自訂：只在記憶體，重新整理後恢復預設；登入時不匯入 */
 /** @type {Record<string, any> | null} */
 let dashboardLayout = null
@@ -48,6 +50,7 @@ export const dashboardSettingsRepository = {
       return result.weeklyBudgetCents ?? null
     }
     if (!ifEmpty || weeklyBudgetCents === null) weeklyBudgetCents = cents
+    guestDraftStore.update({ weeklyBudgetCents })
     return weeklyBudgetCents
   },
   async saveDashboardLayout(layout) {
@@ -63,8 +66,9 @@ export const dashboardSettingsRepository = {
   async saveSavingGoal(goal) {
     if (authToken.value)
       return apiRequest('/dashboard-settings/saving-goal', { method: 'PUT', body: goal })
-    savingGoal = { ...goal }
-    return { ...savingGoal }
+    savingGoal = goal ? { ...goal } : null
+    guestDraftStore.update({ savingGoal })
+    return savingGoal ? { ...savingGoal } : null
   },
   async getWorkDayTarget() {
     if (authToken.value) return (await apiRequest('/dashboard-settings')).workDayTarget
@@ -85,4 +89,11 @@ export const dashboardSettingsRepository = {
 
 export function getGuestDashboardSettings() {
   return { savingGoal: savingGoal ? { ...savingGoal } : null, workDayTarget, weeklyBudgetCents }
+}
+
+/** 匯入會員完成或清除本機草稿後：訪客的存款目標與預算一併清空 */
+export function resetGuestDashboardSettings() {
+  savingGoal = null
+  workDayTarget = null
+  weeklyBudgetCents = null
 }

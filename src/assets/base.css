@@ -38,6 +38,10 @@
   --color-surface: #fff;
   --color-heading: #17212b;
   --color-border: #e5e9ed;
+  /* 3.0 生活區塊的輔助色：暖白背景、低飽和金色；品牌主色仍是藍色 */
+  --color-life-bg: #faf7f1;
+  --color-accent: #86622f;
+  --color-accent-soft: #f3ebdd;
   /* 卡片以邊框區隔，陰影只留一點層次 */
   --shadow-card: 0 1px 2px rgba(16, 42, 67, 0.05);
   /* 版面 */

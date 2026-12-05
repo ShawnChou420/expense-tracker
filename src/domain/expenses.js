@@ -309,6 +309,18 @@ export function createCashExpense(input) {
 }
 
 /**
+ * 使用者自己寫的備註。手動記帳與 Apple Pay 自動記帳的備註都只放使用者的文字；
+ * 舊版自動記帳會把「Apple Pay · 卡片」寫進備註（卡片另有欄位），這種系統文字不當成備註顯示。
+ * @param {{ note?: string, source?: string, card?: string }} expense
+ */
+export function getUserNote(expense) {
+  const note = String(expense?.note || '').trim()
+  if (expense?.source === 'APPLE_PAY' && note === `Apple Pay · ${expense.card || ''}`.trim())
+    return ''
+  return note
+}
+
+/**
  * 付款方式：舊資料沒有記錄時，Apple Pay 自動記帳視為 APPLE_PAY，其餘一律 UNKNOWN（不假設是現金）。
  * @param {{ paymentMethod?: string, source?: string }} expense
  */

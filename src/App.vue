@@ -2690,6 +2690,8 @@ const markDesignatedWorkDate = ({ date, marked }) => {
       :display-currency="dashboardCurrency"
       :exchange-rates="exchangeRates"
       @navigate="activeTab = $event"
+      @add-expense="expenseTrackerRef?.openForm()"
+      @open-expense="(item) => expenseTrackerRef?.openForm(item)"
     />
     <div v-if="activeTab === 'trips' || activeTab === 'expenses'" class="sub-page-back">
       <button type="button" @click="activeTab = 'finances'"><van-icon name="arrow-left" /> {{ t('app.backToFinances') }}</button>

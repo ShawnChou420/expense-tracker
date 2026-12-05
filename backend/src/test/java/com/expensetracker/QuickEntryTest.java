@@ -146,7 +146,8 @@ class QuickEntryTest {
         assertEquals("APPLE_PAY", saved.get("paymentMethod"));
         assertEquals("KEYWORD", saved.get("categorySource"));
         assertEquals("WOOLWORTHS GRIFFITH", saved.get("title"));
-        assertEquals("Apple Pay · CommBank Debit", saved.get("note"));
+        assertEquals("", saved.get("note"));
+        assertEquals("CommBank Debit", saved.get("card"));
         assertEquals("已記帳 $12.50 WOOLWORTHS GRIFFITH", result.get("message"));
         assertEquals(false, result.get("duplicate"));
     }

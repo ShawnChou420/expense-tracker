@@ -1,6 +1,8 @@
 <script setup>
-// 通用手動交易表單：一般收入、外幣單次支出、資金移轉（financial_entry）。
-// 計算與驗證在 domain/finances.js、domain/fx.js；AUD 支出仍走支出頁。
+// 通用手動交易表單：一般收入、資金移轉（financial_entry）。
+// 新增一律記澳幣；支出統一在支出頁的記帳表單（與日曆、Apple Pay 自動記帳同一種紀錄）。
+// 舊的外幣紀錄（外幣收入／外幣單次支出）仍可在這裡查看、修改與刪除。
+// 計算與驗證在 domain/finances.js、domain/fx.js。
 import { computed, ref, watch } from 'vue'
 import { showConfirmDialog, showToast } from 'vant'
 import { useI18n } from 'vue-i18n'
@@ -75,15 +77,27 @@ watch(
           fxRateDate: entry.fxRateDate || '',
           fxSource: entry.fxSource || '',
         }
-      : { ...emptyForm(props.defaultType), date: props.defaultDate || today() }
+      : { ...emptyForm(newEntryType(props.defaultType)), date: props.defaultDate || today() }
     if (!entry && form.value.currency !== 'AUD') useTodayRate(true)
   },
   { immediate: true },
 )
 
+/** 新增時不再提供外幣支出：支出請用支出頁的記帳表單 */
+function newEntryType(/** @type {string} */ type) {
+  return type === ENTRY_TYPES.TRANSFER ? ENTRY_TYPES.TRANSFER : ENTRY_TYPES.INCOME
+}
+/** 編輯舊的外幣紀錄或外幣支出時，才顯示幣別、匯率與外幣支出類型 */
+const legacyForeign = computed(
+  () =>
+    Boolean(props.entry) &&
+    (props.entry.currency !== 'AUD' || props.entry.type === ENTRY_TYPES.EXPENSE),
+)
 const types = computed(() => [
   { id: ENTRY_TYPES.INCOME, label: t('finances.typeIncome') },
-  { id: ENTRY_TYPES.EXPENSE, label: t('finances.typeExpense') },
+  ...(props.entry?.type === ENTRY_TYPES.EXPENSE
+    ? [{ id: ENTRY_TYPES.EXPENSE, label: t('finances.typeExpense') }]
+    : []),
   { id: ENTRY_TYPES.TRANSFER, label: t('finances.typeTransfer') },
 ])
 const currencies = computed(() =>
@@ -253,7 +267,7 @@ function focusAmount() {
           </button>
         </div>
 
-        <div class="currency-row" role="group" :aria-label="t('finances.currencyAria')">
+        <div v-if="legacyForeign" class="currency-row" role="group" :aria-label="t('finances.currencyAria')">
           <button
             v-for="currency in currencies"
             :key="currency.code"

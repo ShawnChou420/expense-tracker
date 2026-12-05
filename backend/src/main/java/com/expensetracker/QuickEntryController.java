@@ -179,7 +179,8 @@ public class QuickEntryController {
         record.put("group", category[0]);
         record.put("category", category[1]);
         record.put("title", label);
-        record.put("note", card.isEmpty() ? "" : "Apple Pay · " + card);
+        // 備註只放使用者自己的文字（和手動記帳相同）；卡片另存在 card 欄位
+        record.put("note", "");
         record.put("frequency", "NONE");
         record.put("intervalDays", null);
         record.put("endDate", null);

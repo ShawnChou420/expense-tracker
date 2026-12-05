@@ -22,6 +22,7 @@ import {
   getExpenseSummary,
   getPaymentMethod,
   getQuickCategories,
+  getUserNote,
   groupExpensesByDate,
 } from '../domain/expenses.js'
 import {
@@ -332,7 +333,7 @@ function openEditor(expense, options = {}) {
     : { ...emptyForm(), date: options.date || selectedDate.value }
   showAllCategories.value = false
   moreOptionsOpen.value = Boolean(
-    source && (source.frequency !== 'NONE' || source.note || source.status !== 'PAID'),
+    source && (source.frequency !== 'NONE' || source.status !== 'PAID'),
   )
   showForm.value = true
 }
@@ -560,7 +561,7 @@ function openDetail(occurrence) {
   const source = expenses.value.find((record) => record.id === occurrence.sourceId)
   detailForm.value = {
     title: source?.title || '',
-    note: source?.note || '',
+    note: source ? getUserNote(source) : '',
     amount: source ? formatCentsInput(source.amountCents) : '',
     date: source?.date || occurrence.date,
   }
@@ -1144,6 +1145,16 @@ defineExpose({ openForm, openEditor })
               :placeholder="t('expenses.merchantPlaceholder')"
               clearable
             />
+            <van-field
+              v-model="form.note"
+              :label="t('common.note')"
+              type="textarea"
+              rows="1"
+              autosize
+              maxlength="200"
+              :placeholder="t('common.optional')"
+              clearable
+            />
           </van-cell-group>
           <button
             type="button"
@@ -1155,17 +1166,6 @@ defineExpose({ openForm, openEditor })
             <van-icon :name="moreOptionsOpen ? 'arrow-up' : 'arrow-down'" />
           </button>
           <template v-if="moreOptionsOpen">
-            <van-cell-group inset class="form-fields">
-              <van-field
-                v-model="form.note"
-                :label="t('common.note')"
-                type="textarea"
-                rows="2"
-                autosize
-                :placeholder="t('common.optional')"
-                clearable
-              />
-            </van-cell-group>
             <p v-if="form.category !== 'INVESTMENT_LOSS'" class="field-label">
               {{ t('expenses.frequency') }}
             </p>
@@ -1314,6 +1314,10 @@ defineExpose({ openForm, openEditor })
             <div v-if="detailSource.card">
               <dt>{{ t('expenses.detailCard') }}</dt>
               <dd>{{ detailSource.card }}</dd>
+            </div>
+            <div v-if="getUserNote(detailSource)" class="detail-list__note">
+              <dt>{{ t('common.note') }}</dt>
+              <dd>{{ getUserNote(detailSource) }}</dd>
             </div>
             <div v-if="detailSource.merchantLocation">
               <dt>{{ t('expenses.detailLocation') }}</dt>
@@ -1536,6 +1540,16 @@ defineExpose({ openForm, openEditor })
             </button>
           </div>
 
+          <van-cell-group inset class="form-fields cash-note">
+            <van-field
+              v-model="cashNote"
+              :label="t('common.note')"
+              maxlength="200"
+              :placeholder="t('common.optional')"
+              clearable
+              data-testid="cash-note"
+            />
+          </van-cell-group>
           <button
             type="button"
             class="more-options"
@@ -1551,12 +1565,6 @@ defineExpose({ openForm, openEditor })
               v-model="cashTitle"
               :label="t('expenses.merchantLabel')"
               :placeholder="t('expenses.merchantPlaceholder')"
-              clearable
-            />
-            <van-field
-              v-model="cashNote"
-              :label="t('common.note')"
-              :placeholder="t('common.optional')"
               clearable
             />
           </van-cell-group>

@@ -7,6 +7,7 @@ import {
   getExpenseSourceKind,
   getPaymentMethod,
   getQuickCategories,
+  getUserNote,
   groupExpensesByDate,
 } from '../src/domain/expenses.js'
 import { getBudgetLines, getSpendingDistribution } from '../src/domain/weeklyBudget.js'
@@ -162,5 +163,42 @@ describe('最近消費與消費分布', () => {
     expect(distribution.slices.map((slice) => slice.category)).toEqual(['A', 'B', 'C'])
     expect(distribution.restCents).toBe(300 + 200 + 100)
     expect(distribution.detail).toHaveLength(6)
+  })
+})
+
+describe('getUserNote：手動與自動記帳的備註只放使用者自己的文字', () => {
+  it('手動記帳的備註原樣回傳（去頭尾空白）', () => {
+    const cash = createCashExpense({
+      amountCents: 500,
+      group: 'FOOD',
+      category: 'DINING',
+      date: '2026-12-05',
+      note: '  和同事吃午餐 ',
+    })
+    expect(getUserNote(cash)).toBe('和同事吃午餐')
+  })
+
+  it('舊版自動記帳寫進備註的「Apple Pay · 卡片」不當成備註', () => {
+    expect(
+      getUserNote({
+        source: 'APPLE_PAY',
+        card: 'CommBank Debit',
+        note: 'Apple Pay · CommBank Debit',
+      }),
+    ).toBe('')
+    expect(getUserNote({ source: 'APPLE_PAY', card: '', note: 'Apple Pay ·' })).toBe('')
+  })
+
+  it('自動記帳後使用者自己補的備註照常顯示', () => {
+    expect(getUserNote({ source: 'APPLE_PAY', card: 'CommBank Debit', note: '幫室友代付' })).toBe(
+      '幫室友代付',
+    )
+    expect(getUserNote({ source: 'APPLE_PAY', card: '', note: '' })).toBe('')
+  })
+
+  it('不是自動記帳時，即使文字長得一樣也保留', () => {
+    expect(getUserNote({ source: 'MANUAL', card: 'X', note: 'Apple Pay · X' })).toBe(
+      'Apple Pay · X',
+    )
   })
 })

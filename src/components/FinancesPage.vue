@@ -36,7 +36,7 @@ const props = defineProps({
   displayCurrency: { type: Object, default: null },
   exchangeRates: { type: Object, default: () => ({}) },
 })
-const emit = defineEmits(['navigate'])
+const emit = defineEmits(['navigate', 'add-expense', 'open-expense'])
 const { t } = useI18n()
 
 const today = formatLocalDate(new Date())
@@ -163,10 +163,23 @@ const sheet = ref({ show: false, entry: null, type: 'INCOME' })
 function openSheet(type = 'INCOME', entry = null) {
   sheet.value = { show: true, entry, type }
 }
+// 新增：先選類型。支出一律開支出頁的記帳表單（與日曆、Apple Pay 自動記帳同一種紀錄，澳幣）
+const showAddMenu = ref(false)
+const addActions = computed(() => [
+  { id: 'expense', name: t('finances.page.addExpense'), subname: t('finances.page.addExpenseHint') },
+  { id: 'income', name: t('finances.page.addIncome'), subname: t('finances.page.addIncomeHint') },
+  { id: 'transfer', name: t('finances.page.addTransfer'), subname: t('finances.page.addTransferHint') },
+])
+/** @param {{ id: string }} action */
+function onAddSelect(action) {
+  showAddMenu.value = false
+  if (action.id === 'expense') emit('add-expense')
+  else openSheet(action.id === 'transfer' ? 'TRANSFER' : 'INCOME')
+}
 /** @param {any} item */
 function openItem(item) {
   if (item.sourceType === 'FINANCIAL_ENTRY') openSheet(item.detail.entry.type, item.detail.entry)
-  else if (item.sourceType === 'EXPENSE') emit('navigate', 'expenses')
+  else if (item.sourceType === 'EXPENSE') emit('open-expense', { sourceId: item.sourceId, date: item.date })
   else if (item.sourceType === 'TRIP_CHARGE') emit('navigate', 'trips')
 }
 
@@ -243,7 +256,8 @@ defineExpose({ openSheet })
         size="small"
         icon="plus"
         class="finances-page__add"
-        @click="openSheet('INCOME')"
+        data-testid="finances-add"
+        @click="showAddMenu = true"
       >
         {{ t('finances.page.add') }}
       </van-button>
@@ -376,8 +390,8 @@ defineExpose({ openSheet })
       <button type="button" @click="emit('navigate', 'trips')">
         <van-icon name="logistics" /> {{ t('finances.page.openTrips') }}
       </button>
-      <button type="button" @click="openSheet('EXPENSE')">
-        <van-icon name="exchange" /> {{ t('finances.page.addForeign') }}
+      <button type="button" @click="openSheet('TRANSFER')">
+        <van-icon name="exchange" /> {{ t('finances.page.addTransfer') }}
       </button>
     </div>
 
@@ -407,6 +421,16 @@ defineExpose({ openSheet })
     </section>
     <p v-else-if="!loading" class="list__empty">{{ t('finances.page.empty') }}</p>
 
+    <van-action-sheet
+      v-model:show="showAddMenu"
+      :title="t('finances.page.addTitle')"
+      :actions="addActions"
+      :cancel-text="t('common.cancel')"
+      teleport="body"
+      close-on-click-action
+      data-testid="finances-add-menu"
+      @select="onAddSelect"
+    />
     <FinancialEntrySheet
       v-model:show="sheet.show"
       :entry="sheet.entry"

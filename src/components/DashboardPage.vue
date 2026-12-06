@@ -487,8 +487,9 @@ const homeState = computed(() =>
     hasLifeRecords: (lifeSummary.value?.recordDays ?? 0) > 0,
   }),
 )
-// 新會員還沒有資料時，數字型的模組（週薪、結餘、車資、稅務、進階統計）先不顯示，改用起步清單
-const NEW_MEMBER_HIDDEN = ['weekly-pay', 'weekly-balance', 'pending-fares', 'tax-progress', 'advanced']
+// 新會員還沒有資料時，數字型的模組（結餘、車資、稅務、進階統計）先不顯示，改用起步清單。
+// 週薪主卡保留：新會員沒有班表時它只會顯示「先完成工作設定」等引導，不會出現虛構數字
+const NEW_MEMBER_HIDDEN = ['weekly-balance', 'pending-fares', 'tax-progress', 'advanced']
 const memberJourney = ref(memberJourneyStore.load(authEmail.value))
 watch([authEmail, journeyVersion], ([email]) => (memberJourney.value = memberJourneyStore.load(email)))
 const journeySheetOpen = ref(false)

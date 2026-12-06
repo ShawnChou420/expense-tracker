@@ -98,8 +98,10 @@ public class QuickEntryController {
         long userSeq = keys.userFor(authorization);
         if (body == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "缺少付款資料");
 
-        // 1. 交易文字（選填）：只接受已確認的格式，原文只用來解析、不儲存
-        String rawText = QuickEntryService.cleanText(body.get("rawText"), 1000);
+        // 1. 交易文字（選填）：只接受已確認的格式，原文只用來解析、不儲存。
+        //    欄位名稱 rawText；自己做的「收到 CommBank 通知」捷徑常用 text，兩個都接受（rawText 優先）
+        String rawText = firstNonEmpty(QuickEntryService.cleanText(body.get("rawText"), 1000),
+            QuickEntryService.cleanText(body.get("text"), 1000));
         var fromText = QuickExpenseParser.parse(rawText).orElse(null);
         Object amountField = body.get("amount");
         boolean hasAmountField = amountField != null && !String.valueOf(amountField).isBlank();

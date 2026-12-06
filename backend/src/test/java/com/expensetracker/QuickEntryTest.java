@@ -318,6 +318,28 @@ class QuickEntryTest {
     }
 
     @Test
+    void notificationTextFieldIsAcceptedAsRawText() {
+        // 「收到 CommBank 通知時」自動化：捷徑把通知內容放在 text 欄位
+        var s = setup();
+        var result = s.controller().quickExpense("Bearer " + KEY, new HashMap<>(Map.of("text",
+            "$3.20 spent at Cantaloupe Systems (Netcard). So far this month you've spent $54.44 on Groceries.")));
+        var saved = savedRecord(s.ledger());
+        assertEquals(320L, saved.get("amountCents"));
+        assertEquals("Cantaloupe Systems", saved.get("merchant"));
+        assertEquals("Netcard", saved.get("merchantLocation"));
+        assertFalse(saved.containsKey("text"));
+        assertEquals("已記帳 $3.20 Cantaloupe Systems", result.get("message"));
+    }
+
+    @Test
+    void rawTextTakesPriorityOverText() {
+        var s = setup();
+        s.controller().quickExpense("Bearer " + KEY,
+            new HashMap<>(Map.of("rawText", COMMBANK, "text", "You paid something")));
+        assertEquals(4354L, savedRecord(s.ledger()).get("amountCents"));
+    }
+
+    @Test
     void unsupportedRawTextWithoutAmountIsRejected() {
         var s = setup();
         var error = assertThrows(ResponseStatusException.class,

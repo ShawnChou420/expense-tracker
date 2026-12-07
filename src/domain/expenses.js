@@ -1,5 +1,5 @@
 import { formatLocalDate, isDateInRange, parseLocalDate } from './date.js'
-import { sumCents } from './money.js'
+import { dollarsToCents, formatCentsInput, sumCents } from './money.js'
 
 export const EXPENSE_GROUPS = [
   {
@@ -336,6 +336,35 @@ export function getPaymentMethod(expense) {
  * @param {{ paymentMethod?: string, source?: string, frequency?: string }} expense
  * @returns {'AUTO' | 'CASH' | 'CARD' | 'BANK_TRANSFER' | 'RECURRING' | 'MANUAL'}
  */
+/**
+ * 消費詳情「更多明細」的初始值（商家／標題、金額、日期、備註）。
+ * @param {any} expense
+ * @param {string} [fallbackDate]
+ */
+export function expenseDetailDraft(expense, fallbackDate = '') {
+  return {
+    title: expense?.title || '',
+    note: expense ? getUserNote(expense) : '',
+    amount: expense ? formatCentsInput(expense.amountCents) : '',
+    date: expense?.date || fallbackDate,
+  }
+}
+
+/**
+ * 消費詳情的明細是否被改過：用來決定要不要顯示「儲存變更」。
+ * 金額以 cents 比較（40 和 40.00 視為相同），文字忽略前後空白。
+ * @param {{ title: string, note: string, amount: string, date: string }} draft
+ * @param {{ title: string, note: string, amount: string, date: string }} original
+ */
+export function isExpenseDetailChanged(draft, original) {
+  const text = (value) => String(value ?? '').trim()
+  if (text(draft.title) !== text(original.title)) return true
+  if (text(draft.note) !== text(original.note)) return true
+  if (text(draft.date) !== text(original.date)) return true
+  const amount = dollarsToCents(text(draft.amount))
+  return amount === null || amount !== dollarsToCents(text(original.amount))
+}
+
 /**
  * 能不能在「已付款」與「待付（預定）」之間切換。
  * Apple Pay 自動記帳是已經發生的實際付款，不提供改成待付；

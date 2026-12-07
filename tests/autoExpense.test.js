@@ -5,6 +5,8 @@ import {
   createCashExpense,
   createExpense,
   canChangePaymentStatus,
+  expenseDetailDraft,
+  isExpenseDetailChanged,
   getExpenseSourceKind,
   getPaymentMethod,
   getQuickCategories,
@@ -212,5 +214,31 @@ describe('Apple Pay 自動記帳的付款狀態', () => {
     // 舊資料若已經是待付，仍可改回已付款
     expect(canChangePaymentStatus({ source: 'APPLE_PAY', status: 'PLANNED' })).toBe(true)
     expect(canChangePaymentStatus(null)).toBe(false)
+  })
+})
+
+describe('消費詳情的明細修改', () => {
+  const original = expenseDetailDraft({ ...applePay, note: '' }, '2026-12-01')
+
+  it('初始值帶入商家、金額、日期與備註', () => {
+    expect(original).toMatchObject({ title: 'Coles', amount: '43.54', date: '2026-12-05' })
+    expect(expenseDetailDraft(null, '2026-12-01')).toEqual({
+      title: '',
+      note: '',
+      amount: '',
+      date: '2026-12-01',
+    })
+  })
+
+  it('沒改或只差格式時不算修改，改了任何欄位才顯示儲存', () => {
+    expect(isExpenseDetailChanged({ ...original }, original)).toBe(false)
+    expect(isExpenseDetailChanged({ ...original, title: ' Coles ' }, original)).toBe(false)
+    expect(isExpenseDetailChanged({ ...original, amount: '43.540' }, original)).toBe(false)
+    expect(isExpenseDetailChanged({ ...original, amount: '40' }, original)).toBe(true)
+    expect(isExpenseDetailChanged({ ...original, note: '午餐' }, original)).toBe(true)
+    expect(isExpenseDetailChanged({ ...original, date: '2026-12-06' }, original)).toBe(true)
+    expect(isExpenseDetailChanged({ ...original, title: 'Woolworths' }, original)).toBe(true)
+    // 金額清空或打錯也要讓使用者看到儲存（由儲存時的驗證提示錯誤）
+    expect(isExpenseDetailChanged({ ...original, amount: '' }, original)).toBe(true)
   })
 })

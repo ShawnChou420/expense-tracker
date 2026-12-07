@@ -336,6 +336,17 @@ export function getPaymentMethod(expense) {
  * @param {{ paymentMethod?: string, source?: string, frequency?: string }} expense
  * @returns {'AUTO' | 'CASH' | 'CARD' | 'BANK_TRANSFER' | 'RECURRING' | 'MANUAL'}
  */
+/**
+ * 能不能在「已付款」與「待付（預定）」之間切換。
+ * Apple Pay 自動記帳是已經發生的實際付款，不提供改成待付；
+ * 舊資料若已經被改成待付，仍允許改回已付款。
+ * @param {{ source?: string, status?: string } | null | undefined} expense
+ */
+export function canChangePaymentStatus(expense) {
+  if (!expense) return false
+  return !(expense.source === 'APPLE_PAY' && expense.status === 'PAID')
+}
+
 export function getExpenseSourceKind(expense) {
   if (expense.source === 'APPLE_PAY') return 'AUTO'
   if (expense.frequency && expense.frequency !== 'NONE') return 'RECURRING'

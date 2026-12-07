@@ -17,6 +17,7 @@ import {
   getExpenseCategory,
   getExpenseGroup,
   getExpenseOccurrences,
+  canChangePaymentStatus,
   getExpenseSourceKind,
   getExpensesNeedingReview,
   getExpenseSummary,
@@ -426,6 +427,8 @@ async function saveExpense() {
 }
 
 async function togglePaid(occurrence) {
+  const record = expenses.value.find((item) => item.id === occurrence.sourceId)
+  if (!canChangePaymentStatus(record)) return
   showDetail.value = false
   if (authToken.value && occurrence.status !== 'PAID') {
     payingOccurrence.value = occurrence
@@ -530,6 +533,12 @@ const detailSource = computed(() =>
     : null,
 )
 const detailEditable = computed(() => detailSource.value?.frequency === 'NONE')
+/** 編輯中的那筆原始紀錄是 Apple Pay 自動記帳（已付款）時，表單不顯示付款狀態切換 */
+const formCanChangeStatus = computed(() =>
+  editingId.value
+    ? canChangePaymentStatus(expenses.value.find((record) => record.id === editingId.value))
+    : true,
+)
 const detailForm = ref({ title: '', note: '', amount: '', date: '' })
 const detailMoreOpen = ref(false)
 const detailCategoryOpen = ref(false)
@@ -1201,10 +1210,16 @@ defineExpose({ openForm, openEditor })
             <p v-if="form.frequency !== 'NONE'" class="form-hint">
               {{ t('expenses.scheduleHint') }}
             </p>
-            <p v-if="form.category !== 'INVESTMENT_LOSS'" class="field-label">
+            <p
+              v-if="form.category !== 'INVESTMENT_LOSS' && formCanChangeStatus"
+              class="field-label"
+            >
               {{ t('expenses.paymentStatus') }}
             </p>
-            <div v-if="form.category !== 'INVESTMENT_LOSS'" class="status-picker">
+            <div
+              v-if="form.category !== 'INVESTMENT_LOSS' && formCanChangeStatus"
+              class="status-picker"
+            >
               <button
                 type="button"
                 :class="{ selected: form.status === 'PAID' }"
@@ -1219,7 +1234,10 @@ defineExpose({ openForm, openEditor })
                 {{ t('expenses.planned') }}
               </button>
             </div>
-            <p v-if="form.category !== 'INVESTMENT_LOSS'" class="status-hint">
+            <p
+              v-if="form.category !== 'INVESTMENT_LOSS' && formCanChangeStatus"
+              class="status-hint"
+            >
               {{
                 form.frequency === 'NONE' ? t('expenses.plannedHint') : t('expenses.firstOnlyHint')
               }}
@@ -1430,7 +1448,11 @@ defineExpose({ openForm, openEditor })
           </template>
         </div>
         <div class="sheet-footer detail-actions">
-          <button type="button" @click="togglePaid(detailOccurrence)">
+          <button
+            v-if="canChangePaymentStatus(detailSource)"
+            type="button"
+            @click="togglePaid(detailOccurrence)"
+          >
             {{
               detailOccurrence.status === 'PAID' ? t('expenses.markUnpaid') : t('expenses.markPaid')
             }}

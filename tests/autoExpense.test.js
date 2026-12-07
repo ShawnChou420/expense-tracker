@@ -4,6 +4,7 @@ import {
   CASH_QUICK_CATEGORIES,
   createCashExpense,
   createExpense,
+  canChangePaymentStatus,
   getExpenseSourceKind,
   getPaymentMethod,
   getQuickCategories,
@@ -200,5 +201,16 @@ describe('getUserNote：手動與自動記帳的備註只放使用者自己的�
     expect(getUserNote({ source: 'MANUAL', card: 'X', note: 'Apple Pay · X' })).toBe(
       'Apple Pay · X',
     )
+  })
+})
+
+describe('Apple Pay 自動記帳的付款狀態', () => {
+  it('Apple Pay 自動記帳的已付款支出不能改成待付，其他支出照常可以切換', () => {
+    expect(canChangePaymentStatus({ source: 'APPLE_PAY', status: 'PAID' })).toBe(false)
+    expect(canChangePaymentStatus({ source: 'MANUAL', status: 'PAID' })).toBe(true)
+    expect(canChangePaymentStatus({ status: 'PLANNED' })).toBe(true)
+    // 舊資料若已經是待付，仍可改回已付款
+    expect(canChangePaymentStatus({ source: 'APPLE_PAY', status: 'PLANNED' })).toBe(true)
+    expect(canChangePaymentStatus(null)).toBe(false)
   })
 })

@@ -17,6 +17,9 @@ import {
   getExpenseCategory,
   getExpenseGroup,
   getExpenseOccurrences,
+  canChangePaymentStatus,
+  expenseDetailDraft,
+  isExpenseDetailChanged,
   getExpenseSourceKind,
   getExpensesNeedingReview,
   getExpenseSummary,
@@ -426,6 +429,8 @@ async function saveExpense() {
 }
 
 async function togglePaid(occurrence) {
+  const record = expenses.value.find((item) => item.id === occurrence.sourceId)
+  if (!canChangePaymentStatus(record)) return
   showDetail.value = false
   if (authToken.value && occurrence.status !== 'PAID') {
     payingOccurrence.value = occurrence
@@ -530,6 +535,12 @@ const detailSource = computed(() =>
     : null,
 )
 const detailEditable = computed(() => detailSource.value?.frequency === 'NONE')
+/** 編輯中的那筆原始紀錄是 Apple Pay 自動記帳（已付款）時，表單不顯示付款狀態切換 */
+const formCanChangeStatus = computed(() =>
+  editingId.value
+    ? canChangePaymentStatus(expenses.value.find((record) => record.id === editingId.value))
+    : true,
+)
 const detailForm = ref({ title: '', note: '', amount: '', date: '' })
 const detailMoreOpen = ref(false)
 const detailCategoryOpen = ref(false)
@@ -559,16 +570,23 @@ function openDetail(occurrence) {
   showForm.value = false
   detailOccurrence.value = occurrence
   const source = expenses.value.find((record) => record.id === occurrence.sourceId)
-  detailForm.value = {
-    title: source?.title || '',
-    note: source ? getUserNote(source) : '',
-    amount: source ? formatCentsInput(source.amountCents) : '',
-    date: source?.date || occurrence.date,
-  }
+  detailForm.value = expenseDetailDraft(source, occurrence.date)
   detailMoreOpen.value = false
   detailCategoryOpen.value = false
   rememberMerchant.value = false
   showDetail.value = true
+}
+/** 明細有改過才顯示「取消／儲存變更」，取代原本的付款狀態與刪除按鈕 */
+const detailDirty = computed(
+  () =>
+    detailEditable.value &&
+    isExpenseDetailChanged(
+      detailForm.value,
+      expenseDetailDraft(detailSource.value, detailOccurrence.value?.date),
+    ),
+)
+function discardDetailChanges() {
+  detailForm.value = expenseDetailDraft(detailSource.value, detailOccurrence.value?.date)
 }
 /** 修改單次支出（分類或選填明細）：更新原本那筆，保留所有中繼資料與付款日 */
 async function saveDetail(/** @type {{ group?: string, category?: string }} */ changes = {}) {
@@ -1201,10 +1219,16 @@ defineExpose({ openForm, openEditor })
             <p v-if="form.frequency !== 'NONE'" class="form-hint">
               {{ t('expenses.scheduleHint') }}
             </p>
-            <p v-if="form.category !== 'INVESTMENT_LOSS'" class="field-label">
+            <p
+              v-if="form.category !== 'INVESTMENT_LOSS' && formCanChangeStatus"
+              class="field-label"
+            >
               {{ t('expenses.paymentStatus') }}
             </p>
-            <div v-if="form.category !== 'INVESTMENT_LOSS'" class="status-picker">
+            <div
+              v-if="form.category !== 'INVESTMENT_LOSS' && formCanChangeStatus"
+              class="status-picker"
+            >
               <button
                 type="button"
                 :class="{ selected: form.status === 'PAID' }"
@@ -1219,7 +1243,10 @@ defineExpose({ openForm, openEditor })
                 {{ t('expenses.planned') }}
               </button>
             </div>
-            <p v-if="form.category !== 'INVESTMENT_LOSS'" class="status-hint">
+            <p
+              v-if="form.category !== 'INVESTMENT_LOSS' && formCanChangeStatus"
+              class="status-hint"
+            >
               {{
                 form.frequency === 'NONE' ? t('expenses.plannedHint') : t('expenses.firstOnlyHint')
               }}
@@ -1417,20 +1444,23 @@ defineExpose({ openForm, openEditor })
                   clearable
                 />
               </van-cell-group>
-              <van-button
-                class="detail-more__save"
-                type="primary"
-                block
-                round
-                native-type="submit"
-                :loading="detailSaving"
-                >{{ t('expenses.saveChanges') }}</van-button
-              >
             </form>
           </template>
         </div>
-        <div class="sheet-footer detail-actions">
-          <button type="button" @click="togglePaid(detailOccurrence)">
+        <div v-if="detailDirty" class="sheet-footer detail-actions">
+          <button type="button" :disabled="detailSaving" @click="discardDetailChanges()">
+            {{ t('common.cancel') }}
+          </button>
+          <button type="button" class="is-primary" :disabled="detailSaving" @click="saveDetail()">
+            {{ detailSaving ? t('common.saving') : t('expenses.saveChanges') }}
+          </button>
+        </div>
+        <div v-else class="sheet-footer detail-actions">
+          <button
+            v-if="canChangePaymentStatus(detailSource)"
+            type="button"
+            @click="togglePaid(detailOccurrence)"
+          >
             {{
               detailOccurrence.status === 'PAID' ? t('expenses.markUnpaid') : t('expenses.markPaid')
             }}
@@ -2362,9 +2392,6 @@ defineExpose({ openForm, openEditor })
   height: 18px;
   accent-color: var(--color-primary, #1268da);
 }
-.detail-more__save {
-  margin-top: 12px;
-}
 .detail-actions {
   display: flex;
   gap: 8px;
@@ -2383,6 +2410,15 @@ defineExpose({ openForm, openEditor })
 }
 .detail-actions .is-danger {
   color: #c25050;
+}
+.detail-actions .is-primary {
+  flex: 2;
+  border-color: var(--color-primary, #1268da);
+  background: var(--color-primary, #1268da);
+  color: #fff;
+}
+.detail-actions button:disabled {
+  opacity: 0.6;
 }
 .cash-amount {
   display: grid;

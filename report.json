@@ -1,0 +1,154 @@
+[
+  {
+    "target": "before",
+    "width": 320,
+    "horizontalOverflowPx": 0,
+    "errors": [],
+    "checks": {}
+  },
+  {
+    "target": "before",
+    "width": 375,
+    "horizontalOverflowPx": 0,
+    "errors": [],
+    "checks": {}
+  },
+  {
+    "target": "before",
+    "width": 390,
+    "horizontalOverflowPx": 0,
+    "errors": [],
+    "checks": {}
+  },
+  {
+    "target": "before",
+    "width": 430,
+    "horizontalOverflowPx": 0,
+    "errors": [],
+    "checks": {}
+  },
+  {
+    "target": "before",
+    "width": 1280,
+    "horizontalOverflowPx": 0,
+    "errors": [],
+    "checks": {}
+  },
+  {
+    "target": "after",
+    "width": 320,
+    "horizontalOverflowPx": 0,
+    "errors": [],
+    "checks": {
+      "quickEstimateDefault": true,
+      "quickEstimateTyped": true,
+      "quickEstimateReset": true,
+      "gateShown": true,
+      "wizardOverflowPx": 0,
+      "noRecordsWithoutSetup": true,
+      "previewShifts": 5,
+      "previewExcludedFlag": true,
+      "fillPreviewCount": 5,
+      "weekRecords": 5,
+      "noOverwrite": true,
+      "setupSummary": true
+    }
+  },
+  {
+    "target": "after",
+    "width": 375,
+    "horizontalOverflowPx": 0,
+    "errors": [],
+    "checks": {
+      "quickEstimateDefault": true,
+      "quickEstimateTyped": true,
+      "quickEstimateReset": true,
+      "gateShown": true,
+      "wizardOverflowPx": 0,
+      "noRecordsWithoutSetup": true,
+      "previewShifts": 5,
+      "previewExcludedFlag": true,
+      "fillPreviewCount": 5,
+      "weekRecords": 5,
+      "noOverwrite": true
+    }
+  },
+  {
+    "target": "after",
+    "width": 390,
+    "horizontalOverflowPx": 0,
+    "errors": [],
+    "checks": {
+      "quickEstimateDefault": true,
+      "quickEstimateTyped": true,
+      "quickEstimateReset": true,
+      "gateShown": true,
+      "wizardOverflowPx": 0,
+      "noRecordsWithoutSetup": true,
+      "previewShifts": 5,
+      "previewExcludedFlag": true,
+      "fillPreviewCount": 5,
+      "weekRecords": 5,
+      "noOverwrite": true,
+      "setupSummary": true,
+      "advancedOpened": true,
+      "expenseFormOpened": true,
+      "expenseAmountFirst": false,
+      "backClosesPopup": true,
+      "backStaysOnTab": true,
+      "backReturnsFinances": true,
+      "backReturnsHome": true,
+      "payslip": {
+        "error": "locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: /有薪資單？上傳後自動設定時薪/ })\n"
+      },
+      "dayEditor": {
+        "summaryFirst": true,
+        "liveHint": true,
+        "normalized": true,
+        "invalidShown": true,
+        "cancelStays": true,
+        "discardNotSaved": true,
+        "noPromptWhenClean": true,
+        "noImport": true
+      }
+    }
+  },
+  {
+    "target": "after",
+    "width": 430,
+    "horizontalOverflowPx": 0,
+    "errors": [],
+    "checks": {
+      "quickEstimateDefault": true,
+      "quickEstimateTyped": true,
+      "quickEstimateReset": true,
+      "gateShown": true,
+      "wizardOverflowPx": 0,
+      "noRecordsWithoutSetup": true,
+      "previewShifts": 5,
+      "previewExcludedFlag": true,
+      "fillPreviewCount": 5,
+      "weekRecords": 5,
+      "noOverwrite": true
+    }
+  },
+  {
+    "target": "after",
+    "width": 1280,
+    "horizontalOverflowPx": 0,
+    "errors": [],
+    "checks": {
+      "quickEstimateDefault": true,
+      "quickEstimateTyped": true,
+      "quickEstimateReset": true,
+      "gateShown": true,
+      "wizardOverflowPx": 0,
+      "noRecordsWithoutSetup": true,
+      "previewShifts": 5,
+      "previewExcludedFlag": true,
+      "fillPreviewCount": 5,
+      "weekRecords": 5,
+      "noOverwrite": true
+    }
+  }
+]

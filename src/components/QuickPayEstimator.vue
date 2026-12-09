@@ -31,8 +31,14 @@ const emit = defineEmits(['start', 'import-payslip', 'open-account', 'use-living
 const { t } = useI18n()
 // 與 QUICK_ESTIMATE_EXCLUDES 同順序的翻譯 key
 const EXCLUDE_KEYS = ['casualLoading', 'nightLoading', 'weekendHoliday', 'overtime', 'smoko', 'allowances', 'payg']
+// 稅額已另列示意，不再列為未含；有填加成時數時，夜班、週末與加班加成已用使用者的時數粗估
+const LOADING_KEYS = ['nightLoading', 'weekendHoliday', 'overtime']
 const excludesText = computed(() =>
-  joinList(QUICK_ESTIMATE_EXCLUDES.map((label, index) => (EXCLUDE_KEYS[index] ? t(`guest.excludes.${EXCLUDE_KEYS[index]}`) : label))),
+  joinList(
+    QUICK_ESTIMATE_EXCLUDES.map((label, index) => ({ label, key: EXCLUDE_KEYS[index] }))
+      .filter(({ key }) => key !== 'payg' && !(state.value.loadingHundredths > 0 && LOADING_KEYS.includes(key)))
+      .map(({ label, key }) => (key ? t(`guest.excludes.${key}`) : label)),
+  ),
 )
 
 // 輸入值在模組層級（本次開啟的記憶體），離開首頁再回來仍保留；不寫入預算或帳本

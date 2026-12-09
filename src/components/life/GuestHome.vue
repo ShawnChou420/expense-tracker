@@ -111,7 +111,6 @@ onMounted(() => {
 <template>
   <div class="guest-home">
     <section v-if="state === 'A'" class="landing" aria-labelledby="landing-title">
-      <p class="landing__brand">{{ BRAND.name }}</p>
       <h1 id="landing-title" class="landing__title">{{ t('landing.title') }}</h1>
       <p class="landing__lede">{{ t('landing.lede') }}</p>
       <div class="landing__actions">
@@ -245,12 +244,6 @@ onMounted(() => {
   padding: 22px 18px 18px;
   border-radius: var(--radius-large);
   background: var(--color-life-bg);
-}
-.landing__brand {
-  margin: 0;
-  color: var(--color-primary);
-  font-size: 14px;
-  font-weight: 800;
 }
 .landing__title {
   max-width: 18em;

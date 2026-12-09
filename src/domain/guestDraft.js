@@ -1,4 +1,10 @@
-import { QUICK_HOURS, QUICK_LIVING, QUICK_LOADING, QUICK_RATE, QUICK_RENT } from './quickEstimate.js'
+import {
+  QUICK_HOURS,
+  QUICK_LIVING,
+  QUICK_LOADING,
+  QUICK_RATE,
+  QUICK_RENT,
+} from './quickEstimate.js'
 import { normalizeJourney } from './lifeJourney.js'
 
 /**

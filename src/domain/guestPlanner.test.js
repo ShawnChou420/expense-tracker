@@ -137,13 +137,19 @@ describe('summarizePlanner：加成時數與 Super（訪客試算 v4）', () => 
   })
   it('加成時數 × 時薪 × 加成比例，計入稅前', () => {
     // 10 小時 × A$30 × 25% = A$75
-    const result = summarizePlanner({ ...base, loadingHundredths: 1000, loadingBp: 2500 }, '2026-12-06')
+    const result = summarizePlanner(
+      { ...base, loadingHundredths: 1000, loadingBp: 2500 },
+      '2026-12-06',
+    )
     expect(result.loadingCents).toBe(7_500)
     expect(result.grossCents).toBe(127_500)
     expect(result.netCents).toBe(result.grossCents - result.taxCents)
   })
   it('加成時數不超過總工時', () => {
-    const result = summarizePlanner({ ...base, hoursHundredths: 500, loadingHundredths: 4000, loadingBp: 10000 }, '2026-12-06')
+    const result = summarizePlanner(
+      { ...base, hoursHundredths: 500, loadingHundredths: 4000, loadingBp: 10000 },
+      '2026-12-06',
+    )
     // 只有 5 小時可以加成：5 × 30 × 100% = 150
     expect(result.loadingCents).toBe(15_000)
   })

@@ -61,16 +61,24 @@ describe('migrateDraft：試算加成欄位', () => {
   const raw = (planner) => ({ schemaVersion: 1, guestSessionId: 'g-1', planner })
   const base = { rateCents: 3000, hoursHundredths: 3800, rentCents: 20000, livingCents: 25000 }
   it('舊草稿沒有加成欄位：補上預設值，不丟棄試算', () => {
-    expect(migrateDraft(raw(base))?.planner).toEqual({ ...base, loadingHundredths: 0, loadingBp: 2500 })
+    expect(migrateDraft(raw(base))?.planner).toEqual({
+      ...base,
+      loadingHundredths: 0,
+      loadingBp: 2500,
+    })
   })
   it('保留合理的加成設定', () => {
-    expect(migrateDraft(raw({ ...base, loadingHundredths: 800, loadingBp: 5000 }))?.planner).toMatchObject({
+    expect(
+      migrateDraft(raw({ ...base, loadingHundredths: 800, loadingBp: 5000 }))?.planner,
+    ).toMatchObject({
       loadingHundredths: 800,
       loadingBp: 5000,
     })
   })
   it('不合理的加成比例退回預設', () => {
-    expect(migrateDraft(raw({ ...base, loadingHundredths: -5, loadingBp: 1234 }))?.planner).toMatchObject({
+    expect(
+      migrateDraft(raw({ ...base, loadingHundredths: -5, loadingBp: 1234 }))?.planner,
+    ).toMatchObject({
       loadingHundredths: 0,
       loadingBp: 2500,
     })

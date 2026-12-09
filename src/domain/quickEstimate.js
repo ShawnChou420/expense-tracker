@@ -97,13 +97,42 @@ export function quickRemainingCents(grossCents, rentCents, livingCents) {
 /**
  * 訪客首頁的下一步：
  * - 'estimate'：還沒確認費率，顯示快速試算與「開始安排我的班表」
- * - 'first-shift'：費率已確認（手動或薪資單）但還沒有任何班表，顯示「算這一班能賺多少」
+ * - 'first-shift'：費率已確認（手動或薪資單）但還沒有固定排班、也沒有任何班表，顯示「算這一班能賺多少」
+ * - 'apply-week'：費率與每週固定排班都設定好了，但還沒有任何班表：首頁會是 $0，
+ *   所以主要行動改成「預覽並套用本週班表」（使用者確認後才寫入）
  * - null：會員，或已經有班表（回到一般首頁）
  * 只看費率是否已確認（payReady），不能用包含排班完整度的 setup.ready 當門檻。
- * @param {{ isGuest: boolean, payReady: boolean, recordCount: number }} state
- * @returns {'estimate' | 'first-shift' | null}
+ * @param {{ isGuest: boolean, payReady: boolean, recordCount: number, scheduleReady?: boolean }} state
+ * @returns {'estimate' | 'first-shift' | 'apply-week' | null}
  */
-export function getGuestNextStep({ isGuest, payReady, recordCount }) {
+export function getGuestNextStep({ isGuest, payReady, recordCount, scheduleReady = false }) {
   if (!isGuest || recordCount > 0) return null
-  return payReady ? 'first-shift' : 'estimate'
+  if (!payReady) return 'estimate'
+  return scheduleReady ? 'apply-week' : 'first-shift'
+}
+
+/**
+ * 加成時數（夜班、週末、加班等）：0–70 小時，精度 0.25 小時；加成比例只提供常見選項。
+ * 只是訪客試算，不代表任何 Award 的實際規定。
+ */
+export const QUICK_LOADING = {
+  maxHundredths: 7000,
+  stepHundredths: 25,
+  defaultHundredths: 0,
+  defaultBp: 2500,
+  /** 可選的加成比例（basis points）：+25%、+50%、+100% */
+  optionsBp: [2500, 5000, 10000],
+}
+
+/**
+ * 加成時數帶來的額外稅前薪資（cents）：時薪 × 加成時數 × 加成比例。加成時數不會超過總工時。
+ * @param {number} rateCents
+ * @param {number} hoursHundredths 總工時（1/100 小時）
+ * @param {number} loadingHundredths 其中有加成的工時（1/100 小時）
+ * @param {number} loadingBp 加成比例（basis points）
+ */
+export function quickLoadingCents(rateCents, hoursHundredths, loadingHundredths, loadingBp) {
+  if (!(rateCents > 0) || !(loadingHundredths > 0) || !(loadingBp > 0)) return 0
+  const hours = Math.min(loadingHundredths, Math.max(0, hoursHundredths))
+  return Math.round((rateCents * hours * loadingBp) / 100 / 10000)
 }

@@ -10,6 +10,7 @@ import {
   parseQuickHours,
   parseQuickRate,
   quickGrossCents,
+  quickLoadingCents,
   quickRemainingCents,
 } from './quickEstimate.js'
 
@@ -126,8 +127,26 @@ describe('getGuestNextStep', () => {
   it('費率已確認、尚未設定固定排班：算這一班能賺多少', () => {
     expect(getGuestNextStep({ isGuest: true, payReady: true, recordCount: 0 })).toBe('first-shift')
   })
+  it('費率與固定排班都設定好、但還沒有班表：預覽並套用本週班表', () => {
+    expect(
+      getGuestNextStep({ isGuest: true, payReady: true, recordCount: 0, scheduleReady: true }),
+    ).toBe('apply-week')
+  })
   it('已經有班表：回到一般首頁', () => {
     expect(getGuestNextStep({ isGuest: true, payReady: true, recordCount: 1 })).toBeNull()
     expect(getGuestNextStep({ isGuest: true, payReady: false, recordCount: 2 })).toBeNull()
+  })
+})
+
+describe('quickLoadingCents', () => {
+  it('時薪 × 加成時數 × 比例', () => {
+    expect(quickLoadingCents(3000, 3800, 800, 5000)).toBe(12_000)
+  })
+  it('沒有加成時數或比例為 0', () => {
+    expect(quickLoadingCents(3000, 3800, 0, 2500)).toBe(0)
+    expect(quickLoadingCents(3000, 3800, 800, 0)).toBe(0)
+  })
+  it('加成時數超過總工時時以總工時為上限', () => {
+    expect(quickLoadingCents(2000, 100, 5000, 10000)).toBe(2_000)
   })
 })

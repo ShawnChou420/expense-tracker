@@ -79,7 +79,7 @@
     "importPayslip": "有薪資單？上傳後自動設定時薪",
     "savePrompt": "想保存每週班表與薪資？",
     "signUpFree": "免費建立帳號",
-    "temporaryWarning": "訪客模式：重新整理後資料會消失",
+    "temporaryWarning": "訪客模式：資料保存在這台裝置",
     "loginToSave": "登入保存",
     "language": "語言 / Language",
     "currencySelector": "選擇顯示貨幣",
@@ -87,7 +87,7 @@
     "hoursUnit": "小時",
     "rateAria": "A{rate}／小時",
     "hoursAria": "{hours} 小時",
-    "estimateFine": "只算時薪 × 工時，未含 {items}。僅供試算，不是法定週薪或合規判定。",
+    "estimateFine": "基本薪資＝時薪 × 工時；加成只依你填的時數與比例計算。未含 {items}。僅供試算，不是法定週薪或合規判定。",
     "minimumWageFine": "預設時薪為全國最低工資 A{rate}（{date} 起，{basis}），",
     "minimumWageBasis": "符合條件、未受 Award 或企業協議涵蓋的成年員工",
     "excludes": {
@@ -120,7 +120,26 @@
     "firstShiftCta": "算這一班能賺多少",
     "useLivingBudget": "用 {amount} 開始記帳",
     "useLivingBudgetHint": "把試算的每週生活費設為本週預算，接著記一筆實際支出。房租不會自動記帳。",
-    "livingZero": "生活費為 0 時無法啟用預算，請先輸入有效金額。"
+    "livingZero": "生活費為 0 時無法啟用預算，請先輸入有效金額。",
+    "applyWeekTitle": "設定完成，把這週的班排進去",
+    "applyWeekBody": "依你的固定排班預覽本週每天的班與薪資，確認後才會加入班表。",
+    "applyWeekCta": "預覽並套用本週班表",
+    "loading": {
+      "show": "有夜班、週末或加班？加入加成時數",
+      "hide": "收起加成時數",
+      "hours": "其中有加成的時數",
+      "rate": "加成比例",
+      "plusPercent": "+{percent}%",
+      "hint": "只依你輸入的時數與比例粗估；實際加成依你的 Award 或企業協議。"
+    },
+    "breakdown": {
+      "aria": "每週薪資明細",
+      "base": "基本薪資",
+      "loading": "加成",
+      "tax": "稅額（示意）",
+      "net": "稅後週薪（示意）",
+      "super": "雇主另付 Super（示意，不在週薪內）"
+    }
   },
   "dashboard": {
     "customize": "自訂首頁",
@@ -152,7 +171,7 @@
     "guestAccountAria": "訪客模式，登入或註冊",
     "currencyConverted": "金額依今日匯率換算為 {currency} 顯示，僅供參考；記帳與目標仍以 AUD 保存。",
     "currencyFallback": "暫時取得不到 {currency} 匯率，先以 AUD 顯示。",
-    "guestBanner": "訪客模式：資料重新整理後會消失",
+    "guestBanner": "訪客模式：資料只保存在這台裝置",
     "loginToSave": "登入保存",
     "estimate": "預估",
     "expensesDeducted": "已扣本週支出 {amount}",
@@ -1108,7 +1127,9 @@
     "guestSaveNote": "登入後可保存私人紀錄",
     "loginOrSignUp": "登入／註冊",
     "backToMore": "更多",
-    "backToFinances": "返回收支"
+    "backToFinances": "返回收支",
+    "bootRestoring": "正在恢復你的登入",
+    "firstLoadSlowMember": "伺服器正在啟動，第一次開啟最多約需 1 分鐘"
   },
   "payrollPage": {
     "title": "薪資預估",
@@ -1320,7 +1341,8 @@
     "exportTodayJson": "匯出今日單日 JSON",
     "exportWeekJson": "匯出本週 JSON",
     "exportWeekXlsx": "📊 匯出每週 XLSX (Excel 對帳單)",
-    "chooseCurrency": "選擇顯示幣別"
+    "chooseCurrency": "選擇顯示幣別",
+    "holidayLoading": "國定假日加給"
   },
   "errors": {
     "invalidEmail": "請輸入有效的 Email",
@@ -1718,7 +1740,7 @@
     "doneTitle": "工作設定完成，現在可以開始預估薪資。",
     "doneNote": "之後可以在「薪資」頁修改。",
     "continueAction": "繼續{action}",
-    "startScheduling": "開始排班",
+    "startScheduling": "預覽並套用本週班表",
     "later": "稍後再說",
     "done": "完成",
     "applyTo": "套用到",
@@ -1729,7 +1751,17 @@
     "finishTimeAria": "下班時間",
     "restoreDefault": "恢復「{name}」預設時間 {start}–{end}",
     "dayEditorNote": "這裡改的是每週固定班表；之後在班表上單獨修改某一天，不會改到這裡。",
-    "applyCount": "套用到 {count} 天"
+    "applyCount": "套用到 {count} 天",
+    "presetNames": {
+      "BAIADA_EARLY": "早班",
+      "BAIADA_MIDDLE": "中班",
+      "BAIADA_NIGHT": "晚班"
+    },
+    "shiftDay": {
+      "early": "{day}凌晨 {start} 上班 → {end} 下班，記在{day}（開始的那一天，不是前一天）。",
+      "overnight": "{day} {start} 上班 → 隔天 {end} 下班，整班記在{day}。",
+      "normal": "{day} {start} 上班 → {end} 下班。"
+    }
   },
   "finances": {
     "addIncome": "新增收入",
@@ -1923,9 +1955,9 @@
   },
   "signup": {
     "title": "建立帳號並保留資料",
-    "bodyShift": "你已經記下班表與費率。建立免費帳號，換手機或重新整理也不會不見。",
-    "bodyExpense": "你已經設好週預算並記了支出。建立免費帳號，換手機或重新整理也不會不見。",
-    "temporaryNote": "薪資設定、存款目標與旅程已保存在這台裝置；班表、支出等體驗資料只在本次開啟，重新整理會清除。",
+    "bodyShift": "你已經記下班表與費率。建立免費帳號，換手機或清除瀏覽器資料也不會不見。",
+    "bodyExpense": "你已經設好週預算並記了支出。建立免費帳號，換手機或清除瀏覽器資料也不會不見。",
+    "temporaryNote": "班表、收支、薪資設定、存款目標與旅程都保存在這台裝置；採買清單與今日待辦只在本次開啟。登入後可以選擇匯入帳號。",
     "create": "建立帳號並保留資料",
     "continueGuest": "繼續當訪客",
     "importing": "正在匯入訪客資料…",
@@ -2211,6 +2243,72 @@
       "OFFLINE": "第一次使用需要網路下載辨識模型，請連線後再試。",
       "RECEIPT_NOT_RECOGNIZED": "沒有辨識到收據內容，請在光線充足的地方重拍。",
       "DUPLICATE_EXPENSE_WARNING": "{date} 已經有一筆 {amount} 的支出，確定要再記一筆嗎？"
+    }
+  },
+  "landing": {
+    "title": "在澳洲打工，班表、薪水、花費一個地方算清楚。",
+    "lede": "輸入時薪和每週工時，馬上看到稅後週薪與每週能存多少。不需要註冊，資料先保存在這台裝置。",
+    "primary": "免費試算我的週薪",
+    "login": "已有帳號？登入",
+    "routeAria": "使用方式",
+    "route": {
+      "shifts": {
+        "title": "記下班表",
+        "body": "早中晚班、清潔日與 Smoko 都能設定，一週可以一次排好。"
+      },
+      "pay": {
+        "title": "看每週薪水",
+        "body": "依你的費率算加成、稅額（示意）與 Super，薪資單可以拿來對照。"
+      },
+      "save": {
+        "title": "朝存款目標前進",
+        "body": "房租、生活費與支出扣完後，知道還要幾週才能買車或去旅行。"
+      }
+    },
+    "autopay": "用 iPhone 的 Apple Pay？可以設定刷卡後自動記一筆支出（需要免費帳號）。",
+    "autopayAction": "設定自動記帳",
+    "trust": "不賣資料、沒有廣告。想換手機或跨裝置使用時，再建立免費帳號同步。"
+  },
+  "privacy": {
+    "title": "隱私說明",
+    "updated": "最後更新 {date}，封閉測試版",
+    "saved": {
+      "title": "保存哪些資料",
+      "email": "Email，以及加密後的密碼（伺服器不保存密碼原文）。",
+      "ownData": "你自己輸入的班表、薪資設定、薪資入帳、支出、車資、採買清單、禁休與存款目標。",
+      "payslip": "匯入薪資單時，只保存你確認過的數字（日期、金額、費率）。PDF 檔與 PDF 密碼只在你的裝置上讀取，不會上傳。",
+      "guest": "沒有登入（訪客模式）時，班表、收支、車資、薪資設定、試算、存款目標與旅程只保存在這台裝置的瀏覽器，不會送到伺服器。清除瀏覽器資料或換裝置就會不見。",
+      "guestMemory": "訪客的採買清單、今日待辦、禁休公告與簽證天數設定只在本次開啟期間保留，重新整理就會消失。"
+    },
+    "where": {
+      "title": "存在哪裡、誰看得到",
+      "hosting": "後端放在 Render，資料庫放在 Neon，機房都在新加坡。",
+      "ownOnly": "每個帳號只能讀寫自己的資料。",
+      "developer": "開發者為了維護和備份，可以存取資料庫，但不會拿你的內容做其他用途。",
+      "noSell": "不賣、不分享資料，沒有廣告，也沒有第三方追蹤或分析工具。",
+      "fx": "匯率資料由 open.er-api.com 提供，只會送出要查詢的幣別。"
+    },
+    "session": {
+      "title": "登入狀態",
+      "remember": "登入後會記住這台裝置，30 天沒使用才需要重新登入。",
+      "shared": "用別人的手機或公用電腦時，用完請到「帳號」登出。",
+      "password": "修改密碼後，其他裝置會自動登出。"
+    },
+    "delete": {
+      "title": "刪除資料",
+      "account": "登入後打開「帳號」，在最下面的「刪除帳號」輸入密碼，就會立即永久刪除帳號和所有資料，無法復原。",
+      "backup": "開發者手動匯出的備份檔可能還有刪除前的資料，備份檔會定期輪替刪除。",
+      "guest": "訪客資料可以在首頁按「清除這台裝置的訪客資料」刪除；登入並完成匯入後，這台裝置上的訪客副本也會清除。"
+    },
+    "beta": {
+      "title": "測試版提醒",
+      "estimate": "薪資、稅額都是依你輸入的資料估算，實際以薪資單和 ATO 為準。",
+      "changes": "測試期間功能可能調整，重要資料請自己另外留存。"
+    },
+    "contact": {
+      "title": "聯絡",
+      "email": "Email：",
+      "feedback": "填寫意見回饋"
     }
   }
 }

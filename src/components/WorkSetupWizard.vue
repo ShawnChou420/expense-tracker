@@ -12,7 +12,7 @@ import {
   createShiftTemplate,
   crossesMidnight,
   describeSmoko,
-  describeShiftDay,
+  shiftDayKind,
   describeWeekPlan,
   getTemplateTimes,
   getWeekdayShift,
@@ -21,7 +21,7 @@ import {
 import { showToast } from 'vant'
 import { useI18n } from 'vue-i18n'
 import { formatHoursLabel as formatHours, joinList } from '../i18n/format.js'
-import { rateLabel } from '../i18n/labels.js'
+import { rateFlagLabels, rateLabel, shiftNameLabel } from '../i18n/labels.js'
 
 const { t } = useI18n()
 const props = defineProps({
@@ -176,7 +176,8 @@ function legacyDayTimes(profile) {
 }
 
 // ---------- Step 2：班別 ----------
-const presetChoices = [...SHIFT_PRESETS.map((preset) => ({ ...preset })), { preset: 'CUSTOM', name: t('wizard.customShift'), startTime: '', endTime: '', cleaningStartTime: null, cleaningEndTime: null }]
+// 預設班別名稱依目前語言建立（使用者之後可以改名）
+const presetChoices = [...SHIFT_PRESETS.map((preset) => ({ ...preset, name: shiftNameLabel(preset.name, preset.preset) })), { preset: 'CUSTOM', name: t('wizard.customShift'), startTime: '', endTime: '', cleaningStartTime: null, cleaningEndTime: null }]
 const hasPreset = (preset) => draft.value.shiftTemplates.some((item) => item.preset === preset)
 function togglePreset(choice) {
   if (choice.preset !== 'CUSTOM' && hasPreset(choice.preset)) {
@@ -236,7 +237,9 @@ const editorAttribution = computed(() => {
   const { days, startTime, endTime, templateId } = dayEditor.value
   if (!templateId || !days.length) return ''
   const first = WEEKDAYS.find((item) => days.includes(item.day))
-  return describeShiftDay(first.label, startTime, endTime)
+  const kind = shiftDayKind(startTime, endTime)
+  if (!kind) return ''
+  return t(`wizard.shiftDay.${kind}`, { day: t(`weekdays.${first.day}`), start: startTime, end: endTime })
 })
 const editorTitle = computed(() => {
   const days = WEEKDAYS.filter((item) => dayEditor.value.days.includes(item.day))
@@ -579,7 +582,7 @@ function goTo(step) {
               @click="openDayEditor([weekday.day])"
             >
               <span class="week__day" :class="{ 'is-on': rowShift(weekday.day) }">{{ t(`weekdaysShort.${weekday.day}`) }}</span>
-              <span class="week__shift" :class="{ 'is-rest': !rowShift(weekday.day) }">{{ rowShift(weekday.day)?.name || t('wizard.rest') }}</span>
+              <span class="week__shift" :class="{ 'is-rest': !rowShift(weekday.day) }">{{ shiftNameLabel(rowShift(weekday.day)?.name) || t('wizard.rest') }}</span>
               <span class="week__times">
                 <template v-if="rowShift(weekday.day)">
                   {{ rowShift(weekday.day).startTime }}–{{ rowShift(weekday.day).endTime }}
@@ -657,7 +660,7 @@ function goTo(step) {
               <span class="preview__date">{{ day.weekday }}<small>{{ day.date.slice(5).replace('-', '/') }}</small></span>
               <span class="preview__shift">
                 <template v-if="day.name">
-                  <strong>{{ day.name }}</strong>
+                  <strong>{{ shiftNameLabel(day.name) }}</strong>
                   <small><span class="nowrap">{{ day.time }}</span> · <span class="nowrap">{{ formatHours(day.paidMinutes) }}</span></small>
                 </template>
                 <template v-else>{{ day.leave ? t('wizard.dayOff') : t('wizard.rest') }}</template>
@@ -666,10 +669,10 @@ function goTo(step) {
             </li>
           </ul>
           <p v-if="preview.summary.rateFlags.provisional.length" class="preview__flag">
-            <van-icon name="info-o" />{{ t('payrollPage.provisionalNote', { items: joinList(preview.summary.rateFlags.provisional) }) }}
+            <van-icon name="info-o" />{{ t('payrollPage.provisionalNote', { items: joinList(rateFlagLabels(preview.summary.rateFlags.provisional)) }) }}
           </p>
           <p v-if="preview.summary.rateFlags.excluded.length" class="preview__flag preview__flag--warn">
-            <van-icon name="warning-o" />{{ t('payrollPage.excludedNote', { items: joinList(preview.summary.rateFlags.excluded) }) }}
+            <van-icon name="warning-o" />{{ t('payrollPage.excludedNote', { items: joinList(rateFlagLabels(preview.summary.rateFlags.excluded)) }) }}
           </p>
         </div>
 
@@ -734,7 +737,7 @@ function goTo(step) {
           :class="{ 'is-selected': dayEditor.templateId === template.id }"
           @click="chooseEditorTemplate(template.id)"
         >
-          {{ template.name || t('wizard.unnamed') }}
+          {{ shiftNameLabel(template.name, template.preset) || t('wizard.unnamed') }}
         </button>
       </div>
       <template v-if="dayEditor.templateId">
@@ -751,7 +754,7 @@ function goTo(step) {
         </div>
         <p v-if="editorAttribution" class="day-sheet__attribution"><van-icon name="info-o" /> {{ editorAttribution }}</p>
         <button v-if="editorTimesCustom" type="button" class="day-sheet__reset" @click="chooseEditorTemplate(dayEditor.templateId)">
-          {{ t('wizard.restoreDefault', { name: editorTemplate?.name, start: editorTemplate?.startTime, end: editorTemplate?.endTime }) }}
+          {{ t('wizard.restoreDefault', { name: shiftNameLabel(editorTemplate?.name, editorTemplate?.preset), start: editorTemplate?.startTime, end: editorTemplate?.endTime }) }}
         </button>
       </template>
       <p class="day-sheet__note">{{ t('wizard.dayEditorNote') }}</p>

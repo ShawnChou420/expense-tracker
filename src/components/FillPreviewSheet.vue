@@ -3,6 +3,7 @@
 import { useI18n } from 'vue-i18n'
 import { formatAud } from '../domain/money.js'
 import { formatHoursLabel as formatHours, joinList, weekdayShort } from '../i18n/format.js'
+import { rateFlagLabels, shiftNameLabel } from '../i18n/labels.js'
 
 defineProps({
   show: Boolean,
@@ -52,10 +53,10 @@ const paidHoursNumber = (minutes) => {
           </div>
         </div>
         <p v-if="preview.summary.rateFlags.provisional.length" class="fill__flag">
-          <van-icon name="info-o" />{{ t('payrollPage.provisionalNote', { items: joinList(preview.summary.rateFlags.provisional) }) }}
+          <van-icon name="info-o" />{{ t('payrollPage.provisionalNote', { items: joinList(rateFlagLabels(preview.summary.rateFlags.provisional)) }) }}
         </p>
         <p v-if="preview.summary.rateFlags.excluded.length" class="fill__flag fill__flag--warn">
-          <van-icon name="warning-o" />{{ t('fillPreview.excludedNote', { items: joinList(preview.summary.rateFlags.excluded) }) }}
+          <van-icon name="warning-o" />{{ t('fillPreview.excludedNote', { items: joinList(rateFlagLabels(preview.summary.rateFlags.excluded)) }) }}
         </p>
         <ul class="fill__list">
           <li v-for="record in preview.records" :key="record.workDate">
@@ -63,7 +64,7 @@ const paidHoursNumber = (minutes) => {
             <span class="fill__shift">
               <template v-if="record.shiftType === 'leave'">{{ t('fillPreview.dayOff') }}</template>
               <template v-else>
-                <strong>{{ record.shiftName || t('fillPreview.shift') }}</strong>
+                <strong>{{ shiftNameLabel(record.shiftName) || t('fillPreview.shift') }}</strong>
                 <small><span class="nowrap">{{ record.startTime }}–{{ record.endTime }}{{ record.endTime <= record.startTime ? t('payrollPage.nextDayShort') : '' }}</span> · <span class="nowrap">{{ formatHours(record.paidMinutes) }}</span></small>
               </template>
             </span>

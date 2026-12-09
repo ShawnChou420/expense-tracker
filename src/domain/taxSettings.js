@@ -38,3 +38,20 @@ export function getWhmTaxBrackets(startYear) {
   const earlier = sorted.filter((entry) => entry.startYear <= startYear)
   return (earlier.at(-1) ?? sorted[0]).brackets
 }
+
+/**
+ * Superannuation Guarantee（雇主另付的退休金提撥率），只用於訪客試算的「雇主另付 Super（示意）」。
+ * **需以 ATO 公告確認**。rateBp：basis points（1200＝12%）。Super 由雇主另外存入，不從週薪扣除。
+ * 2024-25：11.5%；2025-26 起：12%。
+ */
+export const SUPER_GUARANTEE_RATES = [
+  { startYear: 2024, rateBp: 1150 },
+  { startYear: 2025, rateBp: 1200 },
+]
+
+/** @param {number} startYear */
+export function getSuperGuaranteeBp(startYear) {
+  const sorted = [...SUPER_GUARANTEE_RATES].sort((a, b) => a.startYear - b.startYear)
+  const earlier = sorted.filter((entry) => entry.startYear <= startYear)
+  return (earlier.at(-1) ?? sorted[0]).rateBp
+}

@@ -247,6 +247,20 @@ export async function signIn(mode, email, password, code) {
 }
 
 /**
+ * 這台裝置是否保存了上次的登入（只看本機，不呼叫後端）。
+ * 沒有保存的登入時，App 可以立刻顯示訪客畫面，不必等後端喚醒。
+ * @returns {boolean}
+ */
+export function hasSavedSession() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null')
+    return Boolean(saved?.token)
+  } catch {
+    return false
+  }
+}
+
+/**
  * App 啟動時恢復上次的登入。向後端確認登入仍有效才算成功；失效就清掉。
  * @returns {Promise<boolean>}
  */

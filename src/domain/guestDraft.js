@@ -1,4 +1,4 @@
-import { QUICK_HOURS, QUICK_LIVING, QUICK_RATE, QUICK_RENT } from './quickEstimate.js'
+import { QUICK_HOURS, QUICK_LIVING, QUICK_LOADING, QUICK_RATE, QUICK_RENT } from './quickEstimate.js'
 import { normalizeJourney } from './lifeJourney.js'
 
 /**
@@ -10,7 +10,8 @@ export const GUEST_DRAFT_VERSION = 1
 const MAX_CENTS = 100_000_000
 
 /**
- * @typedef {{ rateCents: number, hoursHundredths: number, rentCents: number, livingCents: number }} PlannerInput
+ * @typedef {{ rateCents: number, hoursHundredths: number, rentCents: number, livingCents: number,
+ *   loadingHundredths: number, loadingBp: number }} PlannerInput
  * @typedef {{
  *   schemaVersion: number, guestSessionId: string, planner: PlannerInput | null, plannerTouched: boolean,
  *   savingGoal: any, weeklyBudgetCents: number | null, journey: import('./lifeJourney.js').Journey | null,
@@ -53,11 +54,20 @@ function normalizePlanner(raw) {
     !inRange(raw.livingCents, QUICK_LIVING.minCents, QUICK_LIVING.maxCents)
   )
     return null
+  // 加成時數與比例是後來加的選填欄位：舊草稿沒有或值不合理時，視為沒有加成（不丟棄整份試算）
+  const loadingHundredths = inRange(raw.loadingHundredths, 0, QUICK_LOADING.maxHundredths)
+    ? raw.loadingHundredths
+    : QUICK_LOADING.defaultHundredths
+  const loadingBp = QUICK_LOADING.optionsBp.includes(raw.loadingBp)
+    ? raw.loadingBp
+    : QUICK_LOADING.defaultBp
   return {
     rateCents: raw.rateCents,
     hoursHundredths: raw.hoursHundredths,
     rentCents: raw.rentCents,
     livingCents: raw.livingCents,
+    loadingHundredths,
+    loadingBp,
   }
 }
 

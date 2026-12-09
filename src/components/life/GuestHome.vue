@@ -2,7 +2,7 @@
 // 訪客首頁（3.0）：A＝首次訪客（Hero＋試算＋存款目標＋旅程＋Timeline Demo），
 // B＝已個人化訪客（先顯示我的計畫摘要與「已保存在這台裝置」，不再顯示首次 Hero）。
 // 全部只存在這台裝置；登入或註冊後經使用者同意匯入帳號。
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { showConfirmDialog } from 'vant'
 import QuickPayEstimator from '../QuickPayEstimator.vue'
@@ -16,13 +16,22 @@ import { projectSavingGoal, summarizePlanner } from '../../domain/guestPlanner.j
 import { getJourneyDay } from '../../domain/lifeJourney.js'
 import { formatFullDate } from '../../i18n/format.js'
 import { dashboardSettingsRepository } from '../../repositories/inMemoryDashboardSettingsRepository.js'
+import { BRAND } from '../../config/brand.js'
 
 const props = defineProps({
   state: { type: String, required: true },
   payReady: Boolean,
   today: { type: String, required: true },
 })
-const emit = defineEmits(['start', 'import-payslip', 'login', 'signup', 'use-living-budget', 'cleared'])
+const emit = defineEmits([
+  'start',
+  'import-payslip',
+  'login',
+  'signup',
+  'use-living-budget',
+  'cleared',
+  'apple-pay',
+])
 const { t } = useI18n()
 const { state: plannerInput } = useGuestEstimate()
 const draft = guestDraftStore.draft
@@ -59,6 +68,21 @@ function saveJourney(/** @type {any} */ next) {
     track('journey_configured')
   }
 }
+// Landing 的主要行動：直接捲到試算（不需要帳號），並把焦點移到第一個輸入框
+const estimatorAnchor = ref(/** @type {HTMLElement | null} */ (null))
+async function startEstimate() {
+  track('landing_cta_clicked', { target: 'estimate' })
+  await nextTick()
+  const anchor = estimatorAnchor.value
+  if (!anchor) return
+  const reduceMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  anchor.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
+  anchor.querySelector('input')?.focus({ preventScroll: true })
+}
+function setupApplePay() {
+  track('landing_cta_clicked', { target: 'apple-pay' })
+  emit('apple-pay')
+}
 function signup(/** @type {string} */ source) {
   track('signup_cta_clicked', { source, state: props.state })
   emit('signup', source)
@@ -86,14 +110,43 @@ onMounted(() => {
 
 <template>
   <div class="guest-home">
-    <section v-if="state === 'A'" class="life-hero" aria-labelledby="life-hero-title">
-      <span class="life-hero__eyebrow">My Australian Life</span>
-      <h1 id="life-hero-title">{{ t('life.hero.title') }}</h1>
-      <p>{{ t('life.hero.subtitle') }}</p>
+    <section v-if="state === 'A'" class="landing" aria-labelledby="landing-title">
+      <p class="landing__brand">{{ BRAND.name }}</p>
+      <h1 id="landing-title" class="landing__title">{{ t('landing.title') }}</h1>
+      <p class="landing__lede">{{ t('landing.lede') }}</p>
+      <div class="landing__actions">
+        <van-button type="primary" round class="landing__primary" @click="startEstimate">
+          {{ t('landing.primary') }}
+        </van-button>
+        <button type="button" class="guest-home__link" @click="emit('login')">
+          {{ t('landing.login') }}
+        </button>
+      </div>
+      <ol class="landing__route" :aria-label="t('landing.routeAria')">
+        <li>
+          <strong>{{ t('landing.route.shifts.title') }}</strong>
+          <span>{{ t('landing.route.shifts.body') }}</span>
+        </li>
+        <li>
+          <strong>{{ t('landing.route.pay.title') }}</strong>
+          <span>{{ t('landing.route.pay.body') }}</span>
+        </li>
+        <li>
+          <strong>{{ t('landing.route.save.title') }}</strong>
+          <span>{{ t('landing.route.save.body') }}</span>
+        </li>
+      </ol>
+      <p class="landing__autopay">
+        <span>{{ t('landing.autopay') }}</span>
+        <button type="button" class="guest-home__link" @click="setupApplePay">
+          {{ t('landing.autopayAction') }}
+        </button>
+      </p>
+      <p class="landing__trust">{{ t('landing.trust') }}</p>
     </section>
 
     <section v-else class="guest-plan" aria-labelledby="guest-plan-title">
-      <span class="life-hero__eyebrow">My Australian Life</span>
+      <span class="life-hero__eyebrow">{{ BRAND.theme }}</span>
       <h1 id="guest-plan-title">{{ t('life.guest.planTitle') }}</h1>
       <dl class="guest-plan__stats">
         <div>
@@ -121,6 +174,7 @@ onMounted(() => {
       </div>
     </section>
 
+    <div ref="estimatorAnchor" class="guest-home__estimator">
     <QuickPayEstimator
       in-home
       :pay-ready="payReady"
@@ -128,6 +182,7 @@ onMounted(() => {
       @start="emit('start')"
       @import-payslip="emit('import-payslip')"
     />
+    </div>
 
     <SavingGoalPlanner
       :key="goal ? 'saved' : 'new'"
@@ -180,6 +235,141 @@ onMounted(() => {
   display: grid;
   gap: 20px;
 }
+.guest-home__estimator {
+  scroll-margin-top: 12px;
+}
+/* Landing（首次訪客）：一句話說明用途、一個主要行動；路線只表示「班表 → 週薪 → 存款」的先後 */
+.landing {
+  display: grid;
+  gap: 12px;
+  padding: 22px 18px 18px;
+  border-radius: var(--radius-large);
+  background: var(--color-life-bg);
+}
+.landing__brand {
+  margin: 0;
+  color: var(--color-primary);
+  font-size: 14px;
+  font-weight: 800;
+}
+.landing__title {
+  max-width: 18em;
+  margin: 0;
+  color: var(--color-heading);
+  font-size: clamp(25px, 6.4vw, 32px);
+  font-weight: 800;
+  line-height: 1.22;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.landing__lede {
+  max-width: 34em;
+  margin: 0;
+  color: var(--color-text, var(--color-heading));
+  font-size: 15px;
+  line-height: 1.6;
+}
+.landing__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 4px;
+}
+.landing__primary {
+  min-width: 11em;
+  min-height: 46px;
+  font-weight: 700;
+}
+.landing__route {
+  display: grid;
+  gap: 14px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.landing__route li {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding-left: 26px;
+}
+/* 路線上的站點與虛線：純 CSS，不放圖片 */
+.landing__route li::before {
+  position: absolute;
+  top: 5px;
+  left: 3px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--color-accent);
+  border-radius: 50%;
+  background: var(--color-life-bg);
+  content: '';
+}
+.landing__route li:last-child::before {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+}
+.landing__route li:not(:last-child)::after {
+  position: absolute;
+  top: 19px;
+  bottom: -12px;
+  left: 8px;
+  border-left: 2px dashed color-mix(in srgb, var(--color-accent) 40%, transparent);
+  content: '';
+}
+.landing__route strong {
+  color: var(--color-heading);
+  font-size: 15px;
+}
+.landing__route span {
+  color: var(--color-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.landing__autopay {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin: 4px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-accent-soft);
+  color: var(--color-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.landing__trust {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+@media (min-width: 720px) {
+  .landing {
+    padding: 32px 32px 26px;
+  }
+  .landing__route {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .landing__route li {
+    padding-top: 24px;
+    padding-left: 0;
+  }
+  .landing__route li::before {
+    top: 0;
+    left: 0;
+  }
+  .landing__route li:not(:last-child)::after {
+    top: 6px;
+    bottom: auto;
+    left: 20px;
+    right: -10px;
+    border-top: 2px dashed color-mix(in srgb, var(--color-accent) 40%, transparent);
+    border-left: 0;
+  }
+}
 .life-hero,
 .guest-plan {
   display: grid;
@@ -192,8 +382,6 @@ onMounted(() => {
   color: var(--color-accent);
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 .life-hero h1,
 .guest-plan h1 {

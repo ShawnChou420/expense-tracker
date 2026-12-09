@@ -126,3 +126,36 @@ describe('projectSavingGoal', () => {
     expect(result.status === 'on-track' && result.weeks).toBe(2)
   })
 })
+
+describe('summarizePlanner：加成時數與 Super（訪客試算 v4）', () => {
+  const base = { rateCents: 3000, hoursHundredths: 4000, rentCents: 20_000, livingCents: 30_000 }
+  it('沒有加成欄位（舊草稿）時與原本結果相同', () => {
+    const result = summarizePlanner(base, '2026-12-06')
+    expect(result.baseCents).toBe(120_000)
+    expect(result.loadingCents).toBe(0)
+    expect(result.grossCents).toBe(120_000)
+  })
+  it('加成時數 × 時薪 × 加成比例，計入稅前', () => {
+    // 10 小時 × A$30 × 25% = A$75
+    const result = summarizePlanner({ ...base, loadingHundredths: 1000, loadingBp: 2500 }, '2026-12-06')
+    expect(result.loadingCents).toBe(7_500)
+    expect(result.grossCents).toBe(127_500)
+    expect(result.netCents).toBe(result.grossCents - result.taxCents)
+  })
+  it('加成時數不超過總工時', () => {
+    const result = summarizePlanner({ ...base, hoursHundredths: 500, loadingHundredths: 4000, loadingBp: 10000 }, '2026-12-06')
+    // 只有 5 小時可以加成：5 × 30 × 100% = 150
+    expect(result.loadingCents).toBe(15_000)
+  })
+  it('Super 依所得年度比例另計，不影響結餘', () => {
+    const withSuper = summarizePlanner(base, '2026-12-06')
+    // 2026-27 沿用 12%
+    expect(withSuper.superCents).toBe(14_400)
+    expect(withSuper.weeklyBalanceCents).toBe(withSuper.netCents - 50_000)
+    // 2024-25：11.5%
+    expect(summarizePlanner(base, '2025-03-01').superCents).toBe(13_800)
+  })
+  it('沒有收入時 Super 為 0', () => {
+    expect(summarizePlanner({ ...base, hoursHundredths: 0 }, '2026-12-06').superCents).toBe(0)
+  })
+})

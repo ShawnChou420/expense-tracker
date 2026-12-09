@@ -47,6 +47,13 @@ async function payrollView(page, name) {
   if (await view.count()) await view.click()
 }
 const tab = (page, name) => page.locator('.van-tabbar-item', { hasText: name }).click()
+// 回到全新訪客：訪客資料保存在這台裝置（LocalStorage），重新整理不會清掉，要先移除再重新載入
+async function freshGuest(page) {
+  await page.evaluate(() => {
+    for (const key of ['et.guestDraft', 'et.guestLedger']) localStorage.removeItem(key)
+  })
+  await page.reload({ waitUntil: 'networkidle' })
+}
 const toastGone = (page) =>
   page.locator('.van-toast').waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {})
 
@@ -134,6 +141,70 @@ for (const target of targets) {
     report.push({ target: target.name, width: size.width, horizontalOverflowPx: overflow, errors, checks })
     await context.close()
   }
+}
+
+// v4：英文 Landing、隱私說明、深層連結 /login，以及「重新整理後訪客資料仍在」
+{
+  const target = targets.find((item) => item.name === 'after')
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+    locale: 'en-AU',
+    timezoneId: 'Australia/Sydney',
+  })
+  const page = await context.newPage()
+  await page.clock.setFixedTime(new Date('2026-11-12T10:00:00+11:00'))
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  const checks = {}
+  const shot = (name) => page.screenshot({ path: join(outDir, `v4-${name}.png`) })
+  try {
+    await page.goto(target.url, { waitUntil: 'networkidle' })
+    await page.waitForTimeout(600)
+    checks.landingVisible = await page.locator('.landing').isVisible()
+    checks.landingEnglish = /Working in Australia/.test(await page.locator('.landing__title').innerText())
+    await shot('landing-en')
+    await page.locator('.landing').screenshot({ path: join(outDir, 'v4-landing-en-hero.png') })
+    await page.getByRole('button', { name: 'Estimate my weekly pay' }).click()
+    await page.waitForTimeout(800)
+    checks.ctaFocusesRate = await page.evaluate(() => document.activeElement?.id === 'quick-rate')
+    await page.getByRole('button', { name: /Add loadings/ }).click()
+    await page.locator('#quick-loading-hours').fill('10')
+    await page.locator('#quick-loading-hours').press('Enter')
+    await page.getByRole('radio', { name: '+50%' }).click()
+    await page.waitForTimeout(300)
+    checks.breakdownVisible = await page.locator('.quick-pay__breakdown').isVisible()
+    await page.locator('.quick-pay__card').screenshot({ path: join(outDir, 'v4-estimator-en.png') })
+
+    // 重新整理：試算仍保留（保存在這台裝置）
+    await page.reload({ waitUntil: 'networkidle' })
+    await page.waitForTimeout(600)
+    checks.estimateKeptAfterReload = await page.locator('#quick-loading-hours').isVisible()
+
+    // 隱私說明（英文，不應出現中文）
+    await page.locator('.home-header__account').click()
+    await page.locator('.auth-sheet').waitFor({ timeout: 5000 })
+    const privacyLink = page.locator('.auth-sheet').getByRole('button', { name: /Privacy/ })
+    if (await privacyLink.count()) {
+      await privacyLink.first().click()
+      await page.locator('.privacy').waitFor({ timeout: 5000 })
+      await page.waitForTimeout(400)
+      checks.privacyHasNoChinese = !/[\u4e00-\u9fff]/.test(await page.locator('.privacy').innerText())
+      await shot('privacy-en')
+    }
+
+    // 深層連結：/login 直接打開登入，不是 Not Found
+    await page.goto(`${target.url}/login`, { waitUntil: 'networkidle' })
+    await page.waitForTimeout(800)
+    checks.deepLinkLoginOpens = await page.locator('.auth-sheet').isVisible()
+    checks.deepLinkUrlReset = new URL(page.url()).pathname === '/'
+    await shot('deep-link-login')
+  } catch (error) {
+    checks.error = String(error.message || error).slice(0, 400)
+    await shot('error').catch(() => {})
+  }
+  report.push({ target: 'after-v4-en', width: 390, horizontalOverflowPx: await overflowOf(page), errors, checks })
+  await context.close()
 }
 await browser.close()
 
@@ -263,7 +334,7 @@ async function dayEditorFlow(page) {
   const times = sheet.locator('.time-text-field input')
   const prompt = page.locator('.unsaved-prompt')
   try {
-    await page.reload({ waitUntil: 'networkidle' })
+    await freshGuest(page)
     await page.waitForTimeout(600)
     await tab(page, '日曆')
     await toastGone(page)
@@ -334,8 +405,8 @@ async function payslipFlow(page) {
   const result = {}
   const shot = (name) => page.screenshot({ path: join(outDir, `payslip-${name}.png`) })
   try {
-    // 重新載入：回到全新訪客（訪客資料只在記憶體）
-    await page.reload({ waitUntil: 'networkidle' })
+    // 回到全新訪客（訪客資料保存在這台裝置，要先清掉）
+    await freshGuest(page)
     await page.waitForTimeout(600)
     await page.getByRole('button', { name: /有薪資單？上傳後自動設定時薪/ }).click()
     await page.waitForTimeout(600)

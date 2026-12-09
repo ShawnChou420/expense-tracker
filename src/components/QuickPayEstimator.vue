@@ -7,13 +7,13 @@ import {
   QUICK_ESTIMATE_EXCLUDES,
   QUICK_HOURS,
   QUICK_LIVING,
+  QUICK_LOADING,
   QUICK_RATE,
   QUICK_RENT,
   formatQuickHours,
   parseQuickHours,
   parseQuickMoney,
   parseQuickRate,
-  quickGrossCents,
 } from '../domain/quickEstimate.js'
 import { useGuestEstimate } from '../composables/useGuestEstimate.js'
 import { summarizePlanner } from '../domain/guestPlanner.js'
@@ -38,7 +38,6 @@ const excludesText = computed(() =>
 // 輸入值在模組層級（本次開啟的記憶體），離開首頁再回來仍保留；不寫入預算或帳本
 const { wage, defaults, state, reset: resetState } = useGuestEstimate()
 // 以整數保存：時薪、房租、生活費 cents，工時 1/100 小時；滑桿與輸入框共用同一個值
-const quickGrossPayCents = computed(() => quickGrossCents(state.value.rateCents, state.value.hoursHundredths))
 // 稅後示意：依所得年度的 WHM 級距（taxSettings），需以 ATO 公告確認；正式薪資仍由班表計算
 const planner = computed(() => summarizePlanner(state.value, formatLocalDate(new Date())))
 const remainingCents = computed(() => planner.value.weeklyBalanceCents)
@@ -65,7 +64,9 @@ function onRateSlide(/** @type {number} */ value) {
   rateError.value = false
 }
 function onHoursSlide(/** @type {number} */ value) {
-  state.value = { ...state.value, hoursHundredths: value }
+  const loadingHundredths = Math.min(state.value.loadingHundredths ?? 0, value)
+  state.value = { ...state.value, hoursHundredths: value, loadingHundredths }
+  loadingText.value = formatQuickHours(loadingHundredths)
   hoursText.value = formatQuickHours(value)
   hoursError.value = false
 }
@@ -73,6 +74,21 @@ function onRentSlide(/** @type {number} */ value) {
   state.value = { ...state.value, rentCents: value }
   rentText.value = formatRate(value)
   rentError.value = false
+}
+// 加成時數（選填）：夜班、週末或加班的時數與加成比例，計入稅前週薪
+const loadingOpen = ref(state.value.loadingHundredths > 0)
+const loadingText = ref(formatQuickHours(state.value.loadingHundredths ?? 0))
+const loadingError = ref(false)
+function commitLoading() {
+  const hundredths = parseQuickHours(loadingText.value)
+  loadingError.value = hundredths === null
+  if (hundredths === null) return
+  const capped = Math.min(hundredths, state.value.hoursHundredths)
+  state.value = { ...state.value, loadingHundredths: capped }
+  loadingText.value = formatQuickHours(capped)
+}
+function chooseLoadingBp(/** @type {number} */ bp) {
+  state.value = { ...state.value, loadingBp: bp }
 }
 function onLivingSlide(/** @type {number} */ value) {
   state.value = { ...state.value, livingCents: value }
@@ -104,6 +120,8 @@ function blurOnEnter(/** @type {KeyboardEvent} */ event) {
 }
 function reset() {
   resetState()
+  loadingText.value = formatQuickHours(defaults.loadingHundredths)
+  loadingError.value = false
   onRateSlide(defaults.rateCents)
   onHoursSlide(defaults.hoursHundredths)
   onRentSlide(defaults.rentCents)
@@ -114,7 +132,9 @@ const isDefault = computed(
     state.value.rateCents === defaults.rateCents &&
     state.value.hoursHundredths === defaults.hoursHundredths &&
     state.value.rentCents === defaults.rentCents &&
-    state.value.livingCents === defaults.livingCents,
+    state.value.livingCents === defaults.livingCents &&
+    state.value.loadingHundredths === defaults.loadingHundredths &&
+    state.value.loadingBp === defaults.loadingBp,
 )
 const costsAreExample = computed(
   () => state.value.rentCents === defaults.rentCents && state.value.livingCents === defaults.livingCents,
@@ -226,6 +246,51 @@ const effectiveLabel = wage.effectiveDate.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '
         <p id="quick-hours-hint" class="quick-pay__hint" :class="{ 'is-error': hoursError }">
           {{ hoursError ? t('guest.hoursError') : t('guest.hoursHint') }}
         </p>
+        <button
+          type="button"
+          class="quick-pay__link quick-pay__loading-toggle"
+          :aria-expanded="loadingOpen"
+          aria-controls="quick-loading"
+          @click="loadingOpen = !loadingOpen"
+        >
+          {{ loadingOpen ? t('guest.loading.hide') : t('guest.loading.show') }}
+        </button>
+        <div v-if="loadingOpen" id="quick-loading" class="quick-pay__loading">
+          <div class="quick-pay__row">
+            <label for="quick-loading-hours" class="quick-pay__label">{{ t('guest.loading.hours') }}</label>
+            <span class="quick-pay__value">
+              <input
+                id="quick-loading-hours"
+                v-model="loadingText"
+                class="quick-pay__input"
+                :class="{ 'is-error': loadingError }"
+                :style="{ width: `${Math.max(loadingText.length, 2) + 1}ch` }"
+                inputmode="decimal"
+                autocomplete="off"
+                enterkeyhint="done"
+                aria-describedby="quick-loading-hint"
+                @blur="commitLoading"
+                @keydown="blurOnEnter"
+              /><small>{{ t('guest.hoursUnit') }}</small>
+            </span>
+          </div>
+          <div class="quick-pay__chips" role="radiogroup" :aria-label="t('guest.loading.rate')">
+            <button
+              v-for="bp in QUICK_LOADING.optionsBp"
+              :key="bp"
+              type="button"
+              role="radio"
+              :aria-checked="state.loadingBp === bp"
+              :class="{ 'is-selected': state.loadingBp === bp }"
+              @click="chooseLoadingBp(bp)"
+            >
+              {{ t('guest.loading.plusPercent', { percent: bp / 100 }) }}
+            </button>
+          </div>
+          <p id="quick-loading-hint" class="quick-pay__hint" :class="{ 'is-error': loadingError }">
+            {{ loadingError ? t('guest.hoursError') : t('guest.loading.hint') }}
+          </p>
+        </div>
       </div>
 
       <div class="quick-pay__field">
@@ -300,9 +365,31 @@ const effectiveLabel = wage.effectiveDate.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '
 
       <div class="quick-pay__result" aria-live="polite">
         <span class="quick-pay__result-label">{{ t('guest.estimatedGross') }}</span>
-        <strong class="quick-pay__amount">{{ formatMoney(quickGrossPayCents) }}</strong>
+        <strong class="quick-pay__amount">{{ formatMoney(planner.grossCents) }}</strong>
         <button v-if="!isDefault" type="button" class="quick-pay__reset" @click="reset">{{ t('common.reset') }}</button>
       </div>
+      <dl class="quick-pay__breakdown" :aria-label="t('guest.breakdown.aria')">
+        <div>
+          <dt>{{ t('guest.breakdown.base') }}</dt>
+          <dd>{{ formatMoney(planner.baseCents) }}</dd>
+        </div>
+        <div v-if="planner.loadingCents > 0">
+          <dt>{{ t('guest.breakdown.loading') }}</dt>
+          <dd>+{{ formatMoney(planner.loadingCents) }}</dd>
+        </div>
+        <div>
+          <dt>{{ t('guest.breakdown.tax') }}</dt>
+          <dd>−{{ formatMoney(planner.taxCents) }}</dd>
+        </div>
+        <div class="quick-pay__breakdown-total">
+          <dt>{{ t('guest.breakdown.net') }}</dt>
+          <dd>{{ formatMoney(planner.netCents) }}</dd>
+        </div>
+        <div class="quick-pay__breakdown-super">
+          <dt>{{ t('guest.breakdown.super') }}</dt>
+          <dd>{{ formatMoney(planner.superCents) }}</dd>
+        </div>
+      </dl>
       <div class="quick-pay__result quick-pay__result--net" aria-live="polite">
         <span class="quick-pay__result-label">
           {{ remainingCents < 0 ? t('guest.weeklyShortfall') : t('guest.weeklyRemaining') }}
@@ -572,5 +659,73 @@ const effectiveLabel = wage.effectiveDate.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '
   color: var(--color-muted);
   font-size: 14px;
   text-align: center;
+}
+.quick-pay__loading-toggle {
+  justify-self: start;
+  padding: 0;
+  font-size: 13px;
+}
+.quick-pay__loading {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--color-background);
+}
+.quick-pay__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.quick-pay__chips button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-heading);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.quick-pay__chips button.is-selected {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-weight: 700;
+}
+.quick-pay__chips button:focus-visible,
+.quick-pay__loading-toggle:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.quick-pay__breakdown {
+  display: grid;
+  gap: 6px;
+  margin: -6px 0 0;
+  font-size: 14px;
+}
+.quick-pay__breakdown div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.quick-pay__breakdown dt {
+  color: var(--color-muted);
+}
+.quick-pay__breakdown dd {
+  margin: 0;
+  color: var(--color-heading);
+  font-variant-numeric: tabular-nums;
+}
+.quick-pay__breakdown-total {
+  padding-top: 6px;
+  border-top: 1px solid var(--color-border);
+  font-weight: 700;
+}
+.quick-pay__breakdown-super dt,
+.quick-pay__breakdown-super dd {
+  color: var(--color-muted);
+  font-size: 13px;
 }
 </style>

@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
+  GUEST_EXTRAS_VERSION,
   GUEST_LEDGER_VERSION,
   MAX_ITEMS,
+  createGuestExtras,
   createGuestLedger,
   isGuestLedgerEmpty,
+  migrateGuestExtras,
   migrateGuestLedger,
 } from './guestLedger.js'
 
@@ -46,5 +49,47 @@ describe('isGuestLedgerEmpty', () => {
   })
   it('任一類有資料就不是空的', () => {
     expect(isGuestLedgerEmpty({ ...createGuestLedger(), trips: [{ id: 't1' }] })).toBe(false)
+  })
+})
+
+describe('migrateGuestExtras', () => {
+  it('不同版本或壞資料回傳 null', () => {
+    expect(migrateGuestExtras(null)).toBeNull()
+    expect(migrateGuestExtras({ schemaVersion: 2 })).toBeNull()
+  })
+  it('保留有效的清單、禁休日、公告與集簽設定，丟棄壞項目', () => {
+    const extras = migrateGuestExtras({
+      schemaVersion: GUEST_EXTRAS_VERSION,
+      shopping: {
+        id: 'guest-1',
+        title: 'List',
+        items: [{ id: 'i1', name: 'Milk' }, { name: 'x' }],
+      },
+      blackouts: [{ date: '2026-12-24', reason: '' }, { date: 'bad' }],
+      notices: [{ id: 'n1' }, {}],
+      visa: { goal: 'SECOND' },
+    })
+    expect(extras?.shopping).toEqual({
+      id: 'guest-1',
+      title: 'List',
+      items: [{ id: 'i1', name: 'Milk' }],
+    })
+    expect(extras?.blackouts).toEqual([{ date: '2026-12-24', reason: '' }])
+    expect(extras?.notices).toEqual([{ id: 'n1' }])
+    expect(extras?.visa).toEqual({ goal: 'SECOND' })
+  })
+  it('沒有清單 ID 時不保留清單', () => {
+    expect(
+      migrateGuestExtras({ schemaVersion: GUEST_EXTRAS_VERSION, shopping: { items: [] } })
+        ?.shopping,
+    ).toBeNull()
+  })
+  it('新建的空設定', () => {
+    expect(createGuestExtras()).toMatchObject({
+      shopping: null,
+      blackouts: [],
+      notices: [],
+      visa: null,
+    })
   })
 })

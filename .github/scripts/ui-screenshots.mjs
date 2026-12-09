@@ -50,7 +50,7 @@ const tab = (page, name) => page.locator('.van-tabbar-item', { hasText: name }).
 // 回到全新訪客：訪客資料保存在這台裝置（LocalStorage），重新整理不會清掉，要先移除再重新載入
 async function freshGuest(page) {
   await page.evaluate(() => {
-    for (const key of ['et.guestDraft', 'et.guestLedger']) localStorage.removeItem(key)
+    for (const key of ['et.guestDraft', 'et.guestLedger', 'et.guestExtras']) localStorage.removeItem(key)
   })
   await page.reload({ waitUntil: 'networkidle' })
 }

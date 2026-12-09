@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { GUEST_LEDGER_KEY, createGuestLedgerStore } from '../src/services/guestLedgerStore.js'
+import { GUEST_EXTRAS_KEY, createGuestExtrasStore } from '../src/services/guestExtrasStore.js'
 
 function fakeStorage(initial = {}) {
   const data = new Map(Object.entries(initial))
@@ -37,5 +38,20 @@ describe('guestLedgerStore', () => {
     const store = createGuestLedgerStore(null)
     store.write('entries', [{ id: 'x1' }])
     expect(store.read('entries')).toEqual([{ id: 'x1' }])
+  })
+})
+
+describe('guestExtrasStore', () => {
+  it('採買清單與禁休日在重新建立後仍讀得回來，清除後消失', () => {
+    const storage = fakeStorage()
+    const store = createGuestExtrasStore(storage)
+    store.write('shopping', { id: 'guest-1', title: '', items: [{ id: 'i1', name: 'Milk' }] })
+    store.write('blackouts', [{ date: '2026-12-24', reason: '' }])
+    const reloaded = createGuestExtrasStore(storage)
+    expect(reloaded.read('shopping')?.items).toEqual([{ id: 'i1', name: 'Milk' }])
+    expect(reloaded.read('blackouts')).toEqual([{ date: '2026-12-24', reason: '' }])
+    reloaded.clear()
+    expect(reloaded.read('shopping')).toBeNull()
+    expect(storage.data.has(GUEST_EXTRAS_KEY)).toBe(false)
   })
 })

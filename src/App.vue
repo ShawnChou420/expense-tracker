@@ -31,6 +31,7 @@ import { guestConversion } from './services/guestConversion.js'
 import { track } from './services/analytics.js'
 import { isSafeReturnTab } from './domain/guestConversion.js'
 import { leaveBlackoutRepository, getGuestLeaveBlackouts } from './repositories/leaveBlackoutRepository.js'
+import { clearGuestExtras } from './repositories/guestExtras.js'
 import { shoppingRepository, getGuestShoppingItems, notifyShoppingChanged } from './repositories/shoppingRepository.js'
 import { getNoticesForDate, legacyBlackoutToNotice, removeLeaveBlackout, upsertBlackoutNotice } from './domain/leaveBlackouts.js'
 import { blackoutNoticeRepository, getGuestBlackoutNotices } from './repositories/blackoutNoticeRepository.js'
@@ -444,13 +445,20 @@ async function hydrateGuestFromDraft() {
 async function clearGuestLocalData() {
   guestDraftStore.clear()
   clearGuestLedger()
+  clearGuestExtras()
   workPersistence.clearGuestRecords()
-  if (!authToken.value) records.value = []
+  if (!authToken.value) {
+    records.value = []
+    leaveBlackouts.value = []
+    blackoutNotices.value = []
+    visaJourney.value = null
+  }
   resetGuestDashboardSettings()
   resetGuestWorkSetup()
   guestRates = { baseRate: 0, ppeAllowance: 0, withholdingTaxRate: 0, confirmedLoadingRates: {} }
   await restoreGuestSettings()
   notifyLedgerChanged()
+  notifyShoppingChanged()
   showToast(t('life.guest.cleared'))
 }
 // 登入後訪客草稿已處理完（全部匯入，或沒有需要匯入的項目）：旅程設定移到該帳號在這台裝置的設定，再清除草稿
@@ -460,6 +468,7 @@ function finishGuestDraft() {
   guestDraftStore.clear()
   // 班表與收支已匯入帳號：清除這台裝置保存的訪客副本（不影響畫面上的會員資料）
   clearGuestLedger()
+  clearGuestExtras()
   workPersistence.clearGuestRecords()
   // 設定已在帳號裡：登出後回到全新訪客，不在這台裝置留下上一位使用者的費率與目標
   resetGuestDashboardSettings()

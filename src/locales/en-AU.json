@@ -1123,7 +1123,7 @@
     "loggedIn": "Logged in",
     "guestMode": "Guest mode",
     "guestTrial": "Guest preview",
-    "guestShoppingNote": "The list isn't saved and disappears on refresh",
+    "guestShoppingNote": "Saved on this device — log in to import it to your account",
     "guestSaveNote": "Log in to keep your private records",
     "loginOrSignUp": "Log in / Sign up",
     "backToMore": "More",
@@ -1957,7 +1957,7 @@
     "title": "Create an account to keep your data",
     "bodyShift": "You’ve added shifts and rates. Create a free account so they’re not lost if you change phones or clear your browser.",
     "bodyExpense": "You’ve set a weekly budget and logged spending. Create a free account so it’s not lost if you change phones or clear your browser.",
-    "temporaryNote": "Your roster, income and spending, pay setup, savings goal and journey are saved on this device; the shopping list and today’s to-dos last only until you close the app. After logging in you can choose to import them.",
+    "temporaryNote": "Your roster, income and spending, pay setup, savings goal, journey and shopping list are saved on this device; today’s to-dos last only until you close the app. After logging in you can choose to import them.",
     "create": "Create account and keep data",
     "continueGuest": "Continue as guest",
     "importing": "Importing your guest data…",
@@ -2281,8 +2281,8 @@
       "email": "Your email and an encrypted password (the server never stores your password in plain text).",
       "ownData": "The roster, pay setup, pay deposits, expenses, ride fares, shopping lists, leave blackouts and savings goals you enter.",
       "payslip": "When you import a payslip, only the figures you confirm (dates, amounts, rates) are saved. The PDF and its password are read on your device and never uploaded.",
-      "guest": "When you’re not logged in (guest mode), your roster, income and spending, ride fares, pay setup, estimates, savings goal and journey are saved only in this device’s browser and never sent to the server. Clearing browser data or switching devices removes them.",
-      "guestMemory": "A guest’s shopping list, today’s to-dos, blackout notices and visa day settings last only while the app is open and disappear on refresh."
+      "guest": "When you’re not logged in (guest mode), your roster, income and spending, ride fares, pay setup, estimates, savings goal, journey, shopping list, blackouts and visa settings are saved only in this device’s browser and never sent to the server. Clearing browser data or switching devices removes them.",
+      "guestMemory": "A guest’s to-dos and mood notes for today last only while the app is open and disappear on refresh."
     },
     "where": {
       "title": "Where it’s stored and who can see it",

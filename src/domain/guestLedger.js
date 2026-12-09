@@ -70,3 +70,64 @@ export function isGuestLedgerEmpty(ledger) {
   if (!ledger) return true
   return GUEST_LEDGER_KINDS.every((kind) => ledger[kind].length === 0)
 }
+
+/**
+ * 訪客的其他設定（採買清單、禁休日、禁休公告、集簽設定）在這台裝置的保存格式。
+ * 讀寫在 src/services/guestExtrasStore.js；規則同上：只放訪客自己輸入的內容，壞資料丟棄。
+ */
+export const GUEST_EXTRAS_VERSION = 1
+
+/**
+ * @typedef {{ schemaVersion: number, shopping: { id: string, title: string, items: any[] } | null,
+ *   blackouts: any[], notices: any[], visa: Record<string, any> | null, updatedAt: string | null }} GuestExtras
+ */
+
+/** @returns {GuestExtras} */
+export function createGuestExtras() {
+  return {
+    schemaVersion: GUEST_EXTRAS_VERSION,
+    shopping: null,
+    blackouts: [],
+    notices: [],
+    visa: null,
+    updatedAt: null,
+  }
+}
+
+const plainObject = (/** @type {unknown} */ value) =>
+  value && typeof value === 'object' && !Array.isArray(value)
+    ? /** @type {Record<string, any>} */ (JSON.parse(JSON.stringify(value)))
+    : null
+
+/** @param {unknown} list @param {(item: any) => boolean} valid */
+const objectList = (list, valid) =>
+  Array.isArray(list)
+    ? JSON.parse(
+        JSON.stringify(list.filter((item) => plainObject(item) && valid(item)).slice(-MAX_ITEMS)),
+      )
+    : []
+
+/**
+ * @param {any} raw
+ * @returns {GuestExtras | null}
+ */
+export function migrateGuestExtras(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  if (raw.schemaVersion !== GUEST_EXTRAS_VERSION) return null
+  const shopping = plainObject(raw.shopping)
+  return {
+    schemaVersion: GUEST_EXTRAS_VERSION,
+    shopping:
+      shopping && typeof shopping.id === 'string' && shopping.id
+        ? {
+            id: shopping.id,
+            title: typeof shopping.title === 'string' ? shopping.title : '',
+            items: objectList(shopping.items, (item) => typeof item.id === 'string' && item.id),
+          }
+        : null,
+    blackouts: objectList(raw.blackouts, (item) => /^\d{4}-\d{2}-\d{2}$/.test(String(item.date))),
+    notices: objectList(raw.notices, (item) => typeof item.id === 'string' && item.id),
+    visa: plainObject(raw.visa),
+    updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : null,
+  }
+}

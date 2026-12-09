@@ -23,6 +23,7 @@ import {
   planFill,
   setWeekdayShifts,
   describeShiftDay,
+  shiftDayKind,
   summarizeFillPreview,
 } from './workProfile.js'
 
@@ -196,6 +197,13 @@ describe('per-weekday times', () => {
     expect(describeShiftDay('二', '00:30', '06:00')).toContain(
       '記在週二（開始的那一天，不是前一天）',
     )
+  })
+
+  it('classifies the shift-day explanation for localized text', () => {
+    expect(shiftDayKind('00:30', '06:00')).toBe('early')
+    expect(shiftDayKind('23:50', '06:00')).toBe('overnight')
+    expect(shiftDayKind('06:00', '15:00')).toBe('normal')
+    expect(shiftDayKind('6:00', '15:00')).toBeNull()
   })
 })
 

@@ -3,7 +3,7 @@ import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { applyAccountLocale } from './services/localePreference.js'
 import { joinList, weekdayShort } from './i18n/format.js'
-import { incomeCategoryLabel, leaveTypeLabel, leaveTypeShortLabel } from './i18n/labels.js'
+import { incomeCategoryLabel, leaveTypeLabel, leaveTypeShortLabel, rateFlagLabels, shiftNameLabel } from './i18n/labels.js'
 import * as XLSX from 'xlsx'
 import TripTracker from './components/TripTracker.vue'
 import ExpenseTracker from './components/ExpenseTracker.vue'
@@ -18,11 +18,12 @@ import { useQuickEntryWizard } from './composables/useQuickEntryWizard.js'
 import PrivacyPage from './components/PrivacyPage.vue'
 import { accountRepository } from './repositories/accountRepository.js'
 import { ensureBackGuard, registerPageBack } from './services/backNavigation.js'
-import { authEmail, authToken, signOut, clearSession, apiRequest, restoreSavedSession, waitForBackendReady, sessionExpired, reportEvent, isSuperAdmin } from './services/authSession.js'
+import { authEmail, authToken, signOut, clearSession, apiRequest, restoreSavedSession, waitForBackendReady, sessionExpired, reportEvent, isSuperAdmin, hasSavedSession, wakeServer } from './services/authSession.js'
+import { BRAND, DEEP_LINKS } from './config/brand.js'
 import { startPerfPhase } from './services/perfTrace.js'
 import { useHomeWidgetSync } from './services/widgetBridge.js'
 import { useWorkRecordsPersistence } from './composables/useWorkRecordsPersistence.js'
-import { getGuestLedgerSnapshot, notifyLedgerChanged, passengerRepository, tripRepository, expenseRepository, salaryDepositRepository, financialEntryRepository } from './repositories/appRepositories.js'
+import { clearGuestLedger, getGuestLedgerSnapshot, notifyLedgerChanged, passengerRepository, tripRepository, expenseRepository, salaryDepositRepository, financialEntryRepository } from './repositories/appRepositories.js'
 import { dashboardSettingsRepository, getGuestDashboardSettings, resetGuestDashboardSettings } from './repositories/inMemoryDashboardSettingsRepository.js'
 import { guestDraftStore } from './services/guestDraftStore.js'
 import { memberJourneyStore } from './services/lifeJourneyStore.js'
@@ -30,6 +31,7 @@ import { guestConversion } from './services/guestConversion.js'
 import { track } from './services/analytics.js'
 import { isSafeReturnTab } from './domain/guestConversion.js'
 import { leaveBlackoutRepository, getGuestLeaveBlackouts } from './repositories/leaveBlackoutRepository.js'
+import { clearGuestExtras } from './repositories/guestExtras.js'
 import { shoppingRepository, getGuestShoppingItems, notifyShoppingChanged } from './repositories/shoppingRepository.js'
 import { getNoticesForDate, legacyBlackoutToNotice, removeLeaveBlackout, upsertBlackoutNotice } from './domain/leaveBlackouts.js'
 import { blackoutNoticeRepository, getGuestBlackoutNotices } from './repositories/blackoutNoticeRepository.js'
@@ -178,11 +180,31 @@ const fetchExchangeRates = async () => {
   }
 }
 
-// 開啟時先顯示載入畫面：等後端與資料庫醒來、確認登入後才顯示內容，避免畫面一開就跳出連線或登入錯誤
+// 開啟時：
+// - 這台裝置沒有保存的登入（訪客）：立刻顯示訪客畫面，後端在背景喚醒，不等後端（免費方案喚醒可能要 1 分鐘）
+// - 有保存的登入：先等後端與資料庫醒來、確認登入後才顯示內容，避免畫面一開就跳出連線或登入錯誤
 const appReady = ref(false)
 const bootSlow = ref(false)
+const bootMember = hasSavedSession()
+// 深層連結（/login、/signup）：畫面準備好後打開對應的登入／註冊，再把網址改回 /
+const bootDeepLink = DEEP_LINKS[/** @type {keyof typeof DEEP_LINKS} */ (window.location.pathname.replace(/\/+$/, ''))] ?? null
+function openBootDeepLink() {
+  if (window.location.pathname !== '/') window.history.replaceState(window.history.state, '', '/' + window.location.search + window.location.hash)
+  if (!bootDeepLink || authToken.value) return
+  authPanelMode.value = bootDeepLink
+  authPanelOpen.value = true
+}
 onMounted(async () => {
   fetchExchangeRates()
+  if (!bootMember) {
+    wakeServer()
+    // 訪客：這台裝置保存的試算、費率、班表與收支，重新整理後不需重設
+    await hydrateGuestFromDraft().catch(() => {})
+    await workPersistence.restoreGuestRecords().catch(() => {})
+    appReady.value = true
+    openBootDeepLink()
+    return
+  }
   const slowTimer = setTimeout(() => (bootSlow.value = true), 8000)
   try {
     await waitForBackendReady()
@@ -194,12 +216,16 @@ onMounted(async () => {
   } catch (error) {
     console.error(error)
   } finally {
-    // 3.0：訪客在這台裝置保存過的費率與工作設定，重新整理後不需重設
-    if (!authToken.value) await hydrateGuestFromDraft().catch(() => {})
+    // 登入失效或後端連不上時回到訪客：這台裝置保存的訪客資料照常讀回
+    if (!authToken.value) {
+      await hydrateGuestFromDraft().catch(() => {})
+      await workPersistence.restoreGuestRecords().catch(() => {})
+    }
     clearTimeout(slowTimer)
     appReady.value = true
   }
   if (sessionExpired.value) showToast(t('app.sessionExpired'))
+  openBootDeepLink()
 })
 
 const onCurrencyConfirm = ({ selectedOptions }) => {
@@ -415,14 +441,24 @@ async function hydrateGuestFromDraft() {
   }
   await restoreGuestSettings()
 }
-// 首頁「清除這台裝置的訪客資料」：清掉本機草稿與記憶體裡的訪客設定（班表、支出等體驗資料不在草稿裡，維持原本行為）
+// 首頁「清除這台裝置的訪客資料」：清掉本機草稿、訪客設定，以及這台裝置保存的訪客班表與收支
 async function clearGuestLocalData() {
   guestDraftStore.clear()
+  clearGuestLedger()
+  clearGuestExtras()
+  workPersistence.clearGuestRecords()
+  if (!authToken.value) {
+    records.value = []
+    leaveBlackouts.value = []
+    blackoutNotices.value = []
+    visaJourney.value = null
+  }
   resetGuestDashboardSettings()
   resetGuestWorkSetup()
   guestRates = { baseRate: 0, ppeAllowance: 0, withholdingTaxRate: 0, confirmedLoadingRates: {} }
   await restoreGuestSettings()
   notifyLedgerChanged()
+  notifyShoppingChanged()
   showToast(t('life.guest.cleared'))
 }
 // 登入後訪客草稿已處理完（全部匯入，或沒有需要匯入的項目）：旅程設定移到該帳號在這台裝置的設定，再清除草稿
@@ -430,6 +466,10 @@ function finishGuestDraft() {
   const journey = guestDraftStore.draft.value?.journey
   if (journey && authEmail.value && !memberJourneyStore.load(authEmail.value)) memberJourneyStore.save(authEmail.value, journey)
   guestDraftStore.clear()
+  // 班表與收支已匯入帳號：清除這台裝置保存的訪客副本（不影響畫面上的會員資料）
+  clearGuestLedger()
+  clearGuestExtras()
+  workPersistence.clearGuestRecords()
   // 設定已在帳號裡：登出後回到全新訪客，不在這台裝置留下上一位使用者的費率與目標
   resetGuestDashboardSettings()
   resetGuestWorkSetup()
@@ -1163,6 +1203,13 @@ function continuePendingAction(action) {
   workSetup.wizard.value = { ...workSetup.wizard.value, show: false }
   workSetup.pendingAction.value = null
   if (!action) {
+    // 設定完成但本週還沒有班表：直接預覽本週要套用的班（確認後才寫入），首頁不會停在 $0
+    const week = getWeekRange(getTodayDate())
+    const hasWeekRecords = week && records.value.some((record) => record.workDate >= week.start && record.workDate <= week.end)
+    if (week && !hasWeekRecords) {
+      handleQuickAction('fill-week')
+      return
+    }
     activeTab.value = 'payroll'
     return
   }
@@ -1353,7 +1400,7 @@ watch(() => workSetup.profile.value, () => {
 const setupState = workSetup.setup
 // 班表段的設定摘要：最多列兩個班別名稱
 const setupShiftNames = computed(() => {
-  const names = workSetup.profile.value.shiftTemplates.map((template) => template.name).filter(Boolean)
+  const names = workSetup.profile.value.shiftTemplates.map((template) => shiftNameLabel(template.name, template.preset)).filter(Boolean)
   return names.length > 2 ? t('payrollPage.moreShifts', { names: joinList(names.slice(0, 2)), count: names.length }) : joinList(names)
 })
 
@@ -1927,9 +1974,11 @@ const markDesignatedWorkDate = ({ date, marked }) => {
 <template>
   <div v-if="!appReady" class="boot-splash" role="status" aria-live="polite">
     <span class="boot-splash__mark" aria-hidden="true"><van-icon name="balance-o" /></span>
+    <strong class="boot-splash__brand">{{ BRAND.name }}</strong>
     <van-loading size="28" color="var(--color-primary, #1989fa)" />
+    <p class="boot-splash__step">{{ t('app.bootRestoring') }}</p>
     <span class="visually-hidden">{{ t('app.loading') }}</span>
-    <p class="boot-splash__hint" :class="{ 'boot-splash__hint--show': bootSlow }">{{ t('app.firstLoadSlow') }}</p>
+    <p class="boot-splash__hint" :class="{ 'boot-splash__hint--show': bootSlow }">{{ t('app.firstLoadSlowMember') }}</p>
   </div>
   <div v-else class="page">
     <div v-if="activeTab !== 'dashboard'" class="account-shell">
@@ -2005,6 +2054,7 @@ const markDesignatedWorkDate = ({ date, marked }) => {
       @guest-cleared="clearGuestLocalData"
       @import-payslip="payslipImportOpen = true"
       @work-setup="openWorkSetup($event)"
+      @enable-apple-pay="openApplePaySetup"
     />
     <PayslipImport
       v-model:show="payslipImportOpen"
@@ -2198,7 +2248,7 @@ const markDesignatedWorkDate = ({ date, marked }) => {
       </div>
       <div v-if="dayMoreOpen" id="day-inline-more" class="day-inline__more">
         <div class="calendar-day-actions__buttons">
-              <van-button v-if="selectedRecord?.shiftType === 'leave'" block plain type="primary" @click="restoreSelectedDateShift">{{ selectedDateHasDefaultShift ? t('payrollPage.restoreShift', { name: selectedPlannedShift.name }) : t('payrollPage.setWorkTime') }}</van-button>
+              <van-button v-if="selectedRecord?.shiftType === 'leave'" block plain type="primary" @click="restoreSelectedDateShift">{{ selectedDateHasDefaultShift ? t('payrollPage.restoreShift', { name: shiftNameLabel(selectedPlannedShift.name) }) : t('payrollPage.setWorkTime') }}</van-button>
               <van-button v-else block plain type="danger" @click="openFromDaySheet(() => (batchLeaveOpen = true))">{{ t('payrollPage.leaveEllipsis') }}</van-button>
               <van-button v-if="selectedRecord?.replacedWork" block plain type="primary" @click="restoreReplacedWork">{{ t('payrollPage.restoreOriginal', { start: selectedRecord.replacedWork.startTime, end: selectedRecord.replacedWork.endTime }) }}</van-button>
               <van-button v-if="canToggleCleaning" block plain type="success" @click="toggleSelectedDateCleaning">{{ selectedDayIsCleaning ? t('payrollPage.unsetCleaning') : t('payrollPage.setCleaning') }}</van-button>
@@ -2394,7 +2444,7 @@ const markDesignatedWorkDate = ({ date, marked }) => {
                     :class="{ 'is-selected': selectedShiftTemplate?.id === template.id }"
                     @click="applyShiftTemplate(template)"
                   >
-                    {{ template.name }}
+                    {{ shiftNameLabel(template.name, template.preset) }}
                     <small>{{ getTemplateTimes(template, isCleaningDay).startTime }}</small>
                   </button>
                 </div>
@@ -2474,10 +2524,10 @@ const markDesignatedWorkDate = ({ date, marked }) => {
         <div class="section" v-else-if="daySheetMode === 'edit' && workSummary && shiftType !== 'leave'">
           <h2>{{ t('payrollPage.dayPayEstimate') }} ({{ currentCurrency }})</h2>
           <p v-if="todayRateFlags.provisional.length" class="rate-flag">
-            <van-icon name="info-o" aria-hidden="true" />{{ t('payrollPage.provisionalNote', { items: joinList(todayRateFlags.provisional) }) }}
+            <van-icon name="info-o" aria-hidden="true" />{{ t('payrollPage.provisionalNote', { items: joinList(rateFlagLabels(todayRateFlags.provisional)) }) }}
           </p>
           <p v-if="todayRateFlags.excluded.length" class="rate-flag rate-flag--warn">
-            <van-icon name="warning-o" aria-hidden="true" />{{ t('payrollPage.excludedNote', { items: joinList(todayRateFlags.excluded) }) }}
+            <van-icon name="warning-o" aria-hidden="true" />{{ t('payrollPage.excludedNote', { items: joinList(rateFlagLabels(todayRateFlags.excluded)) }) }}
           </p>
           <van-cell-group inset style="margin-bottom: 12px;">
             <van-cell :title="t('payrollPage.paidHours')" :value="t('payrollPage.hoursValue', { hours: formatHours(workSummary.paidMinutes) })" value-class="highlight-blue" />
@@ -2544,7 +2594,7 @@ const markDesignatedWorkDate = ({ date, marked }) => {
           <van-icon name="info-o" aria-hidden="true" />{{ t('payrollPage.provisionalShort') }}
         </p>
         <p v-if="weeklyPaySummary.rateFlags.excluded.length" class="rate-flag rate-flag--warn">
-          <van-icon name="warning-o" aria-hidden="true" />{{ t('payrollPage.excludedNote', { items: joinList(weeklyPaySummary.rateFlags.excluded) }) }}
+          <van-icon name="warning-o" aria-hidden="true" />{{ t('payrollPage.excludedNote', { items: joinList(rateFlagLabels(weeklyPaySummary.rateFlags.excluded)) }) }}
         </p>
         <div class="section-card weekly-summary-card">
           <div class="weekly-summary__row">
@@ -2727,6 +2777,8 @@ const markDesignatedWorkDate = ({ date, marked }) => {
 .boot-splash__mark { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 20px; background: var(--color-primary, #1989fa); color: #fff; font-size: 34px; box-shadow: 0 8px 24px rgb(25 137 250 / 0.25); }
 .boot-splash__hint { min-height: 1.4em; margin: 0; color: var(--color-muted, #969799); font-size: 13px; opacity: 0; transition: opacity 0.4s; }
 .boot-splash__hint--show { opacity: 1; }
+.boot-splash__brand { margin-top: -6px; color: var(--color-heading); font-size: 17px; font-weight: 800; letter-spacing: 0.01em; }
+.boot-splash__step { margin: -6px 0 0; color: var(--color-muted, #969799); font-size: 13px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .page { min-height: 100vh; background: var(--color-background); }
 .account-shell { max-width: 820px; margin-inline: auto; padding: calc(10px + env(safe-area-inset-top, 0px)) max(var(--page-inset), env(safe-area-inset-right, 0px)) 0 max(var(--page-inset), env(safe-area-inset-left, 0px)); }

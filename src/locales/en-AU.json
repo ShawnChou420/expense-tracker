@@ -79,7 +79,7 @@
     "importPayslip": "Have a payslip? Upload it to set up your pay rates.",
     "savePrompt": "Want to save your shifts and pay?",
     "signUpFree": "Create a free account",
-    "temporaryWarning": "Guest mode: your data may be lost when you refresh.",
+    "temporaryWarning": "Guest mode: your data is saved on this device",
     "loginToSave": "Sign in to save",
     "language": "Language",
     "currencySelector": "Choose display currency",
@@ -87,7 +87,7 @@
     "hoursUnit": "hrs",
     "rateAria": "A{rate} per hour",
     "hoursAria": "{hours} hours",
-    "estimateFine": "Hourly rate × hours only — excludes {items}. An estimate, not a legal weekly wage or compliance check.",
+    "estimateFine": "Base pay = hourly rate × hours; loadings only use the hours and rate you enter. Excludes {items}. An estimate, not a legal weekly wage or compliance check.",
     "minimumWageFine": "The default rate is the national minimum wage of A{rate} (from {date}, {basis}), ",
     "minimumWageBasis": "eligible adult employees not covered by an award or enterprise agreement",
     "excludes": {
@@ -120,7 +120,26 @@
     "firstShiftCta": "Work out a shift",
     "useLivingBudget": "Start tracking with {amount}",
     "useLivingBudgetHint": "Sets this weekly living cost as your weekly budget, then lets you log a real expense. Rent isn't recorded automatically.",
-    "livingZero": "A living-cost budget of 0 can't be turned on. Enter an amount first."
+    "livingZero": "A living-cost budget of 0 can't be turned on. Enter an amount first.",
+    "applyWeekTitle": "Setup done — add this week to your roster",
+    "applyWeekBody": "Preview each day’s shift and pay from your weekly pattern. Nothing is added until you confirm.",
+    "applyWeekCta": "Preview and add this week",
+    "loading": {
+      "show": "Night, weekend or overtime hours? Add loadings",
+      "hide": "Hide loadings",
+      "hours": "Hours with a loading",
+      "rate": "Loading",
+      "plusPercent": "+{percent}%",
+      "hint": "A rough estimate from the hours and loading you enter; actual loadings depend on your award or agreement."
+    },
+    "breakdown": {
+      "aria": "Weekly pay breakdown",
+      "base": "Base pay",
+      "loading": "Loadings",
+      "tax": "Tax (estimate)",
+      "net": "After-tax pay (estimate)",
+      "super": "Super paid by employer (estimate, not in your pay)"
+    }
   },
   "dashboard": {
     "customize": "Customise home",
@@ -152,7 +171,7 @@
     "guestAccountAria": "Guest mode — log in or sign up",
     "currencyConverted": "Amounts are shown in {currency} at today's rate for reference only. Records and goals are still saved in AUD.",
     "currencyFallback": "Couldn't get the {currency} rate right now, so amounts are shown in AUD.",
-    "guestBanner": "Guest mode: your data disappears when you refresh",
+    "guestBanner": "Guest mode: your data is only saved on this device",
     "loginToSave": "Log in to save",
     "estimate": "Estimate",
     "expensesDeducted": "After this week's spending of {amount}",
@@ -1104,11 +1123,13 @@
     "loggedIn": "Logged in",
     "guestMode": "Guest mode",
     "guestTrial": "Guest preview",
-    "guestShoppingNote": "The list isn't saved and disappears on refresh",
+    "guestShoppingNote": "Saved on this device — log in to import it to your account",
     "guestSaveNote": "Log in to keep your private records",
     "loginOrSignUp": "Log in / Sign up",
     "backToMore": "More",
-    "backToFinances": "Back to Money"
+    "backToFinances": "Back to Money",
+    "bootRestoring": "Signing you back in",
+    "firstLoadSlowMember": "The server is starting up — the first open can take up to a minute"
   },
   "payrollPage": {
     "title": "Pay estimate",
@@ -1320,7 +1341,8 @@
     "exportTodayJson": "Export today as JSON",
     "exportWeekJson": "Export this week as JSON",
     "exportWeekXlsx": "📊 Export weekly XLSX (Excel statement)",
-    "chooseCurrency": "Choose display currency"
+    "chooseCurrency": "Choose display currency",
+    "holidayLoading": "Public holiday loading"
   },
   "errors": {
     "invalidEmail": "Enter a valid email address",
@@ -1718,7 +1740,7 @@
     "doneTitle": "Work setup is done — you can now estimate your pay.",
     "doneNote": "You can change this later on the Pay page.",
     "continueAction": "Continue: {action}",
-    "startScheduling": "Start rostering",
+    "startScheduling": "Preview and add this week",
     "later": "Maybe later",
     "done": "Done",
     "applyTo": "Apply to",
@@ -1729,7 +1751,17 @@
     "finishTimeAria": "Finish time",
     "restoreDefault": "Restore “{name}” default times {start}–{end}",
     "dayEditorNote": "This changes your fixed weekly roster; editing a single day on the roster later won't change it.",
-    "applyCount": "Apply to {count} days"
+    "applyCount": "Apply to {count} days",
+    "presetNames": {
+      "BAIADA_EARLY": "Early",
+      "BAIADA_MIDDLE": "Middle",
+      "BAIADA_NIGHT": "Night"
+    },
+    "shiftDay": {
+      "early": "{day} {start} start → {end} finish, counted on {day} (the day it starts, not the day before).",
+      "overnight": "{day} {start} start → {end} finish next day, counted entirely on {day}.",
+      "normal": "{day} {start} start → {end} finish."
+    }
   },
   "finances": {
     "addIncome": "Add income",
@@ -1923,9 +1955,9 @@
   },
   "signup": {
     "title": "Create an account to keep your data",
-    "bodyShift": "You've saved a shift and your pay rates. Create a free account so they're kept if you refresh or switch phones.",
-    "bodyExpense": "You've set a weekly budget and logged spending. Create a free account so they're kept if you refresh or switch phones.",
-    "temporaryNote": "Your pay setup, savings goal and journey are saved on this device. Trial shifts and expenses last only for this session and clear on refresh.",
+    "bodyShift": "You’ve added shifts and rates. Create a free account so they’re not lost if you change phones or clear your browser.",
+    "bodyExpense": "You’ve set a weekly budget and logged spending. Create a free account so it’s not lost if you change phones or clear your browser.",
+    "temporaryNote": "Your roster, income and spending, pay setup, savings goal, journey and shopping list are saved on this device; today’s to-dos last only until you close the app. After logging in you can choose to import them.",
     "create": "Create account and keep data",
     "continueGuest": "Continue as guest",
     "importing": "Importing your guest data…",
@@ -1992,7 +2024,7 @@
     "verifiedBody": "We've received your Apple Pay payment. Future payments are recorded automatically and update this week's budget.",
     "verifiedState": "Auto-tracking is working",
     "waitingTitle": "Account linked",
-    "waitingBody": "Account linked — waiting for your first Apple Pay payment. After paying, come back and tap “Check again”.",
+    "waitingBody": "Account linked. Make a small Apple Pay payment (a coffee is fine) and come back here — we’ll check automatically.",
     "waitingState": "Waiting for the first Apple Pay payment",
     "notLinkedTitle": "Account not linked yet",
     "notLinkedBody": "Finish step 2 first. Recording starts once the app confirms the link.",
@@ -2000,7 +2032,11 @@
     "sampleLabel": "Example of what a payment looks like (not added to your records)",
     "sampleMeta": "Groceries · Apple Pay",
     "backToLink": "Back to step 2",
-    "finish": "Back to expenses"
+    "finish": "Back to expenses",
+    "autoChecking": "Waiting for your first payment. We check again whenever you come back to this screen.",
+    "autoCheckStopped": "Automatic checking has stopped. After paying, tap “Check again”.",
+    "firstEntryLabel": "Your first auto-logged expense",
+    "firstEntryReview": "Check its category in Expenses"
   },
   "life": {
     "dayN": "Day {day}",
@@ -2211,6 +2247,72 @@
       "OFFLINE": "The first time needs internet to download the reading data. Connect and try again.",
       "RECEIPT_NOT_RECOGNIZED": "No receipt details were found. Retake the photo in good light.",
       "DUPLICATE_EXPENSE_WARNING": "There's already a {amount} expense on {date}. Record another one?"
+    }
+  },
+  "landing": {
+    "title": "Working in Australia? Track your shifts, pay and spending in one place.",
+    "lede": "Enter your hourly rate and weekly hours to see your after-tax pay and how much you can save each week. No sign-up needed — your data stays on this device.",
+    "primary": "Estimate my weekly pay",
+    "login": "Have an account? Log in",
+    "routeAria": "How it works",
+    "route": {
+      "shifts": {
+        "title": "Log your roster",
+        "body": "Set up early, middle and night shifts, cleaning days and smoko, then fill a whole week at once."
+      },
+      "pay": {
+        "title": "See your weekly pay",
+        "body": "Loadings, estimated tax and super from your own rates — handy for checking your payslip."
+      },
+      "save": {
+        "title": "Reach your savings goal",
+        "body": "After rent, living costs and spending, see how many weeks until that car or trip."
+      }
+    },
+    "autopay": "Use Apple Pay on iPhone? Card payments can be logged as expenses automatically (free account needed).",
+    "autopayAction": "Set up auto-logging",
+    "trust": "No ads, and your data is never sold. Create a free account when you want to sync across devices."
+  },
+  "privacy": {
+    "title": "Privacy",
+    "updated": "Last updated {date} · closed beta",
+    "saved": {
+      "title": "What we store",
+      "email": "Your email and an encrypted password (the server never stores your password in plain text).",
+      "ownData": "The roster, pay setup, pay deposits, expenses, ride fares, shopping lists, leave blackouts and savings goals you enter.",
+      "payslip": "When you import a payslip, only the figures you confirm (dates, amounts, rates) are saved. The PDF and its password are read on your device and never uploaded.",
+      "guest": "When you’re not logged in (guest mode), your roster, income and spending, ride fares, pay setup, estimates, savings goal, journey, shopping list, blackouts and visa settings are saved only in this device’s browser and never sent to the server. Clearing browser data or switching devices removes them.",
+      "guestMemory": "A guest’s to-dos and mood notes for today last only while the app is open and disappear on refresh."
+    },
+    "where": {
+      "title": "Where it’s stored and who can see it",
+      "hosting": "The backend runs on Render and the database on Neon, both in Singapore.",
+      "ownOnly": "Each account can only read and write its own data.",
+      "developer": "The developer can access the database for maintenance and backups, but never uses your content for anything else.",
+      "noSell": "Your data is never sold or shared. No ads, and no third-party tracking or analytics.",
+      "fx": "Exchange rates come from open.er-api.com; only the currency being looked up is sent."
+    },
+    "session": {
+      "title": "Staying logged in",
+      "remember": "This device stays logged in; you only need to log in again after 30 days without use.",
+      "shared": "On someone else’s phone or a shared computer, log out from “Account” when you’re done.",
+      "password": "Changing your password logs out your other devices."
+    },
+    "delete": {
+      "title": "Deleting your data",
+      "account": "Open “Account”, choose “Delete account” at the bottom and enter your password. Your account and all data are deleted immediately and permanently.",
+      "backup": "Backups the developer exported manually may still hold data from before deletion; backups are rotated and deleted regularly.",
+      "guest": "Guest data can be removed with “Clear guest data on this device” on the home screen. After you log in and import it, the guest copy on this device is cleared too."
+    },
+    "beta": {
+      "title": "Beta notes",
+      "estimate": "Pay and tax are estimates from what you enter; your payslip and the ATO are the final word.",
+      "changes": "Features may change during the beta, so keep your own copy of anything important."
+    },
+    "contact": {
+      "title": "Contact",
+      "email": "Email: ",
+      "feedback": "Send feedback"
     }
   }
 }

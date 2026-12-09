@@ -1,6 +1,6 @@
 import { ref, watch } from 'vue'
 import { getMinimumWage } from '../domain/minimumWage.js'
-import { QUICK_HOURS, QUICK_LIVING, QUICK_RENT } from '../domain/quickEstimate.js'
+import { QUICK_HOURS, QUICK_LIVING, QUICK_LOADING, QUICK_RENT } from '../domain/quickEstimate.js'
 import { formatLocalDate } from '../domain/date.js'
 import { guestDraftStore } from '../services/guestDraftStore.js'
 import { authToken } from '../services/authSession.js'
@@ -15,14 +15,19 @@ const defaults = {
   hoursHundredths: QUICK_HOURS.defaultHundredths,
   rentCents: QUICK_RENT.defaultCents,
   livingCents: QUICK_LIVING.defaultCents,
+  // 選填：其中有加成的時數與加成比例（舊草稿沒有這兩個欄位，讀回時會補上預設值）
+  loadingHundredths: QUICK_LOADING.defaultHundredths,
+  loadingBp: QUICK_LOADING.defaultBp,
 }
-const state = ref({ ...(guestDraftStore.draft.value?.planner ?? defaults) })
+const state = ref({ ...defaults, ...(guestDraftStore.draft.value?.planner ?? {}) })
 
 const isDefault = (/** @type {typeof defaults} */ value) =>
   value.rateCents === defaults.rateCents &&
   value.hoursHundredths === defaults.hoursHundredths &&
   value.rentCents === defaults.rentCents &&
-  value.livingCents === defaults.livingCents
+  value.livingCents === defaults.livingCents &&
+  value.loadingHundredths === defaults.loadingHundredths &&
+  value.loadingBp === defaults.loadingBp
 
 watch(
   state,

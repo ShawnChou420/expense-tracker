@@ -362,6 +362,23 @@ export function setWeekdayShifts(
 }
 
 /**
+ * 這班記在哪一天的說明類型（畫面依語言組成文字）：
+ * - 'early'：凌晨（05:00 前）開始，記在開始的那一天，不是前一天
+ * - 'overnight'：跨午夜，整班記在開始的那一天
+ * - 'normal'：同一天上下班
+ * 時間格式不正確時回傳 null。
+ * @param {string} startTime
+ * @param {string} endTime
+ * @returns {'early' | 'overnight' | 'normal' | null}
+ */
+export function shiftDayKind(startTime, endTime) {
+  if (!TIME.test(startTime) || !TIME.test(endTime)) return null
+  if (startTime < '05:00') return 'early'
+  if (endTime <= startTime) return 'overnight'
+  return 'normal'
+}
+
+/**
  * 說明這班記在哪一天，讓使用者確認跨午夜與凌晨開始的班。
  * 規則：一班一律記在「上班開始的那一天」（薪資計算也依實際時段切分）。
  * @param {string} dayLabel 例如「二」

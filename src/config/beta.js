@@ -8,4 +8,4 @@ export const FEEDBACK_URL = ''
 export const CONTACT_EMAIL = ''
 
 /** 隱私說明最後更新日 */
-export const PRIVACY_UPDATED = '2026-11-14'
+export const PRIVACY_UPDATED = '2026-12-10'

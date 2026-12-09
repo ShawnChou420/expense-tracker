@@ -102,6 +102,7 @@ const props = defineProps({
   workplace: { type: String, default: null },
 })
 const emit = defineEmits([
+  'enable-apple-pay',
   'mark-work-date',
   'navigate',
   'open-account',
@@ -462,6 +463,7 @@ const guestNextStep = computed(() =>
   getGuestNextStep({
     isGuest: !authToken.value,
     payReady: props.setup.payReady,
+    scheduleReady: Boolean(props.setup.scheduleReady),
     recordCount: props.workRecords.length,
   }),
 )
@@ -877,6 +879,17 @@ async function saveTarget() {
         {{ t('guest.firstShiftCta') }}
       </van-button>
     </section>
+    <section
+      v-else-if="guestNextStep === 'apply-week'"
+      class="guest-next-step"
+      aria-labelledby="guest-apply-week-title"
+    >
+      <h2 id="guest-apply-week-title">{{ t('guest.applyWeekTitle') }}</h2>
+      <p>{{ t('guest.applyWeekBody') }}</p>
+      <van-button type="primary" block round icon="calendar-o" @click="emit('quick-action', 'fill-week')">
+        {{ t('guest.applyWeekCta') }}
+      </van-button>
+    </section>
     <SoftSignupPrompt
       v-if="softPromptVisible && !authToken"
       @register="softPromptRegister"
@@ -895,6 +908,7 @@ async function saveTarget() {
       @login="emit('login')"
       @signup="emit('signup', $event)"
       @cleared="emit('guest-cleared')"
+      @apple-pay="emit('enable-apple-pay')"
     />
     <template v-if="authToken && FEATURES.LIFE_DASHBOARD_ENABLED">
       <LifeJourneyCard

@@ -115,3 +115,28 @@ export function pairingOutcome(state) {
   if (state === 'FAILED') return 'failed'
   return 'unknown'
 }
+
+/** 完成步驟等待第一筆消費時，自動檢查的間隔與上限（超過上限改回手動「重新檢查」） */
+export const AUTO_CHECK_INTERVAL_MS = 6_000
+export const AUTO_CHECK_MAX_MS = 10 * 60_000
+
+/**
+ * 是否繼續自動檢查第一筆 Apple Pay 消費。
+ * @param {{ startedAt: number, now: number }} timing
+ */
+export function shouldKeepAutoChecking({ startedAt, now }) {
+  return Number.isFinite(startedAt) && now - startedAt < AUTO_CHECK_MAX_MS
+}
+
+/**
+ * 帳本裡第一筆由 Apple Pay 自動記帳的支出（依建立時間最早；同時間以日期、ID 排序）。
+ * 只讀取使用者自己的真實紀錄，用來在設定完成時讓使用者確認分類；沒有就回傳 null。
+ * @param {Array<{ id?: string, source?: string, createdAt?: string, date?: string }> | null | undefined} expenses
+ */
+export function firstAutoExpense(expenses) {
+  const auto = (expenses ?? []).filter((expense) => expense?.source === 'APPLE_PAY')
+  if (!auto.length) return null
+  const key = (/** @type {any} */ expense) =>
+    `${expense.createdAt ?? ''}|${expense.date ?? ''}|${expense.id ?? ''}`
+  return [...auto].sort((a, b) => key(a).localeCompare(key(b)))[0]
+}

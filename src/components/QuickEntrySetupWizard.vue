@@ -11,12 +11,18 @@ import { authEmail, authToken } from '../services/authSession.js'
 import { useQuickEntryWizard } from '../composables/useQuickEntryWizard.js'
 import { loadSetupProgress, saveSetupProgress } from '../services/quickEntrySetupStore.js'
 import {
+  AUTO_CHECK_INTERVAL_MS,
+  firstAutoExpense,
   isAppleMobile,
   isSetupConfirmed,
   pairingOutcome,
   pairingRunUrl,
+  shouldKeepAutoChecking,
   wizardStartStep,
 } from '../domain/quickEntry.js'
+import { expenseRepository } from '../repositories/appRepositories.js'
+import { expenseCategoryLabel } from '../i18n/labels.js'
+import { formatAud } from '../domain/money.js'
 import { QUICK_ENTRY_SHORTCUT_NAME, QUICK_ENTRY_SHORTCUT_URL } from '../config/quickEntry.js'
 
 const emit = defineEmits(['done'])
@@ -176,7 +182,69 @@ function automationDone() {
   goto(4)
 }
 
-// ---- Step 4 ----
+// ---- Step 4：等待並確認第一筆消費 ----
+// 使用者通常會離開去付款：回到這個畫面時立刻檢查，停留時每幾秒檢查一次，最多 10 分鐘
+const firstEntry = ref(/** @type {any} */ (null))
+const autoCheckStopped = ref(false)
+const waitingFirst = computed(
+  () => wizard.isOpen.value && step.value === 4 && confirmed.value && !verified.value,
+)
+let autoCheckTimer = /** @type {ReturnType<typeof setInterval> | null} */ (null)
+function stopAutoCheck() {
+  if (autoCheckTimer) clearInterval(autoCheckTimer)
+  autoCheckTimer = null
+}
+async function loadFirstEntry() {
+  try {
+    firstEntry.value = firstAutoExpense(await expenseRepository.list())
+  } catch {
+    firstEntry.value = null
+  }
+}
+async function checkFirstPayment() {
+  if (checking.value) return
+  checking.value = true
+  try {
+    await loadStatus()
+  } finally {
+    checking.value = false
+  }
+}
+watch(
+  waitingFirst,
+  (waiting) => {
+    stopAutoCheck()
+    if (!waiting) return
+    autoCheckStopped.value = false
+    const startedAt = Date.now()
+    autoCheckTimer = setInterval(() => {
+      if (!shouldKeepAutoChecking({ startedAt, now: Date.now() })) {
+        stopAutoCheck()
+        autoCheckStopped.value = true
+        return
+      }
+      if (document.visibilityState === 'visible') checkFirstPayment()
+    }, AUTO_CHECK_INTERVAL_MS)
+  },
+  { immediate: true },
+)
+function onVisibilityChange() {
+  if (document.visibilityState === 'visible' && waitingFirst.value) checkFirstPayment()
+}
+onMounted(() => document.addEventListener('visibilitychange', onVisibilityChange))
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', onVisibilityChange)
+  stopAutoCheck()
+})
+// 收到第一筆：顯示使用者自己的那一筆，讓他確認分類（不是範例）
+watch(
+  () => [verified.value, step.value, wizard.isOpen.value],
+  ([isVerified, current, open]) => {
+    if (isVerified && current === 4 && open) loadFirstEntry()
+    if (!open) firstEntry.value = null
+  },
+)
+
 function finish() {
   wizard.close()
   emit('done')
@@ -391,7 +459,20 @@ function finish() {
                   : t('quickEntryWizard.notLinkedState')
             }}</span>
           </div>
-          <div class="qe-wizard__sample" aria-hidden="true">
+          <div v-if="verified && firstEntry" class="qe-wizard__sample qe-wizard__first">
+            <small>{{ t('quickEntryWizard.firstEntryLabel') }}</small>
+            <div>
+              <span
+                ><strong>{{ firstEntry.title || firstEntry.merchant }}</strong
+                ><em>{{ expenseCategoryLabel(firstEntry.category) }} · {{ firstEntry.date }}</em></span
+              >
+              <b>−{{ formatAud(firstEntry.amountCents) }}</b>
+            </div>
+            <button type="button" class="qe-wizard__text-button" @click="finish">
+              {{ t('quickEntryWizard.firstEntryReview') }}
+            </button>
+          </div>
+          <div v-else class="qe-wizard__sample" aria-hidden="true">
             <small>{{ t('quickEntryWizard.sampleLabel') }}</small>
             <div>
               <span
@@ -403,9 +484,23 @@ function finish() {
           <button v-if="!confirmed" type="button" class="qe-wizard__text-button" @click="goto(2)">
             {{ t('quickEntryWizard.backToLink') }}
           </button>
-          <button v-else type="button" class="qe-wizard__text-button" @click="loadStatus">
-            {{ t('quickEntryWizard.recheck') }}
-          </button>
+          <template v-else-if="!verified">
+            <p class="qe-wizard__hint" role="status">
+              {{
+                autoCheckStopped
+                  ? t('quickEntryWizard.autoCheckStopped')
+                  : t('quickEntryWizard.autoChecking')
+              }}
+            </p>
+            <button
+              type="button"
+              class="qe-wizard__text-button"
+              :disabled="checking"
+              @click="checkFirstPayment"
+            >
+              {{ t('quickEntryWizard.recheck') }}
+            </button>
+          </template>
         </section>
       </main>
 
@@ -705,6 +800,10 @@ function finish() {
 }
 .qe-wizard__sample span {
   display: grid;
+}
+.qe-wizard__first {
+  border-style: solid;
+  border-color: var(--color-income, #1a9b5b);
 }
 .qe-wizard__sample em {
   color: var(--color-muted, #657588);

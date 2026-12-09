@@ -2024,7 +2024,7 @@
     "verifiedBody": "已收到你的 Apple Pay 消費，之後付款都會自動記帳並更新本週預算。",
     "verifiedState": "自動記帳運作正常",
     "waitingTitle": "帳號已連結",
-    "waitingBody": "帳號已連結，等待第一筆 Apple Pay 消費。付款後回到這裡按「重新檢查」。",
+    "waitingBody": "帳號已連結。用 Apple Pay 付一筆小額消費（例如一杯咖啡），回到這個畫面就會自動檢查。",
     "waitingState": "等待第一筆 Apple Pay 消費",
     "notLinkedTitle": "還沒完成帳號連結",
     "notLinkedBody": "需要先完成第 2 步，App 確認連結成功後才會開始記帳。",
@@ -2032,7 +2032,11 @@
     "sampleLabel": "示意：付款後會出現這樣的紀錄（不會寫入帳本）",
     "sampleMeta": "超市食品 · Apple Pay",
     "backToLink": "回到第 2 步連結帳號",
-    "finish": "返回記帳頁面"
+    "finish": "返回記帳頁面",
+    "autoChecking": "正在等待第一筆消費，回到這個畫面時會自動檢查。",
+    "autoCheckStopped": "已停止自動檢查。付款後請按「重新檢查」。",
+    "firstEntryLabel": "你的第一筆自動記帳",
+    "firstEntryReview": "到記帳頁確認分類"
   },
   "life": {
     "dayN": "Day {day}",

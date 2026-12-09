@@ -2024,7 +2024,7 @@
     "verifiedBody": "Apple Pay の支払いを受け取りました。今後の支払いも自動で記帳され、今週の予算に反映されます。",
     "verifiedState": "自動記帳は正常に動作中",
     "waitingTitle": "アカウントを連携しました",
-    "waitingBody": "アカウントを連携しました。最初の Apple Pay 支払いを待っています。支払い後にここで「再確認」を押してください。",
+    "waitingBody": "アカウントを連携しました。Apple Pay で少額の支払い（コーヒー1杯など）をして、この画面に戻ると自動で確認します。",
     "waitingState": "最初の Apple Pay 支払いを待っています",
     "notLinkedTitle": "アカウントの連携が完了していません",
     "notLinkedBody": "先にステップ 2 を完了してください。連携が確認されると記帳が始まります。",
@@ -2032,7 +2032,11 @@
     "sampleLabel": "支払い後に表示される記録のイメージ（帳簿には追加されません）",
     "sampleMeta": "食料品 · Apple Pay",
     "backToLink": "ステップ 2 に戻る",
-    "finish": "支出ページに戻る"
+    "finish": "支出ページに戻る",
+    "autoChecking": "最初の支払いを待っています。この画面に戻るたびに自動で確認します。",
+    "autoCheckStopped": "自動確認を停止しました。支払い後に「再確認」を押してください。",
+    "firstEntryLabel": "最初の自動記録",
+    "firstEntryReview": "支出画面でカテゴリを確認"
   },
   "life": {
     "dayN": "Day {day}",

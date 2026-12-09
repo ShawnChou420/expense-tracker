@@ -2024,7 +2024,7 @@
     "verifiedBody": "Apple Pay 결제를 받았어요. 앞으로의 결제도 자동으로 기록되고 이번 주 예산에 반영돼요.",
     "verifiedState": "자동 기록 정상 작동 중",
     "waitingTitle": "계정이 연결되었어요",
-    "waitingBody": "계정이 연결되었어요. 첫 Apple Pay 결제를 기다리는 중이에요. 결제 후 여기서 「다시 확인」을 눌러 주세요.",
+    "waitingBody": "계정이 연결되었어요. Apple Pay로 소액 결제(커피 한 잔 정도)를 하고 이 화면으로 돌아오면 자동으로 확인해요.",
     "waitingState": "첫 Apple Pay 결제를 기다리는 중",
     "notLinkedTitle": "아직 계정이 연결되지 않았어요",
     "notLinkedBody": "먼저 2단계를 완료해 주세요. 연결이 확인되면 기록이 시작돼요.",
@@ -2032,7 +2032,11 @@
     "sampleLabel": "결제 후 보이는 기록 예시(실제 장부에는 추가되지 않아요)",
     "sampleMeta": "장보기 · Apple Pay",
     "backToLink": "2단계로 돌아가기",
-    "finish": "지출 페이지로 돌아가기"
+    "finish": "지출 페이지로 돌아가기",
+    "autoChecking": "첫 결제를 기다리는 중이에요. 이 화면으로 돌아올 때마다 자동으로 확인해요.",
+    "autoCheckStopped": "자동 확인을 멈췄어요. 결제 후 「다시 확인」을 눌러 주세요.",
+    "firstEntryLabel": "첫 자동 기록",
+    "firstEntryReview": "지출 화면에서 분류 확인"
   },
   "life": {
     "dayN": "Day {day}",

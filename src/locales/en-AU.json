@@ -2024,7 +2024,7 @@
     "verifiedBody": "We've received your Apple Pay payment. Future payments are recorded automatically and update this week's budget.",
     "verifiedState": "Auto-tracking is working",
     "waitingTitle": "Account linked",
-    "waitingBody": "Account linked — waiting for your first Apple Pay payment. After paying, come back and tap “Check again”.",
+    "waitingBody": "Account linked. Make a small Apple Pay payment (a coffee is fine) and come back here — we’ll check automatically.",
     "waitingState": "Waiting for the first Apple Pay payment",
     "notLinkedTitle": "Account not linked yet",
     "notLinkedBody": "Finish step 2 first. Recording starts once the app confirms the link.",
@@ -2032,7 +2032,11 @@
     "sampleLabel": "Example of what a payment looks like (not added to your records)",
     "sampleMeta": "Groceries · Apple Pay",
     "backToLink": "Back to step 2",
-    "finish": "Back to expenses"
+    "finish": "Back to expenses",
+    "autoChecking": "Waiting for your first payment. We check again whenever you come back to this screen.",
+    "autoCheckStopped": "Automatic checking has stopped. After paying, tap “Check again”.",
+    "firstEntryLabel": "Your first auto-logged expense",
+    "firstEntryReview": "Check its category in Expenses"
   },
   "life": {
     "dayN": "Day {day}",

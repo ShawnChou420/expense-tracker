@@ -34,9 +34,9 @@ describe('computeTargetSize', () => {
   })
 
   it('長邊縮到上限', () => {
-    const size = computeTargetSize(1000, 4000)
+    const size = computeTargetSize(1000, 5000)
     expect(size.height).toBe(MAX_EDGE)
-    expect(size.width).toBe(500)
+    expect(size.width).toBe(640)
   })
 
   it('同時遵守總像素上限（12MP 相機原圖）', () => {
@@ -44,6 +44,8 @@ describe('computeTargetSize', () => {
     expect(size.width * size.height).toBeLessThanOrEqual(MAX_PIXELS)
     expect(Math.max(size.width, size.height)).toBeLessThanOrEqual(MAX_EDGE)
     expect(size.width / size.height).toBeCloseTo(3024 / 4032, 2)
+    // 縮小後仍接近 6MP（規格 4–6 MP），不是只剩 3MP
+    expect(size.width * size.height).toBeGreaterThan(5_900_000)
   })
 
   it('旋轉 90°／270° 時寬高互換，角度正規化', () => {

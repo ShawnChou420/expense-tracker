@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { flattenOcrLines, mapOcrProgress } from './ocrClient.js'
+import { flattenOcrLines, limitOcrResult, mapOcrProgress } from './ocrClient.js'
 
 describe('mapOcrProgress', () => {
   it('載入階段佔 0–30%，辨識佔 30–100%', () => {
@@ -63,5 +63,26 @@ describe('flattenOcrLines', () => {
       { text: 'B', confidence: 0 },
     ])
     expect(flattenOcrLines(null)).toEqual([])
+  })
+})
+
+describe('limitOcrResult', () => {
+  it('短文字原樣保留', () => {
+    const result = { text: 'A\nB', lines: [{ text: 'A', confidence: 90 }], confidence: 90 }
+    expect(limitOcrResult(result)).toEqual({ ...result, truncated: false })
+  })
+
+  it('超過上限時截斷文字與行數', () => {
+    const lines = Array.from({ length: 10 }, (_, index) => ({
+      text: `${index}`.repeat(10),
+      confidence: 80,
+    }))
+    const limited = limitOcrResult(
+      { text: lines.map((line) => line.text).join('\n'), lines, confidence: 80 },
+      25,
+    )
+    expect(limited.text).toHaveLength(25)
+    expect(limited.lines.map((line) => line.text)).toEqual(['0000000000', '1111111111', '222'])
+    expect(limited.truncated).toBe(true)
   })
 })

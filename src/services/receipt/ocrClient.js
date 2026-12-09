@@ -7,10 +7,45 @@
 /** 模型快取 key 的前綴；換模型版本時改這裡，舊快取就不會被誤用 */
 const CACHE_PATH = 'receipt-ocr/eng-4.0.0_best_int'
 
+/** 單次辨識（含第一次下載模型）的逾時上限 */
+export const OCR_TIMEOUT_MS = 60_000
+/** 原始辨識文字上限：一般收據 1,000–3,000 字，超過多半是非收據圖片 */
+export const MAX_OCR_TEXT_CHARS = 20_000
+
 export class OcrCancelledError extends Error {
   constructor() {
     super('OCR_CANCELLED')
     this.name = 'OcrCancelledError'
+  }
+}
+
+export class OcrTimeoutError extends Error {
+  constructor() {
+    super('OCR_TIMEOUT')
+    this.name = 'OcrTimeoutError'
+  }
+}
+
+/**
+ * 限制辨識結果長度，後續解析（正規表達式）只處理有上限的輸入。
+ * @param {{ text: string, lines: Array<{ text: string, confidence: number }>, confidence: number }} result
+ * @param {number} [maxChars]
+ */
+export function limitOcrResult(result, maxChars = MAX_OCR_TEXT_CHARS) {
+  const text = String(result.text || '')
+  const lines = []
+  let used = 0
+  for (const line of result.lines) {
+    if (used >= maxChars) break
+    const kept = line.text.slice(0, maxChars - used)
+    used += kept.length + 1
+    lines.push({ ...line, text: kept })
+  }
+  return {
+    ...result,
+    text: text.slice(0, maxChars),
+    lines,
+    truncated: text.length > maxChars || lines.length < result.lines.length,
   }
 }
 
@@ -122,17 +157,35 @@ export function createReceiptOcr() {
     if (current) await current.terminate().catch(() => {})
   }
 
+  /**
+   * 停止進行中的工作並終止 Worker；已取消工作的延遲結果會被忽略（rejectCurrent 已換掉）。
+   * @param {Error} error 交給呼叫端的錯誤
+   */
+  async function abort(error) {
+    generation += 1
+    starting = null // 建立到一半的 Worker 由原本的呼叫者自行終止，下次辨識另建新的
+    const reject = rejectCurrent
+    rejectCurrent = null
+    onProgress = null
+    if (reject) reject(error)
+    await terminate()
+  }
+
   return {
     /**
      * @param {Blob} image 已前處理的圖片
-     * @param {{ onProgress?: (progress: OcrProgress) => void }} [options]
-     * @returns {Promise<{ text: string, lines: Array<{ text: string, confidence: number }>, confidence: number }>}
+     * @param {{ onProgress?: (progress: OcrProgress) => void, timeoutMs?: number }} [options]
+     * @returns {Promise<{ text: string, lines: Array<{ text: string, confidence: number }>, confidence: number, truncated: boolean }>}
      */
     recognize(image, options = {}) {
+      // 同一時間只允許一個辨識工作（防止連點建立多個 Worker）
       if (rejectCurrent) return Promise.reject(new Error('OCR_BUSY'))
       onProgress = options.onProgress || null
       return new Promise((resolve, reject) => {
         rejectCurrent = reject
+        const timer = setTimeout(() => {
+          if (rejectCurrent === reject) abort(new OcrTimeoutError())
+        }, options.timeoutMs ?? OCR_TIMEOUT_MS)
         ensureWorker()
           .then((ready) => {
             if (rejectCurrent !== reject) return null
@@ -141,31 +194,28 @@ export function createReceiptOcr() {
           .then((result) => {
             if (!result || rejectCurrent !== reject) return
             const page = result.data
-            resolve({
-              text: String(page.text || ''),
-              lines: flattenOcrLines(page),
-              confidence: Math.round(Number(page.confidence) || 0),
-            })
+            resolve(
+              limitOcrResult({
+                text: String(page.text || ''),
+                lines: flattenOcrLines(page),
+                confidence: Math.round(Number(page.confidence) || 0),
+              }),
+            )
           })
           .catch((error) => {
             if (rejectCurrent === reject)
               reject(error instanceof Error ? error : new Error(String(error)))
           })
           .finally(() => {
+            clearTimeout(timer)
             if (rejectCurrent === reject) rejectCurrent = null
             onProgress = null
           })
       })
     },
     /** 取消進行中的辨識（含模型下載）；呼叫端會收到 OcrCancelledError */
-    async cancel() {
-      generation += 1
-      starting = null // 建立到一半的 Worker 由原本的呼叫者自行終止，下次辨識另建新的
-      const reject = rejectCurrent
-      rejectCurrent = null
-      onProgress = null
-      if (reject) reject(new OcrCancelledError())
-      await terminate()
+    cancel() {
+      return abort(new OcrCancelledError())
     },
     /** 離開畫面時釋放 Worker 與 wasm 記憶體 */
     async dispose() {

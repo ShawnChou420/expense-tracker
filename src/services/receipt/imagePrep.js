@@ -2,8 +2,6 @@
 // 流程：解碼（套用 EXIF 方向）→ 依需要旋轉 → 縮到 OCR 夠用的大小 → 灰階＋對比拉伸 → 輸出 JPEG Blob。
 // 純計算（尺寸、錯誤分類、對比拉伸）另外匯出，方便單元測試。
 
-/** 原始檔案上限：相機原圖通常 2–12 MB，超過這個多半不是收據照片 */
-export const MAX_RECEIPT_FILE_BYTES = 30 * 1024 * 1024
 /** 長邊上限：收據文字在這個解析度已足夠辨識 */
 export const MAX_EDGE = 2000
 /** 長邊下限：小圖放大到這個尺寸再辨識 */
@@ -65,18 +63,6 @@ export function classifyImageError(error) {
   )
     return 'UNSUPPORTED'
   return 'UNKNOWN'
-}
-
-/**
- * 檢查使用者選的檔案（不讀內容）
- * @param {{ type?: string, size: number, name?: string } | null | undefined} file
- */
-export function checkReceiptFile(file) {
-  if (!file) throw new ReceiptImageError('CANCELLED')
-  // 有些 Android 相簿不給 MIME type；空字串時交給解碼步驟判斷
-  if (file.type && !file.type.startsWith('image/')) throw new ReceiptImageError('NOT_IMAGE')
-  if (file.size > MAX_RECEIPT_FILE_BYTES) throw new ReceiptImageError('TOO_LARGE')
-  if (file.size === 0) throw new ReceiptImageError('UNSUPPORTED')
 }
 
 /**

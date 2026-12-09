@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
-  checkReceiptFile,
   classifyImageError,
   computeTargetSize,
   grayscaleStretch,
   MAX_EDGE,
   MAX_PIXELS,
   MIN_EDGE,
-  MAX_RECEIPT_FILE_BYTES,
   ReceiptImageError,
 } from './imagePrep.js'
 
@@ -69,23 +67,6 @@ describe('computeTargetSize', () => {
   it('寬高無效時視為格式不支援', () => {
     expect(codeOf(() => computeTargetSize(0, 100))).toBe('UNSUPPORTED')
     expect(codeOf(() => computeTargetSize(Number.NaN, 100))).toBe('UNSUPPORTED')
-  })
-})
-
-describe('checkReceiptFile', () => {
-  it('沒有檔案＝使用者取消', () => {
-    expect(codeOf(() => checkReceiptFile(null))).toBe('CANCELLED')
-  })
-  it('拒絕非圖片、過大或空檔', () => {
-    expect(codeOf(() => checkReceiptFile({ type: 'application/pdf', size: 10 }))).toBe('NOT_IMAGE')
-    expect(
-      codeOf(() => checkReceiptFile({ type: 'image/jpeg', size: MAX_RECEIPT_FILE_BYTES + 1 })),
-    ).toBe('TOO_LARGE')
-    expect(codeOf(() => checkReceiptFile({ type: 'image/jpeg', size: 0 }))).toBe('UNSUPPORTED')
-  })
-  it('接受圖片與沒有 MIME type 的檔案（交給解碼判斷）', () => {
-    expect(() => checkReceiptFile({ type: 'image/heic', size: 1000 })).not.toThrow()
-    expect(() => checkReceiptFile({ type: '', size: 1000 })).not.toThrow()
   })
 })
 

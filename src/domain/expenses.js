@@ -291,7 +291,7 @@ export const CASH_QUICK_CATEGORIES = [
 
 /**
  * 現金快速記帳：只需要金額與分類；日期預設今天，商家、備註選填。
- * @param {{ amountCents: number, group: string, category: string, date: string, title?: string, note?: string }} input
+ * @param {{ amountCents: number, group: string, category: string, date: string, title?: string, note?: string, paymentMethod?: string }} input
  */
 export function createCashExpense(input) {
   return createExpense({
@@ -304,7 +304,8 @@ export function createCashExpense(input) {
     frequency: 'NONE',
     status: 'PAID',
     source: 'MANUAL',
-    paymentMethod: 'CASH',
+    // 收據掃描會帶入辨識出的付款方式（CARD／UNKNOWN）；其他情況維持現金
+    paymentMethod: input.paymentMethod || 'CASH',
   })
 }
 

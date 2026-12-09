@@ -46,8 +46,13 @@ import { authToken } from '../services/authSession.js'
 import { accountRepository } from '../repositories/accountRepository.js'
 import { applePayEntryMode } from '../domain/quickEntry.js'
 import { useQuickEntryWizard } from '../composables/useQuickEntryWizard.js'
+import { isReceiptScanEnabled } from '../services/receipt/featureFlag.js'
+import { hasNoCamera } from '../services/receipt/camera.js'
+import { findPossibleDuplicates, suggestReceiptCategory } from '../domain/receiptEntry.js'
 
 const ExpenseDonutChart = defineAsyncComponent(() => import('./ExpenseDonutChart.vue'))
+// 收據掃描：第一次打開時才下載元件與 OCR 引擎，不增加支出頁的載入量
+const ReceiptScanFlow = defineAsyncComponent(() => import('./receipt/ReceiptScanFlow.vue'))
 
 const { t, locale } = useI18n()
 const repository = expenseRepository
@@ -653,6 +658,8 @@ const cashNote = ref('')
 const cashMoreOpen = ref(false)
 const cashAllCategories = ref(false)
 const cashSaving = ref(false)
+/** 付款方式：一般記帳是現金；從收據帶入時改成辨識結果（CARD／UNKNOWN） */
+const cashPaymentMethod = ref('CASH')
 const cashQuickCategories = computed(() => getQuickCategories([], 6, CASH_QUICK_CATEGORIES))
 const cashSelectedGroup = computed(() => getExpenseGroup(cashGroup.value))
 const cashAmountCents = computed(() => dollarsToCents(cashText.value) || 0)
@@ -669,6 +676,7 @@ function openCash(/** @type {string | undefined} */ date) {
   cashNote.value = ''
   cashMoreOpen.value = false
   cashAllCategories.value = false
+  cashPaymentMethod.value = 'CASH'
   showCash.value = true
 }
 function pressKey(/** @type {string} */ key) {
@@ -697,6 +705,7 @@ async function saveCash() {
       date: cashDate.value,
       title: cashTitle.value,
       note: cashNote.value,
+      paymentMethod: cashPaymentMethod.value,
     })
     await repository.save({ ...record, paidAt: record.date })
     expenses.value = await repository.list()
@@ -710,6 +719,79 @@ async function saveCash() {
   } finally {
     cashSaving.value = false
   }
+}
+
+// --- 收據掃描（Feature Flag：開發環境或網址加 ?receipt=1）---
+// 流程：記帳表單 → 拍照／選照片 → 預覽 → 裝置端辨識 → 確認結果 → 帶回記帳表單 → 使用者按儲存。
+// 照片只在這台裝置處理；這裡只拿到使用者確認過的欄位，不保存照片或辨識原文。
+const receiptScanEnabled = isReceiptScanEnabled()
+const showReceiptScan = ref(false)
+/** @type {import('vue').Ref<File | null>} */
+const receiptFile = ref(null)
+const receiptCameraInput = ref(null)
+const receiptGalleryInput = ref(null)
+const receiptNoCamera = ref(false)
+if (receiptScanEnabled)
+  hasNoCamera().then((none) => {
+    receiptNoCamera.value = none
+  })
+function pickReceipt(/** @type {'camera' | 'gallery'} */ kind) {
+  const input = kind === 'camera' ? receiptCameraInput.value : receiptGalleryInput.value
+  if (!input) return
+  input.value = ''
+  input.click() // 必須在使用者點擊的同一個事件裡呼叫，iOS 才會打開相機
+}
+function onReceiptFile(/** @type {Event} */ event) {
+  const input = /** @type {HTMLInputElement} */ (event.target)
+  const file = input.files?.[0] || null
+  input.value = ''
+  if (!file) return // 使用者取消：留在記帳表單
+  receiptFile.value = file
+  showReceiptScan.value = true
+}
+watch(showReceiptScan, (open) => {
+  if (!open) receiptFile.value = null // 關閉時放掉檔案參考
+})
+/**
+ * 使用者確認辨識結果後，帶入記帳表單（不直接儲存）
+ * @param {{ merchant: string, date: string, time: string, amountCents: number, paymentMethod: string }} data
+ */
+async function applyReceipt(data) {
+  const duplicates = findPossibleDuplicates(expenses.value, {
+    date: data.date,
+    amountCents: data.amountCents,
+    merchant: data.merchant,
+  })
+  if (duplicates.length) {
+    try {
+      await showConfirmDialog({
+        title: t('receipt.duplicateTitle'),
+        message: t('receipt.errors.DUPLICATE_EXPENSE_WARNING', {
+          date: formatMonthDay(data.date),
+          amount: formatAud(data.amountCents),
+        }),
+        confirmButtonText: t('receipt.duplicateContinue'),
+      })
+    } catch {
+      return
+    }
+  }
+  const rules = authToken.value ? await merchantRuleRepository.list().catch(() => []) : []
+  const category = suggestReceiptCategory(data.merchant, rules || [])
+  if (category) {
+    cashGroup.value = category.group
+    cashCategory.value = category.category
+    cashAllCategories.value = !CASH_QUICK_CATEGORIES.some(
+      ([group, item]) => group === category.group && item === category.category,
+    )
+  }
+  cashText.value = formatCentsInput(data.amountCents)
+  cashDate.value = data.date
+  cashTitle.value = data.merchant
+  cashPaymentMethod.value = data.paymentMethod
+  cashMoreOpen.value = true // 讓使用者看得到帶入的日期與商家
+  showCash.value = true
+  showToast(t('receipt.filled'))
 }
 
 // --- 資料讀取 ---
@@ -1485,12 +1567,59 @@ defineExpose({ openForm, openEditor })
     >
       <form class="sheet-form cash-sheet" @submit.prevent="saveCash">
         <div class="sheet-header">
-          <h2>{{ t('expenses.cashTitle') }}</h2>
+          <h2>
+            {{ cashPaymentMethod === 'CASH' ? t('expenses.cashTitle') : t('receipt.sheetTitle') }}
+          </h2>
           <button type="button" :aria-label="t('common.close')" @click="showCash = false">
             <van-icon name="cross" />
           </button>
         </div>
         <div class="sheet-scroll">
+          <div v-if="receiptScanEnabled" class="receipt-entry">
+            <div class="receipt-entry__buttons">
+              <van-button
+                v-if="!receiptNoCamera"
+                size="small"
+                round
+                plain
+                type="primary"
+                icon="photograph"
+                @click="pickReceipt('camera')"
+                >{{ t('receipt.takePhoto') }}</van-button
+              >
+              <van-button
+                size="small"
+                round
+                plain
+                type="primary"
+                icon="photo-o"
+                @click="pickReceipt('gallery')"
+                >{{ t('receipt.chooseFromGallery') }}</van-button
+              >
+            </div>
+            <p v-if="receiptNoCamera" class="receipt-entry__hint">
+              {{ t('receipt.errors.CAMERA_UNAVAILABLE') }}
+            </p>
+            <input
+              ref="receiptCameraInput"
+              class="receipt-entry__file"
+              type="file"
+              accept="image/*"
+              capture="environment"
+              tabindex="-1"
+              aria-hidden="true"
+              @change="onReceiptFile"
+            />
+            <input
+              ref="receiptGalleryInput"
+              class="receipt-entry__file"
+              type="file"
+              accept="image/*"
+              tabindex="-1"
+              aria-hidden="true"
+              @change="onReceiptFile"
+            />
+          </div>
           <div class="cash-amount" aria-live="polite">
             <span>{{ t('expenses.cashAmount') }}</span>
             <strong :class="{ 'is-empty': !cashAmountCents }">{{ cashDisplay }}</strong>
@@ -1618,10 +1747,38 @@ defineExpose({ openForm, openEditor })
         </div>
       </form>
     </van-popup>
+    <ReceiptScanFlow
+      v-if="receiptScanEnabled && showReceiptScan"
+      v-model:show="showReceiptScan"
+      :file="receiptFile"
+      @confirm="applyReceipt"
+    />
   </section>
 </template>
 
 <style scoped>
+.receipt-entry {
+  margin-bottom: var(--space-row);
+}
+.receipt-entry__buttons {
+  display: flex;
+  gap: var(--space-1);
+}
+.receipt-entry__buttons > * {
+  flex: 1;
+}
+.receipt-entry__hint {
+  margin: var(--space-1) 0 0;
+  color: var(--color-muted);
+  font-size: var(--font-caption);
+}
+.receipt-entry__file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
 .expense-page {
   width: 100%;
   color: #1b2a3b;

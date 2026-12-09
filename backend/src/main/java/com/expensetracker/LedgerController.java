@@ -219,6 +219,21 @@ public class LedgerController {
             }, userSeq);
     }
 
+    /** 單筆支出上限 A$1,000,000（amount 欄位是 NUMERIC(12,4)，超過會變成資料庫錯誤） */
+    static final long MAX_EXPENSE_CENTS = 100_000_000L;
+    /** 文字欄位長度上限（收據 OCR 等前端輸入一律不可信任，後端獨立檢查） */
+    static final Map<String, Integer> EXPENSE_TEXT_LIMITS = Map.of("title", 200, "merchant", 200, "note", 1000);
+
+    static void validateExpenseInput(Map<String, Object> body, long amount) {
+        if (amount > MAX_EXPENSE_CENTS)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "無效金額");
+        EXPENSE_TEXT_LIMITS.forEach((name, max) -> {
+            Object value = body.get(name);
+            if (value != null && (!(value instanceof String text) || text.codePointCount(0, text.length()) > max))
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "欄位太長：" + name);
+        });
+    }
+
     @PutMapping("/expenses/{id}")
     @Transactional
     Map<String, Object> saveExpense(Authentication auth, @PathVariable String id,
@@ -228,6 +243,7 @@ public class LedgerController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "紀錄 ID 不一致");
         LocalDate expenseDate = date(body, "date");
         long amount = cents(body.get("amountCents"), false);
+        validateExpenseInput(body, amount);
         String category = text(body, "category");
         String group = text(body, "group");
         String status = text(body, "status");

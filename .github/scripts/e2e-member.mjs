@@ -59,7 +59,9 @@ async function signIn(mode) {
   await page.locator('.home-header__account').click()
   await page.locator('.auth-sheet').waitFor()
   const switchLabel = mode === 'register' ? '沒有帳號？註冊' : '已有帳號？登入'
-  const switcher = page.getByRole('button', { name: switchLabel })
+  // 只在登入面板裡找切換按鈕：訪客首頁（#83）也有一顆「已有帳號？登入」，
+  // 面板開著時它被遮罩蓋住，抓到它會點不到而逾時
+  const switcher = page.locator('.auth-sheet').getByRole('button', { name: switchLabel })
   if (await switcher.isVisible()) await switcher.click()
   await page.locator('.auth-sheet input[type=email]').fill(email)
   await page.locator('.auth-sheet input[type=password]').fill(password)

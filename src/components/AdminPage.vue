@@ -1,7 +1,7 @@
 <script setup>
 // 管理後台（只有 SUPER_ADMIN 看得到入口；每個 API 都由後端重新驗證權限）。
 // 只顯示非敏感資訊：事件摘要、錯誤代碼與 request id，不顯示密碼、token、薪資單內容或完整請求。
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { showToast } from 'vant'
 import { adminRepository } from '../repositories/adminRepository.js'
 import { authEmail } from '../services/authSession.js'
@@ -9,12 +9,15 @@ import SupermarketImportPanel from './SupermarketImportPanel.vue'
 
 const emit = defineEmits(['back'])
 
+const JobHunterPanel = defineAsyncComponent(() => import('./JobHunterPanel.vue'))
+
 const TABS = [
   { id: 'overview', label: '總覽' },
   { id: 'users', label: '會員' },
   { id: 'logs', label: '紀錄' },
   { id: 'audit', label: '稽核' },
   { id: 'specials', label: '特價' },
+  { id: 'jobs', label: '求職' },
 ]
 const tab = ref('overview')
 
@@ -349,6 +352,8 @@ onMounted(loadOverview)
       <SupermarketImportPanel />
     </section>
 
+    <JobHunterPanel v-else-if="tab === 'jobs'" />
+
     <!-- 稽核紀錄 -->
     <section v-else class="admin-section">
       <p class="admin-count">共 {{ audit.total }} 筆管理員操作（只能新增，不能修改或刪除）</p>
@@ -502,7 +507,7 @@ onMounted(loadOverview)
 }
 .admin-tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 4px;
   padding: 4px;
   border-radius: 999px;
@@ -516,6 +521,7 @@ onMounted(loadOverview)
   background: var(--color-background);
 }
 .admin-tabs__tab {
+  padding-inline: 0;
   min-height: 40px;
   border: 0;
   border-radius: 999px;

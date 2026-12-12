@@ -89,6 +89,13 @@ function ingest(batch) {
     showToast('已匯入，新增 ' + summary.added + ' 筆')
   })
 }
+function analysisHint(row) {
+  if (!data.value.aiEnabled) return '後端尚未啟用 Spring AI，目前只使用條件比對。'
+  if (!data.value.preferences.profile?.[row.job.track]?.skills?.trim())
+    return '請先在「我的條件」填寫並儲存這條路線的實際經驗與技能。'
+  const description = row.job.description?.trim?.() || row.job.fit?.reasons?.join('\n') || ''
+  return description.length < 20 ? '資料不足，請補登至少 20 字的職缺描述。' : ''
+}
 async function analyze(row) {
   try {
     await showConfirmDialog({
@@ -115,7 +122,7 @@ onMounted(() => run(load))
         <small>WHV JOB HUNTER</small>
         <h2>澳洲求職助手</h2>
       </div>
-      <span v-if="data">{{ data.aiEnabled ? 'AI 可用' : '基本比對' }}</span>
+      <span v-if="data">{{ data.aiEnabled ? 'Spring AI 可用' : 'Spring AI 未啟用' }}</span>
     </header>
     <nav aria-label="求職助手">
       <button
@@ -131,6 +138,14 @@ onMounted(() => run(load))
     <p v-if="error" role="alert">{{ error }}</p>
     <button v-if="!data && !busy && !denied" @click="run(load)">重新載入</button>
     <template v-if="data">
+      <details v-if="!data.aiEnabled" class="notice">
+        <summary>如何啟用 Spring AI？</summary>
+        <p>
+          請在後端設定
+          JOB_HUNTER_OPENAI_KEY，確認每日上限大於零，再重啟後端並重新載入。請勿把金鑰填在求職條件裡。
+        </p>
+        <p>儲存技能並匯入職缺後，前往「職缺清單」選擇「用 Spring AI 比對技能」。</p>
+      </details>
       <div v-show="tab === 'profile'">
         <JobPreferences
           :key="data.preferences.version"
@@ -227,7 +242,13 @@ onMounted(() => run(load))
               </p>
               <p v-if="row.fit.reasons.length">{{ row.fit.reasons.join('、') }}</p>
             </template>
-            <details>
+            <template v-if="!row.review">
+              <button :disabled="busy || !!analysisHint(row)" @click="analyze(row)">
+                用 Spring AI 比對技能
+              </button>
+              <p v-if="data.aiEnabled && analysisHint(row)">{{ analysisHint(row) }}</p>
+            </template>
+            <details :open="!!row.review">
               <summary>查看依據與申請建議</summary>
               <p v-if="row.fit">
                 來源分項{{ row.review?.skills != null ? '，技能由 AI 重評' : '' }} ·
@@ -261,14 +282,6 @@ onMounted(() => run(load))
                 <p>可詢問雇主 · {{ row.review.question }}</p>
                 <p>依據 · {{ row.review.evidence }}</p>
               </div>
-              <button
-                v-else-if="data.aiEnabled"
-                :disabled="busy || !data.preferences.profile"
-                @click="analyze(row)"
-              >
-                用 Spring AI 比對技能
-              </button>
-              <p v-else>AI 尚未啟用，仍可依匯入資料比對條件。</p>
             </details>
             <a
               v-for="source in row.job.sources"

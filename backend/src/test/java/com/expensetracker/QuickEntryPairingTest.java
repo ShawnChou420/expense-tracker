@@ -42,6 +42,8 @@ class QuickEntryPairingTest {
     }
 
     private static QuickEntryPairingController controller(JdbcTemplate db) {
+        when(db.queryForObject(contains("email_verified_at IS NOT NULL"), eq(Boolean.class),
+                org.mockito.ArgumentMatchers.anyLong())).thenReturn(true);
         return new QuickEntryPairingController(db, new QuickEntryService(db), null);
     }
 

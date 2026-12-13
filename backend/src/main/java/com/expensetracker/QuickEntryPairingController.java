@@ -62,6 +62,7 @@ public class QuickEntryPairingController {
     @Transactional
     Map<String, Object> pair(Authentication auth) {
         long userSeq = LedgerController.owner(auth);
+        AutoPayDevices.requireVerified(db, userSeq);
         limit("pair:" + userSeq, 600, PAIR_PER_10_MINUTES, "產生配對碼太頻繁，請稍後再試");
         // 逾時清理：沒確認的舊配對（含待啟用金鑰的雜湊）一天後刪除
         db.update("DELETE FROM quick_entry_pairing WHERE confirmed_at IS NULL AND created_at < now() - interval '1 day'");
@@ -94,7 +95,7 @@ public class QuickEntryPairingController {
                SET consumed_at = now(), shortcut_version = nullif(?, ''),
                    pending_token_hash = ?, pending_token_prefix = ?
              WHERE p.code_hash = ? AND p.consumed_at IS NULL AND p.expires_at > now()
-               AND EXISTS (SELECT 1 FROM user_info u WHERE u.seq = p.user_seq AND u.account_status = 'ACTIVE')
+               AND EXISTS (SELECT 1 FROM user_info u WHERE u.seq = p.user_seq AND u.account_status = 'ACTIVE' AND u.email_verified_at IS NOT NULL)
             RETURNING p.user_seq
             """, (rs, row) -> rs.getLong(1),
             version, QuickEntryService.hash(token), token.substring(0, 7), QuickEntryService.hash(code));
@@ -119,7 +120,7 @@ public class QuickEntryPairingController {
         keys.throttle(tokenHash);
         List<Object[]> pending = db.query("""
             SELECT p.id, p.user_seq, p.pending_token_prefix FROM quick_entry_pairing p
-            JOIN user_info u ON u.seq = p.user_seq AND u.account_status = 'ACTIVE'
+            JOIN user_info u ON u.seq = p.user_seq AND u.account_status = 'ACTIVE' AND u.email_verified_at IS NOT NULL
             WHERE p.pending_token_hash = ? AND p.confirmed_at IS NULL
               AND p.consumed_at > now() - make_interval(mins => ?)
             FOR UPDATE OF p
@@ -142,11 +143,7 @@ public class QuickEntryPairingController {
                 """, tokenSeq, pairingId);
             if (activity != null) activity.success(userSeq, "QUICK_ENTRY_PAIRING_CONFIRMED", Map.of());
         }
-        List<String> names = db.query(
-            "SELECT coalesce(nullif(trim(nickname), ''), split_part(email_normalized, '@', 1)) FROM user_info WHERE seq = ?",
-            (rs, row) -> rs.getString(1), userSeq);
-        String who = names.isEmpty() ? "" : " " + names.get(0);
-        return Map.of("ok", true, "message", "已連結" + who + " 的 Expense Tracker。下一步：在捷徑 App 設定 Apple Pay 交易自動化");
+        return Map.of("ok", true, "message", "已連結 Expense Tracker。請在捷徑設定交易自動化。");
     }
 
     /** App 查詢自己某次配對的狀態：PAIRING、ACTIVATED（捷徑已交換、等待確認）、LINKED、EXPIRED、FAILED */

@@ -73,6 +73,8 @@ class QuickEntryTest {
     void issuesRandomKeyAndStoresOnlyHash() {
         JdbcTemplate db = mock(JdbcTemplate.class);
         var service = new QuickEntryService(db);
+        when(db.queryForObject(org.mockito.ArgumentMatchers.contains("email_verified_at IS NOT NULL"),
+            eq(Boolean.class), eq(7L))).thenReturn(true);
         var issued = service.issue(7L);
         assertTrue(issued.token().matches("qe_[A-Za-z0-9]{32}"));
         assertEquals(issued.token().substring(0, 7), issued.prefix());
@@ -147,8 +149,8 @@ class QuickEntryTest {
         assertEquals("KEYWORD", saved.get("categorySource"));
         assertEquals("WOOLWORTHS GRIFFITH", saved.get("title"));
         assertEquals("", saved.get("note"));
-        assertEquals("CommBank Debit", saved.get("card"));
-        assertEquals("已記帳 $12.50 WOOLWORTHS GRIFFITH", result.get("message"));
+        assertFalse(saved.containsKey("card"));
+        assertEquals("已記帳，請開啟 Expense Tracker 查看", result.get("message"));
         assertEquals(false, result.get("duplicate"));
     }
 
@@ -210,7 +212,7 @@ class QuickEntryTest {
         var result = controller.ping("Bearer " + KEY);
 
         assertEquals(true, result.get("ok"));
-        assertTrue(String.valueOf(result.get("message")).startsWith("已連結 Shawn"));
+        assertEquals("已連結 Expense Tracker", result.get("message"));
         verify(ledger, never()).saveExpense(any(), anyString(), any());
     }
 
@@ -307,28 +309,28 @@ class QuickEntryTest {
         var saved = savedRecord(s.ledger());
         assertEquals(4354L, saved.get("amountCents"));
         assertEquals("Coles", saved.get("merchant"));
-        assertEquals("Griffith Plaza", saved.get("merchantLocation"));
+        assertFalse(saved.containsKey("merchantLocation"));
         assertEquals("FOOD", saved.get("group"));
         assertEquals("GROCERIES", saved.get("category"));
         assertEquals("HINT", saved.get("categorySource"));
         assertEquals(false, saved.get("needsReview"));
         assertFalse(saved.containsKey("rawText"));
         assertFalse(saved.values().stream().anyMatch(value -> String.valueOf(value).contains("So far this month")));
-        assertEquals("已記帳 $43.54 Coles", result.get("message"));
+        assertEquals("已記帳，請開啟 Expense Tracker 查看", result.get("message"));
     }
 
     @Test
     void notificationTextFieldIsAcceptedAsRawText() {
-        // 「收到 CommBank 通知時」自動化：捷徑把通知內容放在 text 欄位
+        // 舊版文字輸入，不代表能讀取銀行通知
         var s = setup();
         var result = s.controller().quickExpense("Bearer " + KEY, new HashMap<>(Map.of("text",
             "$3.20 spent at Cantaloupe Systems (Netcard). So far this month you've spent $54.44 on Groceries.")));
         var saved = savedRecord(s.ledger());
         assertEquals(320L, saved.get("amountCents"));
         assertEquals("Cantaloupe Systems", saved.get("merchant"));
-        assertEquals("Netcard", saved.get("merchantLocation"));
+        assertFalse(saved.containsKey("merchantLocation"));
         assertFalse(saved.containsKey("text"));
-        assertEquals("已記帳 $3.20 Cantaloupe Systems", result.get("message"));
+        assertEquals("已記帳，請開啟 Expense Tracker 查看", result.get("message"));
     }
 
     @Test

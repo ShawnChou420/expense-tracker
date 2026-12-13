@@ -1,9 +1,13 @@
 import { apiRequest, authToken } from '../services/authSession.js'
 import { normalizeVisaJourney } from '../domain/visaJourney.js'
 
-// 訪客的集簽設定只保存在記憶體；會員保存在 PostgreSQL（visa_journey）。
+import { readGuest, writeGuest, onGuestCleared } from '../services/guestData.js'
+
 /** @type {import('../domain/visaJourney.js').VisaJourneySettings | null} */
-let guestJourney = null
+let guestJourney = readGuest('visa')[0] ?? null
+onGuestCleared(() => {
+  guestJourney = null
+})
 
 export const visaJourneyRepository = {
   /** 尚未設定時回傳 null（首頁顯示首次設定） */
@@ -17,6 +21,7 @@ export const visaJourneyRepository = {
     const journey = normalizeVisaJourney(settings)
     if (!authToken.value) {
       guestJourney = journey
+      writeGuest('visa', [journey])
       return { ...journey }
     }
     const result = await apiRequest('/visa-journey', { method: 'PUT', body: journey })

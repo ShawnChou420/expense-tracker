@@ -1,4 +1,5 @@
 import { apiRequest, authToken } from '../services/authSession.js'
+import { readGuest, writeGuest, onGuestCleared } from '../services/guestData.js'
 import { createShoppingItem } from '../domain/shopping.js'
 import {
   addShoppingItem,
@@ -8,7 +9,7 @@ import {
 import { expenseRepository } from './appRepositories.js'
 
 /**
- * 採買清單。會員：後端 /api/shopping-lists（每人一張 ACTIVE 清單）；訪客：只存在記憶體。
+ * 採買清單。會員：後端 /api/shopping-lists（每人一張 ACTIVE 清單）；訪客存在本機。
  * 完成採買時兩者都會建立一筆既有的「飲食／採買」支出，支出 ID 固定，所以重複送出不會重複記帳。
  */
 /** @typedef {ReturnType<typeof createShoppingItem>} ShoppingItem */
@@ -16,6 +17,16 @@ import { expenseRepository } from './appRepositories.js'
 
 const listeners = new Set()
 let guestList = newGuestList()
+guestList.items = readGuest('shopping').flatMap((item) => {
+  try {
+    return [createShoppingItem(item)]
+  } catch {
+    return []
+  }
+})
+onGuestCleared(() => {
+  guestList = newGuestList()
+})
 /** 會員目前 ACTIVE 清單的 ID（快取；清單在別的裝置完成時，會在 404／409 後重新取得） */
 let memberListId = ''
 let memberListToken = ''
@@ -31,6 +42,7 @@ export function subscribeToShoppingChanges(listener) {
 }
 
 export function notifyShoppingChanged() {
+  if (!authToken.value) writeGuest('shopping', guestList.items)
   for (const listener of listeners) listener()
 }
 

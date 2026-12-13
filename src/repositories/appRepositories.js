@@ -1,8 +1,4 @@
-import { createInMemoryExpenseRepository } from './inMemoryExpenseRepository.js'
-import {
-  createInMemoryPassengerRepository,
-  createInMemoryTripRepository,
-} from './inMemoryTripRepositories.js'
+import { readGuest, writeGuest } from '../services/guestData.js'
 import { apiRequest, authToken } from '../services/authSession.js'
 
 const listeners = new Set()
@@ -15,13 +11,35 @@ export function subscribeToLedgerChanges(listener) {
   return () => listeners.delete(listener)
 }
 
-const passengers = createInMemoryPassengerRepository()
-const trips = createInMemoryTripRepository()
-const expenses = createInMemoryExpenseRepository()
-// 通用手動交易（一般收入、移轉、外幣支出）：訪客同樣只存在記憶體
-const entries = createInMemoryExpenseRepository()
+// Guest state is versioned and never filled by an API response. Read on demand so clearing works
+// from every page, including a successful import while the account stays signed in.
+function guestTable(name) {
+  const list = () => readGuest(name).filter((row) => row && row.id != null)
+  return {
+    async list() {
+      return list()
+    },
+    async save(row) {
+      const rows = list()
+      const at = rows.findIndex((item) => item.id === row.id)
+      if (at < 0) rows.push(row)
+      else rows[at] = row
+      writeGuest(name, rows)
+      return { ...row }
+    },
+    async remove(id) {
+      writeGuest(
+        name,
+        list().filter((row) => row.id !== id),
+      )
+    },
+  }
+}
+const passengers = guestTable('passengers')
+const trips = guestTable('trips')
+const expenses = guestTable('expenses')
+const entries = guestTable('entries')
 
-// These adapters remain in memory only; the wrapper shares their single instance across pages.
 export const passengerRepository = {
   list: () => (authToken.value ? apiRequest('/passengers') : passengers.list()),
   async save(passenger) {

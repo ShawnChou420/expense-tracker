@@ -18,6 +18,12 @@ const sections = new Set([
   'categories',
   'savings',
   'landing',
+  'shopping',
+  'notices',
+  'blackouts',
+  'visa',
+  'workTarget',
+  'profile',
 ])
 export const guestVolatile = ref(!storage)
 export const guestRevision = ref(0)
@@ -49,8 +55,14 @@ export function hasGuestData() {
   void guestRevision.value
   return [...sections].some((key) => data[key]?.length)
 }
+const resetters = new Set()
+export function onGuestCleared(reset) {
+  resetters.add(reset)
+  return () => resetters.delete(reset)
+}
 export function clearGuestData() {
   data = initial()
   store.remove(KEY)
+  for (const reset of resetters) reset()
   guestRevision.value += 1
 }

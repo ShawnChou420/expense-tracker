@@ -1,9 +1,13 @@
 import { apiRequest, authToken } from '../services/authSession.js'
 import { normalizeBlackoutNotice, upsertBlackoutNotice } from '../domain/leaveBlackouts.js'
 
-// 訪客的禁休公告只保存在記憶體；會員保存在 PostgreSQL（leave_blackout_notice）。
+import { readGuest, writeGuest, onGuestCleared } from '../services/guestData.js'
+
 /** @type {Array<ReturnType<typeof normalizeBlackoutNotice>>} */
-let guestNotices = []
+let guestNotices = readGuest('notices').filter((item) => item?.id)
+onGuestCleared(() => {
+  guestNotices = []
+})
 
 export const blackoutNoticeRepository = {
   async list() {
@@ -21,6 +25,7 @@ export const blackoutNoticeRepository = {
         }),
       )
     guestNotices = upsertBlackoutNotice(guestNotices, notice)
+    writeGuest('notices', guestNotices)
     return notice
   },
   /** @param {string} id */
@@ -28,6 +33,7 @@ export const blackoutNoticeRepository = {
     if (authToken.value)
       return apiRequest(`/blackout-notices/${encodeURIComponent(id)}`, { method: 'DELETE' })
     guestNotices = guestNotices.filter((item) => item.id !== id)
+    writeGuest('notices', guestNotices)
     return null
   },
 }

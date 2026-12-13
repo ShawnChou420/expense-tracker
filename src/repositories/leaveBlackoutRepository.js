@@ -5,8 +5,11 @@ import {
   upsertLeaveBlackout,
 } from '../domain/leaveBlackouts.js'
 
-// Guest announcements are session-only; member announcements live in PostgreSQL.
-let guestBlackouts = []
+import { readGuest, writeGuest, onGuestCleared } from '../services/guestData.js'
+let guestBlackouts = readGuest('blackouts').filter((item) => item?.date)
+onGuestCleared(() => {
+  guestBlackouts = []
+})
 
 export const leaveBlackoutRepository = {
   async list() {
@@ -21,11 +24,13 @@ export const leaveBlackoutRepository = {
         body: { reason: blackout.reason },
       })
     guestBlackouts = upsertLeaveBlackout(guestBlackouts, blackout)
+    writeGuest('blackouts', guestBlackouts)
     return blackout
   },
   async remove(date) {
     if (authToken.value) return apiRequest(`/leave-blackouts/${date}`, { method: 'DELETE' })
     guestBlackouts = removeLeaveBlackout(guestBlackouts, date)
+    writeGuest('blackouts', guestBlackouts)
     return null
   },
 }

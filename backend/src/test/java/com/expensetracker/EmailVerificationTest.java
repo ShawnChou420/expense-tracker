@@ -7,6 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashSet;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.env.MockEnvironment;
+import tools.jackson.databind.json.JsonMapper;
 
 class EmailVerificationTest {
     @Test
@@ -31,13 +33,18 @@ class EmailVerificationTest {
 
     @Test
     void mailIsDisabledWithoutSmtpHost() {
-        assertFalse(new MailService("", 587, "", "", "", "smtp").enabled());
-        assertTrue(new MailService("", 587, "", "", "", "log").enabled());
-        assertTrue(new MailService("smtp.gmail.com", 587, "me@gmail.com", "app-password", "", "smtp").enabled());
+        var env = new MockEnvironment();
+        var json = new JsonMapper();
+        assertFalse(new MailService(env, json).enabled());
+        // Retire the old mode that exposed full addresses and verification codes to logs.
+        assertFalse(new MailService(env.withProperty("MAIL_MODE", "log"), json).enabled());
+        env.withProperty("MAIL_MODE", "smtp").withProperty("SMTP_HOST", "127.0.0.1")
+            .withProperty("MAIL_FROM", "sender@example.com");
+        assertTrue(new MailService(env, json).enabled());
     }
 
     @Test
     void codeEmailContainsTheCode() {
-        assertTrue(MailService.codeHtml("完成註冊", "intro", "042917", "footer").contains("042917"));
+        assertTrue(MailTemplate.code("zh-TW", true, "042917", false).html().contains("042917"));
     }
 }

@@ -3,7 +3,7 @@ import App from './App.vue'
 import Vant from 'vant'
 import 'vant/lib/index.css'
 import './assets/base.css'
-import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core'
+import { bindAppearance } from './services/lifePreferences.js'
 import { installBackNavigation } from './services/backNavigation.js'
 import { i18n, applyLocale } from './i18n/index.js'
 import './assets/themes.css'
@@ -12,10 +12,8 @@ export function mountProduct({ entryView, returnView, locale }) {
   applyLocale(locale, { persist: false })
   const app = createApp(App, { entryView, returnView }).use(i18n).use(Vant)
   installBackNavigation(app)
+  bindAppearance()
   app.mount('#app')
-  if (Capacitor.getPlatform() === 'android') {
-    void SystemBars.setStyle({ style: SystemBarsStyle.Light }).catch(() => {})
-  }
   // iOS overlays its keyboard on the layout viewport, including a fixed tab bar.
   const visual = window.visualViewport
   if (visual) {

@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
+  AUTO_CHECK_MAX_MS,
   authorizationHeader,
+  firstAutoExpense,
   isAppleMobile,
   isRecentlyLinked,
   maskKey,
   reusableKey,
   shortcutRunUrl,
+  shouldKeepAutoChecking,
 } from '../src/domain/quickEntry.js'
 import { createExpense, getExpensesNeedingReview } from '../src/domain/expenses.js'
 
@@ -88,5 +91,25 @@ describe('Apple Pay 自動記帳', () => {
     expect(reusableKey(key, { active: false })).toBeNull()
     expect(reusableKey(null, { active: true, prefix: key.slice(0, 7) })).toBeNull()
     expect(reusableKey('qe_short', { active: true, prefix: 'qe_shor' })).toBeNull()
+  })
+})
+
+describe('Apple Pay 第一筆消費', () => {
+  it('只挑 Apple Pay 自動記帳中最早建立的一筆', () => {
+    const expenses = [
+      { id: 'm1', source: 'MANUAL', createdAt: '2026-12-01T01:00:00Z' },
+      { id: 'a2', source: 'APPLE_PAY', createdAt: '2026-12-09T02:00:00Z' },
+      { id: 'a1', source: 'APPLE_PAY', createdAt: '2026-12-09T01:00:00Z' },
+    ]
+    expect(firstAutoExpense(expenses)?.id).toBe('a1')
+  })
+  it('沒有自動記帳的紀錄時回傳 null', () => {
+    expect(firstAutoExpense([{ id: 'm1', source: 'MANUAL' }])).toBeNull()
+    expect(firstAutoExpense(null)).toBeNull()
+  })
+  it('自動檢查最多 10 分鐘', () => {
+    expect(shouldKeepAutoChecking({ startedAt: 0, now: AUTO_CHECK_MAX_MS - 1 })).toBe(true)
+    expect(shouldKeepAutoChecking({ startedAt: 0, now: AUTO_CHECK_MAX_MS })).toBe(false)
+    expect(shouldKeepAutoChecking({ startedAt: Number.NaN, now: 0 })).toBe(false)
   })
 })

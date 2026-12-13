@@ -12,6 +12,7 @@ vi.mock('../src/services/authSession.js', async () => {
 })
 
 import { useWorkRecordsPersistence } from '../src/composables/useWorkRecordsPersistence.js'
+import { guestLedgerStore } from '../src/services/guestLedgerStore.js'
 
 const record = (id, extra = {}) => ({
   id,
@@ -38,6 +39,7 @@ describe('useWorkRecordsPersistence (login / logout)', () => {
   beforeEach(() => {
     auth.token.value = null
     auth.request.mockReset()
+    guestLedgerStore.clear()
   })
 
   it('keeps guest edits in memory without calling the API', async () => {
@@ -112,5 +114,40 @@ describe('useWorkRecordsPersistence (login / logout)', () => {
 
     expect(records.value.map((item) => item.id)).toEqual([1, 2])
     expect(writes()).toEqual([])
+  })
+
+  it('keeps guest records on this device so a reload brings them back', async () => {
+    const records = ref([])
+    const first = useWorkRecordsPersistence(records, vi.fn())
+    records.value = [record(1)]
+    await settle(first)
+
+    // 模擬重新整理：新的 composable 從這台裝置讀回訪客班表
+    const reloaded = ref([])
+    const second = useWorkRecordsPersistence(reloaded, vi.fn())
+    await second.restoreGuestRecords()
+    expect(reloaded.value.map((item) => item.id)).toEqual([1])
+    expect(auth.request).not.toHaveBeenCalled()
+  })
+
+  it('never writes member records into the guest copy on this device', async () => {
+    const records = ref([])
+    const persistence = useWorkRecordsPersistence(records, vi.fn())
+    auth.token.value = 'member-token'
+    auth.request.mockImplementation(async (path, options) => (!options ? [record(20)] : undefined))
+    await persistence.loadMemberRecords()
+    records.value = [...records.value, record(21)]
+    await settle(persistence)
+    expect(guestLedgerStore.read('workRecords')).toEqual([])
+  })
+
+  it('clearGuestRecords removes the guest copy after import', async () => {
+    const records = ref([])
+    const persistence = useWorkRecordsPersistence(records, vi.fn())
+    records.value = [record(1)]
+    await settle(persistence)
+    persistence.clearGuestRecords()
+    expect(persistence.getGuestRecords()).toEqual([])
+    expect(guestLedgerStore.read('workRecords')).toEqual([])
   })
 })

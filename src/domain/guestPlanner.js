@@ -1,7 +1,7 @@
 import { formatLocalDate, parseLocalDate } from './date.js'
 import { getIncomeYear } from './incomeYear.js'
-import { quickGrossCents } from './quickEstimate.js'
-import { getWhmTaxBrackets } from './taxSettings.js'
+import { QUICK_LOADING, quickGrossCents, quickLoadingCents } from './quickEstimate.js'
+import { getSuperGuaranteeBp, getWhmTaxBrackets } from './taxSettings.js'
 
 /**
  * 訪客首頁的「薪資與生活試算」與「存款目標試算」。全部是示意，不寫入正式設定；
@@ -45,19 +45,50 @@ export function estimateWeeklyTaxCents(weeklyGrossCents, today) {
 }
 
 /**
- * @param {{ rateCents: number, hoursHundredths: number, rentCents: number, livingCents: number }} input
+ * 雇主另付的 Super（示意）：稅前週薪 × 該所得年度的 Super Guarantee 比例。需以 ATO 公告確認。
+ * Super 不從週薪扣除，也不算進可支配的結餘。
+ * @param {number} weeklyGrossCents
+ * @param {string} today YYYY-MM-DD，決定所得年度
+ */
+export function estimateWeeklySuperCents(weeklyGrossCents, today) {
+  if (!(weeklyGrossCents > 0)) return 0
+  const year = getIncomeYear(today)
+  const rateBp = getSuperGuaranteeBp(year?.startYear ?? new Date().getFullYear())
+  return Math.round((weeklyGrossCents * rateBp) / 10000)
+}
+
+/**
+ * @param {{ rateCents: number, hoursHundredths: number, rentCents: number, livingCents: number,
+ *   loadingHundredths?: number, loadingBp?: number }} input
+ *   loadingHundredths／loadingBp：選填的加成時數與加成比例（舊草稿沒有這兩個欄位，視為沒有加成）
  * @param {string} today
  */
-export function summarizePlanner({ rateCents, hoursHundredths, rentCents, livingCents }, today) {
-  const grossCents = quickGrossCents(rateCents, hoursHundredths)
+export function summarizePlanner(
+  {
+    rateCents,
+    hoursHundredths,
+    rentCents,
+    livingCents,
+    loadingHundredths = QUICK_LOADING.defaultHundredths,
+    loadingBp = QUICK_LOADING.defaultBp,
+  },
+  today,
+) {
+  const baseCents = quickGrossCents(rateCents, hoursHundredths)
+  const loadingCents = quickLoadingCents(rateCents, hoursHundredths, loadingHundredths, loadingBp)
+  const grossCents = baseCents + loadingCents
   const taxCents = estimateWeeklyTaxCents(grossCents, today)
   const netCents = grossCents - taxCents
+  const superCents = estimateWeeklySuperCents(grossCents, today)
   const costCents = rentCents + livingCents
   const weeklyBalanceCents = netCents - costCents
   return {
+    baseCents,
+    loadingCents,
     grossCents,
     taxCents,
     netCents,
+    superCents,
     costCents,
     weeklyBalanceCents,
     monthlyBalanceCents: Math.round((weeklyBalanceCents * WEEKS_PER_YEAR) / 12),

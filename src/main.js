@@ -24,6 +24,8 @@ const savedSession = value('expense-tracker.session')
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone
 const direct = {
   '/login': 'login',
+  '/signup': 'register',
+  '/register': 'register',
   '/more': 'more',
   '/admin': 'admin',
   '/privacy': 'privacy',

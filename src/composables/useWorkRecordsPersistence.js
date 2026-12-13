@@ -66,7 +66,14 @@ export function useWorkRecordsPersistence(records, onError, syncOptions = {}) {
     await nextTick()
   }
 
+  /** 訪客班表已匯入帳號或使用者要求清除：清掉訪客副本與保存的資料（不動目前畫面上的會員班表） */
+  function clearGuestRecords() {
+    guestRecords = []
+    writeGuest('work', [])
+  }
+
   return {
+    clearGuestRecords,
     getGuestRecords: () => guestRecords.map((record) => ({ ...record })),
     loadMemberRecords,
     restoreGuestRecords,

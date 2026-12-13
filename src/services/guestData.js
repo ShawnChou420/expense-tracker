@@ -1,3 +1,4 @@
+import { migrateGuestLedger, migrateGuestExtras } from '../domain/guestLedger.js'
 import { ref } from 'vue'
 import { browserStorage, createJsonStore } from './safeStorage.js'
 
@@ -34,6 +35,35 @@ const initial = () => ({
 })
 let data =
   saved?.version === 2 && typeof saved.id === 'string' && saved.id.length <= 80 ? saved : initial()
+// PR #91 stored guest records in two separate keys. Only retire a valid old copy
+// after its replacement is durable. A prior v2.2 save takes precedence.
+const ledger = migrateGuestLedger(store.read('et.guestLedger'))
+const extras = migrateGuestExtras(store.read('et.guestExtras'))
+if (ledger || extras) {
+  const legacy = {
+    work: ledger?.workRecords,
+    expenses: ledger?.expenses,
+    entries: ledger?.entries,
+    trips: ledger?.trips,
+    passengers: ledger?.passengers,
+    shopping: extras?.shopping?.items,
+    blackouts: extras?.blackouts,
+    notices: extras?.notices,
+    visa: extras?.visa ? [extras.visa] : [],
+  }
+  for (const [section, rows] of Object.entries(legacy)) {
+    if (!rows?.length) continue
+    const current = Array.isArray(data[section]) ? data[section] : []
+    if (section === 'visa' && current.length) continue
+    const key = (row) => (section === 'blackouts' ? row?.date : String(row?.id))
+    const seen = new Set(current.map(key))
+    data[section] = [...current, ...rows.filter((row) => !seen.has(key(row)))]
+  }
+  if (store.write(KEY, data)) {
+    if (ledger) store.remove('et.guestLedger')
+    if (extras) store.remove('et.guestExtras')
+  } else guestVolatile.value = true
+}
 export const guestId = () => data.id
 export function readGuest(section) {
   if (!sections.has(section) || !Array.isArray(data[section])) return []
@@ -63,6 +93,8 @@ export function onGuestCleared(reset) {
 export function clearGuestData() {
   data = initial()
   store.remove(KEY)
+  store.remove('et.guestLedger')
+  store.remove('et.guestExtras')
   for (const reset of resetters) reset()
   guestRevision.value += 1
 }

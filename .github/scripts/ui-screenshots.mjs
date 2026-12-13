@@ -158,6 +158,64 @@ for (const target of targets) {
     await context.close()
   }
 }
+
+// v4：英文 Landing、隱私說明、深層連結 /login，以及「重新整理後訪客資料仍在」
+{
+  const target = targets.find((item) => item.name === 'after')
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+    locale: 'en-AU',
+    timezoneId: 'Australia/Sydney',
+  })
+  const page = await context.newPage()
+  await page.clock.setFixedTime(new Date('2026-11-12T10:00:00+11:00'))
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  const checks = {}
+  const shot = (name) => page.screenshot({ path: join(outDir, `v4-${name}.png`) })
+  try {
+    await page.goto(target.url + '/app?view=stats', { waitUntil: 'networkidle' })
+    await page.waitForTimeout(600)
+    checks.landingVisible = await page.locator('.landing').isVisible()
+    checks.landingEnglish = /Working in Australia/.test(await page.locator('.landing__title').innerText())
+    await shot('landing-en')
+    await page.locator('.landing').screenshot({ path: join(outDir, 'v4-landing-en-hero.png') })
+    await page.getByRole('button', { name: 'Estimate my weekly pay' }).click()
+    await page.waitForTimeout(800)
+    checks.ctaFocusesRate = await page.evaluate(() => document.activeElement?.id === 'quick-rate')
+    await page.getByRole('button', { name: /Add loadings/ }).click()
+    await page.locator('#quick-loading-hours').fill('10')
+    await page.locator('#quick-loading-hours').press('Enter')
+    await page.getByRole('radio', { name: '+50%' }).click()
+    await page.waitForTimeout(300)
+    checks.breakdownVisible = await page.locator('.quick-pay__breakdown').isVisible()
+    await page.locator('.quick-pay__card').screenshot({ path: join(outDir, 'v4-estimator-en.png') })
+
+    // 重新整理：試算仍保留（保存在這台裝置）
+    await page.reload({ waitUntil: 'networkidle' })
+    await page.waitForTimeout(600)
+    checks.estimateKeptAfterReload = await page.locator('#quick-loading-hours').isVisible()
+
+    // 隱私說明（英文，不應出現中文）
+    await page.goto(target.url + '/privacy', {waitUntil:'networkidle'})
+    await page.locator('.public-page').waitFor()
+    checks.privacyHasNoChinese = !/[\u4e00-\u9fff]/.test(await page.locator('.public-page').innerText())
+    await shot('privacy-en')
+
+    // 深層連結：/login 直接打開登入，不是 Not Found
+    await page.goto(`${target.url}/login`, { waitUntil: 'networkidle' })
+    await page.waitForTimeout(800)
+    checks.deepLinkLoginOpens = await page.locator('.auth-sheet').isVisible()
+    checks.deepLinkUrlReset = new URL(page.url()).pathname === '/'
+    await shot('deep-link-login')
+  } catch (error) {
+    checks.error = String(error.message || error).slice(0, 400)
+    await shot('error').catch(() => {})
+  }
+  report.push({ target: 'after-v4-en', width: 390, horizontalOverflowPx: await overflowOf(page), errors, checks })
+  await context.close()
+}
 await browser.close()
 
 /**
@@ -465,6 +523,6 @@ const failedCheck = (checks) => Object.entries(checks).some(([name, value]) => {
   if (['previewShifts', 'fillPreviewCount', 'weekRecords'].includes(name)) return value !== 5
   return false
 })
-const failed = report.filter(row => row.target === 'after' &&
+const failed = report.filter(row => row.target.startsWith('after') &&
   (row.horizontalOverflowPx > 1 || row.errors.length || failedCheck(row.checks)))
 if (failed.length) throw new Error('新版介面回歸失敗，檢查 report.json：' + failed.map(row => row.width).join(', '))

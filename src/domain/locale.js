@@ -1,7 +1,7 @@
 // 介面語系：只影響畫面文字，與顯示貨幣、薪資或財務原始資料完全無關。
 
 export const SUPPORTED_LOCALES = /** @type {const} */ (['zh-TW', 'en-AU', 'ja', 'ko'])
-export const DEFAULT_LOCALE = 'zh-TW'
+export const DEFAULT_LOCALE = 'en-AU'
 export const LOCALE_STORAGE_KEY = 'expense-tracker.locale'
 
 /** 語言選單顯示名稱，一律用該語言自己的寫法，讓看不懂目前語言的人也找得到 */
@@ -14,7 +14,7 @@ export const LOCALE_OPTIONS = [
 
 /**
  * 把任意語言標籤（瀏覽器、localStorage、後端）轉成支援的語系；不支援回傳 null。
- * 簡體中文不支援，會回傳 null，最後由呼叫端退回繁體中文。
+ * 簡體中文不支援，會回傳 null，最後由呼叫端退回英文。
  * @param {unknown} tag
  * @returns {string | null}
  */
@@ -35,7 +35,7 @@ export function normalizeLocale(tag) {
 }
 
 /**
- * 決定第一次顯示的語系：已儲存的選擇優先，其次是瀏覽器語言，都不支援就用繁體中文。
+ * 決定第一次顯示的語系：已儲存的選擇優先，其次是瀏覽器語言，都不支援就用英文。
  * @param {{ saved?: unknown, browserLanguages?: readonly unknown[] }} [options]
  */
 export function resolveInitialLocale({ saved, browserLanguages = [] } = {}) {

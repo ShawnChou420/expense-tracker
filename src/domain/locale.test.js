@@ -29,10 +29,10 @@ describe('resolveInitialLocale', () => {
     expect(resolveInitialLocale({ browserLanguages: ['fr-FR', 'ja-JP', 'en-AU'] })).toBe('ja')
   })
 
-  it('儲存值無效或瀏覽器語言都不支援時用繁體中文', () => {
+  it('儲存值無效或瀏覽器語言都不支援時用英文', () => {
     expect(resolveInitialLocale({ saved: 'xx', browserLanguages: ['fr-FR', 'zh-CN'] })).toBe(
-      'zh-TW',
+      'en-AU',
     )
-    expect(resolveInitialLocale()).toBe('zh-TW')
+    expect(resolveInitialLocale()).toBe('en-AU')
   })
 })

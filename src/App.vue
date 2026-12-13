@@ -4,7 +4,6 @@ import { useI18n } from 'vue-i18n'
 import { applyAccountLocale } from './services/localePreference.js'
 import { joinList, weekdayShort } from './i18n/format.js'
 import { incomeCategoryLabel, leaveTypeLabel, leaveTypeShortLabel } from './i18n/labels.js'
-import * as XLSX from 'xlsx'
 import TripTracker from './components/TripTracker.vue'
 import ExpenseTracker from './components/ExpenseTracker.vue'
 import ShoppingList from './components/ShoppingList.vue'
@@ -1808,28 +1807,21 @@ const exportWeeklyJson = () => {
   const url = URL.createObjectURL(blob); const link = document.createElement('a'); link.href = url; link.download = 'weekly-records.json'; link.click(); URL.revokeObjectURL(url)
 }
 
-const exportWeeklyXlsx = () => {
-  if (records.value.length === 0) return
-  const sortedExportRecords = [...records.value].sort((a, b) => { if (a.workDate !== b.workDate) return a.workDate.localeCompare(b.workDate); return a.startTime.localeCompare(b.startTime) })
-  let cumulativePaidHours = 0
-  const totalRawMinutes = sortedExportRecords.reduce((sum, record) => sum + record.totalMinutes, 0)
-  const totalSmokoCount = sortedExportRecords.reduce((sum, record) => sum + record.smokoCount, 0)
-  const totalSmokoDeductMinutes = sortedExportRecords.reduce((sum, record) => sum + record.smokoDeductMinutes, 0)
-  const totalPaidMinutes = sortedExportRecords.reduce((sum, record) => sum + record.paidMinutes, 0)
-  const totalBasePay = roundTo(sortedExportRecords.reduce((sum, record) => sum + record.basePay, 0), 2)
-  const totalCasualPay = roundTo(sortedExportRecords.reduce((sum, record) => sum + record.casualPay, 0), 2)
-  const totalShiftPay = roundTo(sortedExportRecords.reduce((sum, record) => sum + record.shiftPay, 0), 2)
-  const totalGrossPay = roundTo(sortedExportRecords.reduce((sum, record) => sum + record.grossPay, 0), 2)
-  const totalPaidHours = roundTo(totalPaidMinutes / 60, 4)
-  const totalBaseHours = roundTo((totalPaidMinutes - sortedExportRecords.reduce((sum, r) => sum + r.timeHalfMinutes + r.doubleMinutes, 0)) / 60, 4)
-
-  const exportRows = sortedExportRecords.map((record) => {
-    cumulativePaidHours = roundTo(cumulativePaidHours + record.paidMinutes / 60, 4)
-    return ({ 日期: record.workDate, 開始時間: record.startTime, 結束時間: record.endTime, 計薪工時分鐘: record.paidMinutes, 當日總薪資: record.grossPay, 加總工時: cumulativePaidHours, 備註事項: record.remark || '' })
-  })
-  exportRows.push({ 日期: '合計', 開始時間: '', 結束時間: '', 計薪工時分鐘: totalPaidMinutes, 當日總薪資: totalGrossPay, 加總工時: totalPaidHours, 備註事項: '' })
-  const ws = XLSX.utils.json_to_sheet(exportRows); const wb = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(wb, ws, 'Weekly Summary'); XLSX.writeFile(wb, 'weekly-summary.xlsx')
+const exportWeeklyXlsx = async () => {
+  if (!records.value.length) return
+  const identity = authToken.value
+  try {
+    const { weeklyWorkbook } = await import('./services/weeklyWorkbook.js')
+    const blob = await weeklyWorkbook(records.value, document.documentElement.lang)
+    if (authToken.value !== identity) return
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(blob)
+    link.download = 'weekly-summary.xlsx'
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+  } catch {
+    showToast(t('common.retry'))
+  }
 }
 // =============================================================
 

@@ -443,8 +443,7 @@ defineExpose({ openTripForm })
         <div class="summary-stat summary-stat--paid">
           <span class="stat-dot" aria-hidden="true"></span>
           <div>
-            <span>{{ t('trips.received') }}</span
-            ><strong>{{ formatAud(stats.paidCents) }}</strong>
+            <span>{{ t('trips.received') }}</span><strong>{{ formatAud(stats.paidCents) }}</strong>
           </div>
         </div>
         <div class="summary-stat summary-stat--pending">

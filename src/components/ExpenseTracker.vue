@@ -908,9 +908,7 @@ defineExpose({ openForm, openEditor })
         <button type="button" :aria-label="t('common.previousWeek')" @click="moveWeek(-1)">
           <van-icon name="arrow-left" />
         </button>
-        <span
-          >{{ weekLabel }} <small>{{ t('expenses.monToSun') }}</small></span
-        >
+        <span>{{ weekLabel }} <small>{{ t('expenses.monToSun') }}</small></span>
         <button type="button" :aria-label="t('common.nextWeek')" @click="moveWeek(1)">
           <van-icon name="arrow" />
         </button>

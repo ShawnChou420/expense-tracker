@@ -114,7 +114,7 @@ async function openApp(member, viewport) {
   const page = await context.newPage()
   await page.clock.setFixedTime(new Date(`${TODAY}T10:00:00+11:00`))
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.goto(appUrl)
+  await page.goto(appUrl + '/app?view=stats')
   await page.locator('.visa-card').waitFor({ timeout: 20000 })
   return { context, page }
 }
@@ -210,7 +210,8 @@ const member = await createMember('a')
   result.savedRecords = saved.length
 
   // 批次請假：包含既有工作日 → 衝突提示，預設保留
-  await page.locator('.van-tabbar-item', { hasText: '日曆' }).click()
+  await page.locator('[data-nav="more"]').click()
+  await page.locator('[data-open=payroll]').click()
   await page.getByRole('button', { name: '請假區間' }).click()
   const leave = page.locator('.leave-sheet')
   // 在日曆上點起訖日：10/13 → 10/16
@@ -276,7 +277,8 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 430, height: 932 }
   await page.locator('.visa-card').scrollIntoViewIfNeeded()
   await shot(page, 'card-progress')
   check(`noHorizontalScroll${viewport.width}`, await noHorizontalScroll(page))
-  await page.locator('.van-tabbar-item', { hasText: '日曆' }).click()
+  await page.locator('[data-nav="more"]').click()
+  await page.locator('[data-open=payroll]').click()
   // 新版：補登歷史收在月份操作的「⋯」選單
   const historyButton = page.getByRole('button', { name: '補登歷史', exact: true })
   if (await historyButton.count()) await historyButton.click()
@@ -313,7 +315,7 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 430, height: 932 }
   })
   const page = await context.newPage()
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.goto(appUrl)
+  await page.goto(appUrl + '/app?view=stats')
   await page.locator('.home-block').first().waitFor()
   await page.waitForTimeout(1500)
   check('notTrackingHidesCard', (await page.locator('.visa-card').count()) === 0)

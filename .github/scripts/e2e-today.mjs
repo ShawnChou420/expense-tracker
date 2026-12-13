@@ -61,10 +61,13 @@ async function register(tag, password) {
 }
 
 /** 本地日期（與 App 相同：裝置時間） */
+process.env.TZ = 'Australia/Sydney'
 const pad = (n) => String(n).padStart(2, '0')
 const local = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 const today = local(new Date())
-const yesterday = local(new Date(Date.now() - 86400000))
+const priorDay = new Date()
+priorDay.setDate(priorDay.getDate() - 1)
+const yesterday = local(priorDay)
 
 const alice = await register('alice', 'Alice#Pass1')
 const bob = await register('bob', 'Bob#Pass1')
@@ -157,7 +160,7 @@ const browser = await chromium.launch()
 const errors = []
 let shotIndex = 0
 async function openApp(session, viewport) {
-  const context = await browser.newContext({ viewport, deviceScaleFactor: 2, locale: 'zh-TW' })
+  const context = await browser.newContext({ timezoneId: process.env.TZ, viewport, deviceScaleFactor: 2, locale: 'zh-TW' })
   await context.addInitScript((value) => localStorage.setItem('expense-tracker.session', JSON.stringify(value)), {
     token: session.token,
     email: session.email,
@@ -165,7 +168,7 @@ async function openApp(session, viewport) {
   })
   const page = await context.newPage()
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.goto(appUrl)
+  await page.goto(appUrl + '/app?view=stats')
   await page.locator('.home-header').waitFor({ timeout: 20000 })
   await page.locator('.home-modules').waitFor({ timeout: 20000 })
   await page.waitForTimeout(600)
@@ -211,7 +214,7 @@ const noHorizontalScroll = (page) => page.evaluate(() => document.documentElemen
 
   // 待辦：快速新增 → 勾選
   await page.getByLabel('快速新增今日待辦').fill('上班前磨刀')
-  await page.getByRole('button', { name: '新增', exact: true }).click()
+  await page.locator('.home-modules').getByRole('button', { name: '新增', exact: true }).click()
   await page.locator('.today-task', { hasText: '上班前磨刀' }).waitFor()
   await page.getByLabel('完成：上班前磨刀').click()
   await page.locator('.today-card__count', { hasText: '1 / 1 已完成' }).waitFor()
@@ -278,10 +281,10 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 430, height: 932 }
 
 // 訪客：今日區塊可用、小語固定一句
 {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })
+  const context = await browser.newContext({ timezoneId: process.env.TZ, viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 })
   const page = await context.newPage()
   page.on('pageerror', (error) => errors.push(error.message))
-  await page.goto(appUrl)
+  await page.goto(appUrl + '/app?view=stats')
   await page.locator('.today-quote__text').waitFor({ timeout: 20000 })
   check('guestSeesQuote', (await page.locator('.today-quote__text').innerText()).trim() === guestQuote.content)
   // 全新訪客：首頁是雙滑桿快速試算（UI 2.0 Sprint 3），預設 A$26.44 × 38 小時

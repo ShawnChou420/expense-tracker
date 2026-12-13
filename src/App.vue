@@ -1585,7 +1585,7 @@ async function saveHistoryRecords(newRecords) {
 
 function viewVisaProgress() {
   historyWizardOpen.value = false
-  activeTab.value = 'dashboard'
+  activeTab.value = 'stats'
   nextTick(() => document.querySelector('.visa-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
 }
 

@@ -11,7 +11,7 @@ const props = defineProps({
   show: Boolean,
   // 從「建立帳號並保留資料」打開時是 register；使用者仍可切回登入
   initialMode: { type: String, default: 'login' },
-  // 顯示「訪客資料暫存於本次開啟」提醒（註冊接續流程）
+  // 說明本機訪客資料與帳號匯入的關係
   guestNote: { type: Boolean, default: false },
 })
 const emit = defineEmits(['update:show', 'signed-in', 'open-privacy'])

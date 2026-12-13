@@ -9,6 +9,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -48,14 +50,18 @@ public class DailyJournalController {
     Map<String, Object> recent(Authentication auth, @RequestParam(defaultValue = "3") int limit) {
         long owner = LedgerController.owner(auth);
         int size = Math.max(1, Math.min(MAX_RECENT, limit));
-        // 「有紀錄」＝有心情或有非空白備註
+        // 純影音也計為一天，未完成或失敗的上傳不計。
         Integer days = db.queryForObject("""
             SELECT COUNT(*) FROM daily_journal
-            WHERE user_seq = ? AND (mood IS NOT NULL OR btrim(content) <> '')
+            WHERE user_seq = ? AND (mood IS NOT NULL OR btrim(content) <> '' OR EXISTS (
+                SELECT 1 FROM journal_media m WHERE m.user_seq = daily_journal.user_seq
+                    AND m.journal_date = daily_journal.journal_date AND m.status = 'ready'))
             """, Integer.class, owner);
         List<Map<String, Object>> recent = db.query("""
             SELECT journal_date, mood, content FROM daily_journal
-            WHERE user_seq = ? AND (mood IS NOT NULL OR btrim(content) <> '')
+            WHERE user_seq = ? AND (mood IS NOT NULL OR btrim(content) <> '' OR EXISTS (
+                SELECT 1 FROM journal_media m WHERE m.user_seq = daily_journal.user_seq
+                    AND m.journal_date = daily_journal.journal_date AND m.status = 'ready'))
             ORDER BY journal_date DESC LIMIT ?
             """,
             (rs, row) -> {
@@ -93,6 +99,14 @@ public class DailyJournalController {
               updated_at = now()
             """, owner, day, content, mood);
         return find(owner, day);
+    }
+
+    /** Related private objects are queued for removal by the database, in the same transaction. */
+    @DeleteMapping("/{date}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void delete(Authentication auth, @PathVariable String date) {
+        db.update("DELETE FROM daily_journal WHERE user_seq = ? AND journal_date = ?",
+            LedgerController.owner(auth), LocalDay.parse(date, "date"));
     }
 
     static String content(Object value) {

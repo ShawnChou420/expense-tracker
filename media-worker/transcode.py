@@ -116,7 +116,8 @@ def convert(source, mime, view, thumb):
              "-c:v", "libx264", "-profile:v", "main", "-preset", "veryfast", "-crf", "22",
              "-threads", "1", "-pix_fmt", "yuv420p", "-maxrate", "6M", "-bufsize", "12M",
              "-c:a", "aac", "-ac", "2", "-ar", "48000", "-b:a", "128k",
-             "-movflags", "+faststart", "-t", "60", str(view)], 115, 100_000_000)
+             "-movflags", "+faststart", "-t", "61", str(view)], 115, 100_000_000)
+        # Leave one extra second to reject deceptive container timestamps instead of truncating.
         _, actual_duration = inspect(view, "video/mp4")
         if abs(duration - actual_duration) > 0.5:
             raise Rejected("MEDIA_DECODE")

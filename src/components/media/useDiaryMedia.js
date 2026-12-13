@@ -213,6 +213,19 @@ export function useDiaryMedia(props, emit, t) {
     const queue = retry ? [retry] : [...drafts.value]
     uploading.value = true
     try {
+      if (props.beforeUpload) {
+        try {
+          const savedText = await props.beforeUpload()
+          if (current !== generation) return
+          if (savedText === false) {
+            error.value = 'saveFirst'
+            return
+          }
+        } catch {
+          if (current === generation) error.value = 'saveFirst'
+          return
+        }
+      }
       // Avoid several parallel 100 MB requests and keep the user's chosen order.
       for (const draft of queue) {
         if (generation !== current) return

@@ -204,6 +204,8 @@ if __name__ == "__main__":
     if dsn.hostname != "127.0.0.1" or dsn.path != "/media_only" or dsn.query:
         raise SystemExit("Use the dedicated disposable loopback database media_only")
     with tempfile.TemporaryDirectory() as temp, psycopg.connect(dsn.geturl(), autocommit=True) as db:
-        if db.execute("SELECT 1 FROM journal_media LIMIT 1").fetchall() or any(p.is_file() for p in store.root.rglob("*")):
+        if (db.execute("SELECT 1 FROM journal_media LIMIT 1").fetchall()
+                or db.execute("SELECT 1 FROM media_cleanup LIMIT 1").fetchall()
+                or any(p.is_file() for p in store.root.rglob("*"))):
             raise SystemExit("Use a fresh empty test database and private temporary object directory")
         checks(db, store, Path(temp))

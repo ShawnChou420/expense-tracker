@@ -170,7 +170,7 @@ class MediaService {
             ORDER BY journal_date DESC, sort_order, created_at, id FOR SHARE
             """, (r, n) -> {
                 boolean ready = "ready".equals(r.getString(5)) && scope().equals(r.getString(8));
-                return new Item(r.getObject(1, UUID.class), r.getString(2), r.getString(3), r.getLong(4),
+                return new Item(r.getObject(1, UUID.class), r.getObject(2, LocalDate.class).toString(), r.getString(3), r.getLong(4),
                     r.getString(5), r.getObject(6, Integer.class),
                     ready ? storage.orElseThrow().download(r.getObject(7, UUID.class), MediaStorage.Variant.thumb) : null,
                     r.getString(9));

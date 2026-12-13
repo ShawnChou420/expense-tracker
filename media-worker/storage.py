@@ -115,7 +115,12 @@ class R2Store:
                 copy_exact(stream, sink, size)
 
     def publish(self, key, path, mime):
-        disposition = "attachment" if key.endswith("/source") else "inline"
+        disposition = "inline"
+        if key.endswith("/source"):
+            suffix = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic",
+                      "image/heif": "heif", "video/quicktime": "mov", "video/mp4": "mp4"}[mime]
+            disposition = f'attachment; filename="diary.{suffix}"'
+            mime = "application/octet-stream"
         with path.open("rb") as source:
             self.client.put_object(
                 Bucket=self.bucket, Key=checked(key), Body=source, ContentType=mime, IfNoneMatch="*",

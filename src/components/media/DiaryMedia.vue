@@ -11,6 +11,7 @@ const props = defineProps({
   date: { type: String, required: true },
   privateMode: Boolean,
   verified: Boolean,
+  beforeUpload: { type: Function, default: null },
 })
 const emit = defineEmits(['changed', 'needs-verification', 'busy'])
 const { t, locale } = useI18n({ useScope: 'local', messages: mediaMessages })

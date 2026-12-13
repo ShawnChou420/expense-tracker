@@ -76,7 +76,7 @@ def publish(store, job, destination):
         duration = convert(source, mime, view, thumb)
         base = f"private/{destination}/"
         # Never let the browser PUT any of these objects. Each processing attempt owns fresh keys.
-        store.publish(base + "source", source, "application/octet-stream")
+        store.publish(base + "source", source, mime)
         store.publish(base + "view", view, "video/mp4" if movie else "image/jpeg")
         store.publish(base + "thumb", thumb, "image/jpeg")
         return duration
@@ -124,7 +124,13 @@ def process_one(db, store):
     return True
 
 
+def stop(signum, frame):
+    # Leave the lease recoverable and let TemporaryDirectory remove local copies.
+    raise SystemExit
+
+
 def work(db, store, once):
+    pause = max(1, min(120, int(os.environ.get("MEDIA_POLL_SECONDS", "5"))))
     next_check = 0
     while True:
         if time.monotonic() >= next_check:
@@ -136,7 +142,7 @@ def work(db, store, once):
         if not processed and not cleaned:
             if once:
                 return
-            time.sleep(3)
+            time.sleep(pause)
 
 
 def main():
@@ -148,6 +154,7 @@ def main():
     os.umask(0o077)
     store = open_store()
     signal.signal(signal.SIGALRM, timeout)
+    signal.signal(signal.SIGTERM, stop)
     while True:
         try:
             with psycopg.connect(os.environ["MEDIA_DATABASE_URL"], autocommit=True, connect_timeout=10,

@@ -1,5 +1,11 @@
 // Local messages stay with the lazy-loaded diary features. Keep the four translations together.
 const copy = {
+  saveFirst: [
+    '日記尚未存好，請先儲存文字再上傳。',
+    'Save your diary text before uploading.',
+    '日記の文章を保存してからアップロードしてください。',
+    '일기를 먼저 저장한 후 업로드하세요.',
+  ],
   title: ['私人相簿', 'Private album', '非公開アルバム', '비공개 앨범'],
   today: ['照片與影片', 'Photos & videos', '写真と動画', '사진 및 동영상'],
   pick: ['選相簿', 'Library', '写真を選ぶ', '앨범'],

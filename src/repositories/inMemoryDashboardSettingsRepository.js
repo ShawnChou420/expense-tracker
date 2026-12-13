@@ -1,11 +1,12 @@
-// Temporary settings only. Reloading or restarting the app removes the goal and day target.
+import { readGuest, writeGuest, onGuestCleared } from '../services/guestData.js'
+
 import { apiRequest, authToken } from '../services/authSession.js'
 import { guestDraftStore } from '../services/guestDraftStore.js'
 // 3.0：訪客的存款目標與每週預算也存進這台裝置的本機草稿，重新整理後仍在；登入時照舊匯入
 /** @type {Record<string, any> | null} */
 let savingGoal = guestDraftStore.draft.value?.savingGoal ?? null
 /** @type {number | null} */
-let workDayTarget = null
+let workDayTarget = readGuest('workTarget')[0] ?? null
 /** 訪客的每週生活費預算（AUD cents）：只在記憶體，登入時可匯入 */
 /** @type {number | null} */
 let weeklyBudgetCents = guestDraftStore.draft.value?.weeklyBudgetCents ?? null
@@ -13,6 +14,7 @@ let weeklyBudgetCents = guestDraftStore.draft.value?.weeklyBudgetCents ?? null
 /** @type {Record<string, any> | null} */
 let dashboardLayout = null
 
+onGuestCleared(resetGuestDashboardSettings)
 export const dashboardSettingsRepository = {
   /** 一次取回存款目標、工作日目標與首頁自訂（會員只打一次 API） */
   async getSettings() {
@@ -83,6 +85,7 @@ export const dashboardSettingsRepository = {
       return result.target
     }
     workDayTarget = target
+    writeGuest('workTarget', target == null ? [] : [target])
     return target
   },
 }
@@ -94,6 +97,7 @@ export function getGuestDashboardSettings() {
 /** 匯入會員完成或清除本機草稿後：訪客的存款目標與預算一併清空 */
 export function resetGuestDashboardSettings() {
   savingGoal = null
+  dashboardLayout = null
   workDayTarget = null
   weeklyBudgetCents = null
 }

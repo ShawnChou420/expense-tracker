@@ -45,6 +45,8 @@ public class QuickEntryService {
     /** 產生新金鑰；同一位會員同時只有一把有效金鑰，舊的立即停用。 */
     @Transactional
     IssuedKey issue(long userSeq) {
+        AutoPayDevices.requireVerified(db, userSeq);
+        throttle("issue:" + userSeq);
         db.update("UPDATE quick_entry_token SET revoked_at = now() WHERE user_seq = ? AND revoked_at IS NULL", userSeq);
         String token = newSecret(PREFIX);
         String prefix = token.substring(0, 7);
@@ -117,7 +119,9 @@ public class QuickEntryService {
         return ever != null && ever > 0 ? "REVOKED" : "NOT_CONFIGURED";
     }
 
+    @Transactional
     void revoke(long userSeq) {
+        db.update("DELETE FROM quick_entry_pairing WHERE user_seq = ? AND confirmed_at IS NULL", userSeq);
         db.update("UPDATE quick_entry_token SET revoked_at = now() WHERE user_seq = ? AND revoked_at IS NULL", userSeq);
     }
 
@@ -174,11 +178,13 @@ public class QuickEntryService {
      */
     static long parseAmountCents(Object value) {
         String text = value == null ? "" : String.valueOf(value).trim();
-        String cleaned = text.replaceAll("(?i)\\b(AUD|USD|NZD|EUR|GBP|JPY|TWD|HKD|SGD|CAD)\\b", "")
-            .replaceAll("澳元|澳幣|澳币", "")
-            .replaceAll("[A-Za-z$€£¥₩\\s,\\u00A0]", "");
-        if (!cleaned.matches("\\d{1,5}(\\.\\d{1,2})?|\\d{1,5}\\.\\d{3,}"))
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "看不懂金額：" + abbreviate(text, 30));
+        if (text.length() > 48) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "無效金額");
+        String cleaned = text.replace(' ', ' ').trim()
+            .replaceFirst("(?i)^(?:AUD|AU?\\$|\\$)\\s*", "")
+            .replaceFirst("(?i)\\s*(?:AUD|澳元|澳幣|澳币)$", "");
+        if (!cleaned.matches("(?:\\d{1,5}|\\d{1,2},\\d{3})(?:\\.\\d+)?"))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "無效金額");
+        cleaned = cleaned.replace(",", "");
         long cents = new BigDecimal(cleaned).multiply(BigDecimal.valueOf(100))
             .setScale(0, RoundingMode.HALF_UP).longValueExact();
         if (cents <= 0 || cents > 9_999_999)

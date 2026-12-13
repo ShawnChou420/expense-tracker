@@ -15,7 +15,7 @@ import { authToken } from '../services/authSession.js'
  * 所以日曆金額與首頁 Dashboard 用的是同一份資料來源。登入身分變更時清空，下次需要再讀。
  * @param {(error: Error) => void} [onError]
  */
-export function useLedgerSnapshot(onError = () => {}) {
+export function useLedgerSnapshot(onError = () => {}, onLoaded = () => {}) {
   const trips = ref([])
   const expenses = ref([])
   const passengers = ref([])
@@ -30,14 +30,14 @@ export function useLedgerSnapshot(onError = () => {}) {
   async function refresh() {
     const current = ++seq
     try {
-      const [nextTrips, nextExpenses, nextPassengers, nextDeposits, nextEntries] = await Promise.all([
-        tripRepository.list(),
-        expenseRepository.list(),
-        passengerRepository.list(),
-        salaryDepositRepository.list().catch(() => null),
-        // 手動交易讀取失敗時不擋住日曆其他資料
-        financialEntryRepository.list().catch(() => []),
-      ])
+      const [nextTrips, nextExpenses, nextPassengers, nextDeposits, nextEntries] =
+        await Promise.all([
+          tripRepository.list(),
+          expenseRepository.list(),
+          passengerRepository.list(),
+          salaryDepositRepository.list(),
+          financialEntryRepository.list(),
+        ])
       if (current !== seq) return
       trips.value = nextTrips || []
       expenses.value = nextExpenses || []
@@ -45,6 +45,7 @@ export function useLedgerSnapshot(onError = () => {}) {
       salaryDeposits.value = nextDeposits
       entries.value = nextEntries || []
       loaded.value = true
+      onLoaded()
     } catch (error) {
       if (current === seq) onError(/** @type {Error} */ (error))
     }

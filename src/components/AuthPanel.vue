@@ -11,7 +11,7 @@ const props = defineProps({
   show: Boolean,
   // 從「建立帳號並保留資料」打開時是 register；使用者仍可切回登入
   initialMode: { type: String, default: 'login' },
-  // 顯示「訪客資料暫存於本次開啟」提醒（註冊接續流程）
+  // 說明本機訪客資料與帳號匯入的關係
   guestNote: { type: Boolean, default: false },
 })
 const emit = defineEmits(['update:show', 'signed-in', 'open-privacy'])
@@ -28,6 +28,7 @@ const busy = ref(false)
 const error = ref('')
 const errorAction = ref(null) // { label, run }
 const emailVerification = ref(false)
+const passwordReset = ref(false)
 // 是否已從後端確認過 Email 驗證設定；連不上時為 false，註冊前會再試一次
 const configLoaded = ref(false)
 const resendIn = ref(0)
@@ -36,7 +37,15 @@ let timer = null
 watch(
   () => props.show,
   async (show) => {
-    if (!show) return
+    if (!show) {
+      email.value = ''
+      code.value = ''
+      password.value = ''
+      showPassword.value = false
+      step.value = 'form'
+      configLoaded.value = false
+      return
+    }
     error.value = ''
     if (['login', 'register'].includes(props.initialMode) && step.value === 'form') switchMode(props.initialMode)
     await loadConfig()
@@ -49,6 +58,7 @@ async function loadConfig() {
   const config = await getAuthConfig()
   if (config) {
     emailVerification.value = Boolean(config.emailVerification)
+    passwordReset.value = config.passwordResetAvailable ?? emailVerification.value
     configLoaded.value = true
   }
   return configLoaded.value
@@ -143,7 +153,7 @@ async function submit() {
     if (mode.value === 'login' && message.includes('不正確')) {
       fail(
         'Email 或密碼不正確。',
-        emailVerification.value ? { label: t('auth.resetViaEmail'), run: () => switchMode('forgot') } : null,
+        passwordReset.value ? { label: t('auth.resetViaEmail'), run: () => switchMode('forgot') } : null,
       )
     } else if (message.includes('已經註冊過')) {
       fail(message, { label: t('auth.switchToLogin'), run: () => switchMode('login') })
@@ -288,7 +298,7 @@ const primaryLabel = computed(() => {
       <div class="auth-sheet__links">
         <template v-if="mode === 'login'">
           <button type="button" class="auth-sheet__switch" @click="switchMode('register')">{{ t('auth.noAccount') }}</button>
-          <button v-if="emailVerification" type="button" class="auth-sheet__link" @click="switchMode('forgot')">{{ t('account.forgotPassword') }}</button>
+          <button v-if="passwordReset" type="button" class="auth-sheet__link" @click="switchMode('forgot')">{{ t('account.forgotPassword') }}</button>
         </template>
         <button v-else type="button" class="auth-sheet__switch" @click="switchMode('login')">{{ t('auth.haveAccount') }}</button>
       </div>

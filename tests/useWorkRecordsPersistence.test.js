@@ -12,7 +12,7 @@ vi.mock('../src/services/authSession.js', async () => {
 })
 
 import { useWorkRecordsPersistence } from '../src/composables/useWorkRecordsPersistence.js'
-import { guestLedgerStore } from '../src/services/guestLedgerStore.js'
+import { clearGuestData, readGuest } from '../src/services/guestData.js'
 
 const record = (id, extra = {}) => ({
   id,
@@ -39,7 +39,7 @@ describe('useWorkRecordsPersistence (login / logout)', () => {
   beforeEach(() => {
     auth.token.value = null
     auth.request.mockReset()
-    guestLedgerStore.clear()
+    clearGuestData()
   })
 
   it('keeps guest edits in memory without calling the API', async () => {
@@ -138,7 +138,7 @@ describe('useWorkRecordsPersistence (login / logout)', () => {
     await persistence.loadMemberRecords()
     records.value = [...records.value, record(21)]
     await settle(persistence)
-    expect(guestLedgerStore.read('workRecords')).toEqual([])
+    expect(readGuest('work')).toEqual([])
   })
 
   it('clearGuestRecords removes the guest copy after import', async () => {
@@ -148,6 +148,6 @@ describe('useWorkRecordsPersistence (login / logout)', () => {
     await settle(persistence)
     persistence.clearGuestRecords()
     expect(persistence.getGuestRecords()).toEqual([])
-    expect(guestLedgerStore.read('workRecords')).toEqual([])
+    expect(readGuest('work')).toEqual([])
   })
 })

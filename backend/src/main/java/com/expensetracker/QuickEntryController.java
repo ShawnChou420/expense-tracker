@@ -30,7 +30,7 @@ import org.springframework.web.server.ResponseStatusException;
  * Apple Pay 自動記帳。
  * <ul>
  *   <li>/api/quick-entry-token：會員在 App 裡產生、查看、停用金鑰（一般登入驗證）。</li>
- *   <li>/api/quick-expense：iPhone 捷徑用金鑰新增一筆「待確認」支出（不走登入，SecurityConfig 放行，由這裡驗證金鑰）。</li>
+ *   <li>/api/quick-expense：iPhone 捷徑用金鑰相容舊版捷徑，新增一筆已付支出（不走登入，SecurityConfig 放行，由這裡驗證金鑰）。</li>
  * </ul>
  */
 @RestController
@@ -80,12 +80,8 @@ public class QuickEntryController {
      */
     @GetMapping("/quick-expense/ping")
     Map<String, Object> ping(@RequestHeader(value = "Authorization", required = false) String authorization) {
-        long userSeq = keys.userFor(authorization);
-        List<String> names = db.query(
-            "SELECT coalesce(nullif(trim(nickname), ''), split_part(email_normalized, '@', 1)) FROM user_info WHERE seq = ?",
-            (rs, row) -> rs.getString(1), userSeq);
-        String who = names.isEmpty() ? "" : " " + names.get(0);
-        return Map.of("ok", true, "message", "已連結" + who + " 的 Expense Tracker，之後用 Apple Pay 付款會自動記帳");
+        keys.userFor(authorization);
+        return Map.of("ok", true, "message", "已連結 Expense Tracker");
     }
 
     /** 外幣或無法安全入帳的資料：明確拒絕，不污染 AUD 預算 */
@@ -99,7 +95,7 @@ public class QuickEntryController {
         if (body == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "缺少付款資料");
 
         // 1. 交易文字（選填）：只接受已確認的格式，原文只用來解析、不儲存。
-        //    欄位名稱 rawText；自己做的「收到 CommBank 通知」捷徑常用 text，兩個都接受（rawText 優先）
+        //    欄位名稱 rawText；舊版手動輸入常用 text，兩個都接受（rawText 優先）
         String rawText = firstNonEmpty(QuickEntryService.cleanText(body.get("rawText"), 1000),
             QuickEntryService.cleanText(body.get("text"), 1000));
         var fromText = QuickExpenseParser.parse(rawText).orElse(null);
@@ -123,18 +119,15 @@ public class QuickEntryController {
 
         String merchant = firstNonEmpty(QuickEntryService.clean(body.get("merchant"), 120),
             fromText == null ? "" : QuickEntryService.clean(fromText.merchant(), 120));
-        String location = firstNonEmpty(QuickEntryService.clean(body.get("merchantLocation"), 120),
-            fromText == null ? "" : QuickEntryService.clean(fromText.merchantLocation(), 120));
         String hint = firstNonEmpty(QuickEntryService.clean(body.get("categoryHint"), 60),
             fromText == null ? "" : fromText.categoryHint());
-        String card = QuickEntryService.clean(body.get("card"), 60);
         String transactionId = QuickEntryService.clean(body.get("transactionId"), 100);
         OffsetDateTime transactionAt = parseTransactionAt(body.get("transactionAt"));
         LocalDate date = body.get("date") != null ? LocalDay.parse(body.get("date"), "date")
             : transactionAt != null ? transactionAt.atZoneSameInstant(DEFAULT_ZONE).toLocalDate()
             : LocalDate.now(DEFAULT_ZONE);
         String label = merchant.isEmpty() ? "Apple Pay" : merchant;
-        String message = "已記帳 " + formatAud(amountCents) + " " + label;
+        String message = "已記帳，請開啟 Expense Tracker 查看";
 
         // 4. 防重複：同一位會員的請求依序處理，避免同時重送各新增一筆
         db.queryForList("SELECT pg_advisory_xact_lock(?)", lockKey(userSeq, transactionId));
@@ -181,7 +174,7 @@ public class QuickEntryController {
         record.put("group", category[0]);
         record.put("category", category[1]);
         record.put("title", label);
-        // 備註只放使用者自己的文字（和手動記帳相同）；卡片另存在 card 欄位
+        // 舊捷徑可能帶有卡片、位置與交易識別碼，不再永久保存這些原始欄位。
         record.put("note", "");
         record.put("frequency", "NONE");
         record.put("intervalDays", null);
@@ -197,10 +190,7 @@ public class QuickEntryController {
         // 正常交易直接入帳，不需要人工確認
         record.put("needsReview", false);
         record.put("merchant", merchant);
-        record.put("card", card);
-        if (!location.isEmpty()) record.put("merchantLocation", location);
         if (transactionAt != null) record.put("transactionAt", transactionAt.toString());
-        if (!transactionId.isEmpty()) record.put("transactionId", transactionId);
         ledger.saveExpense(new UsernamePasswordAuthenticationToken(userSeq, null, List.of()), id, record);
         if (activity != null)
             activity.success(userSeq, "QUICK_EXPENSE_CREATED", Map.of("category", category[1],

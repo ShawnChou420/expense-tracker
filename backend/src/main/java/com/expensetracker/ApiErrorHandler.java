@@ -41,6 +41,11 @@ public class ApiErrorHandler {
     }
 
     /** 例如：用到別人已使用的 UUID。只記錯誤類型，不記 SQL 內容 */
+    @ExceptionHandler(org.springframework.dao.ConcurrencyFailureException.class)
+    ResponseEntity<Map<String, String>> concurrentEdit(RuntimeException error) {
+        return body(HttpStatus.CONFLICT, "CONCURRENT_EDIT");
+    }
+
     @ExceptionHandler(DuplicateKeyException.class)
     ResponseEntity<Map<String, String>> duplicate(DuplicateKeyException exception) {
         log.warn("資料衝突：{}", exception.getClass().getSimpleName());
@@ -57,7 +62,7 @@ public class ApiErrorHandler {
     }
 
     /** 前端送來的欄位型別不對（例如數字欄位傳了文字） */
-    @ExceptionHandler({ ClassCastException.class, NumberFormatException.class })
+    @ExceptionHandler({ ClassCastException.class, NumberFormatException.class, org.springframework.http.converter.HttpMessageNotReadableException.class })
     ResponseEntity<Map<String, String>> badInput(RuntimeException exception) {
         log.warn("輸入格式錯誤：{}", exception.getClass().getSimpleName());
         return body(HttpStatus.BAD_REQUEST, "請檢查輸入資料");
@@ -73,13 +78,13 @@ public class ApiErrorHandler {
     /** 資料庫連線或查詢失敗：記錄事件，回傳可重試的訊息與 request id */
     @ExceptionHandler(org.springframework.dao.DataAccessException.class)
     ResponseEntity<Map<String, String>> database(org.springframework.dao.DataAccessException exception) {
-        log.error("資料庫操作失敗 rid={}", RequestTiming.currentRequestId(), exception);
+        log.error("資料庫操作失敗 rid={} code={}", RequestTiming.currentRequestId(), errorCode(exception));
         record("DATABASE", "DB_ERROR", exception);
         return withRequestId(HttpStatus.SERVICE_UNAVAILABLE, "資料庫暫時無法使用，請稍後再試");
     }
 
     /**
-     * 其他未預期的錯誤：Stack trace 只寫在伺服器 log（用 request id 查），
+     * 其他未預期的錯誤：僅記錄類別及 request id，避免 JDBC 訊息或輸入值進入記錄，
      * 資料庫只存錯誤代碼，前端只看到安全的訊息與 request id。
      */
     @ExceptionHandler(Exception.class)
@@ -89,7 +94,7 @@ public class ApiErrorHandler {
             return ResponseEntity.status(error.getStatusCode()).body(Map.of("detail", "請求格式不正確"));
         if (exception instanceof org.springframework.security.access.AccessDeniedException
             || exception instanceof org.springframework.security.core.AuthenticationException) throw exception;
-        log.error("未預期的錯誤 rid={}", RequestTiming.currentRequestId(), exception);
+        log.error("未預期的錯誤 rid={} code={}", RequestTiming.currentRequestId(), errorCode(exception));
         record("API_ERROR", "API_ERROR", exception);
         return withRequestId(HttpStatus.INTERNAL_SERVER_ERROR, "系統發生錯誤，請稍後再試");
     }

@@ -70,10 +70,10 @@ describe('Apple Pay 自動記帳', () => {
     ).toEqual(['b', 'a'])
   })
 
-  it('builds the run-shortcut link with an encoded name and key', () => {
-    expect(shortcutRunUrl('Expense Tracker 記帳', 'qe_Ab12')).toBe(
-      'shortcuts://run-shortcut?name=Expense%20Tracker%20%E8%A8%98%E5%B8%B3&input=text&text=qe_Ab12',
-    )
+  it('never passes a persistent key in a URL', () => {
+    for (const key of ['qe_' + 'A'.repeat(32), 'apd_' + 'B'.repeat(32)]) {
+      expect(() => shortcutRunUrl('ET AutoPay', key)).toThrow()
+    }
   })
 
   it('treats a ping after tapping link as linked', () => {

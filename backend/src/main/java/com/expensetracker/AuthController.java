@@ -1,11 +1,15 @@
 package com.expensetracker;
 
+import jakarta.mail.internet.AddressException;
+import jakarta.mail.internet.InternetAddress;
+import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.security.core.Authentication;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -20,22 +24,38 @@ public class AuthController {
     private final AuthService auth;
     private final EmailCodeService codes;
     private final MailService mail;
+    private final EmailVerificationService links;
+    private final EmailRateLimit rate;
 
-    AuthController(AuthService auth, EmailCodeService codes, MailService mail) {
+    private final ThemeService themes;
+
+    AuthController(AuthService auth, EmailCodeService codes, MailService mail, EmailVerificationService links, EmailRateLimit rate, ThemeService themes) {
+        this.themes = themes;
         this.auth = auth;
         this.codes = codes;
         this.mail = mail;
+        this.links = links;
+        this.rate = rate;
     }
 
-    record Credentials(String email, String password) {}
-    record RegisterRequest(String email, String password, String code) {}
-    record CodeRequest(String email, String purpose) {}
-    record TokenResponse(String token, Instant expiresAt, String email, java.util.List<String> roles) {}
+    record Credentials(String email, String password) {
+        @Override public String toString() { return "Credentials[redacted]"; }
+    }
+    record RegisterRequest(String email, String password, String code, String locale) {
+        @Override public String toString() { return "RegisterRequest[redacted]"; }
+    }
+    record CodeRequest(String email, String purpose, String locale) {
+        @Override public String toString() { return "CodeRequest[redacted]"; }
+    }
+    record TokenResponse(String token, Instant expiresAt, String email, java.util.List<String> roles,
+                         long userSeq, boolean emailVerified, boolean emailVerificationAvailable) {
+        @Override public String toString() { return "TokenResponse[redacted]"; }
+    }
 
     private TokenResponse response(AuthService.IssuedToken result) {
-        Long seq = auth.userSeqForEmail(result.email());
-        return new TokenResponse(result.token(), result.expiresAt(), result.email(),
-            seq == null ? java.util.List.of() : auth.rolesFor(seq));
+        var member = auth.sessionProfile(result.userSeq());
+        return new TokenResponse(result.token(), result.expiresAt(), member.email(), member.roles(),
+            member.userSeq(), member.verified(), mail.linksEnabled());
     }
 
     @ExceptionHandler(ResponseStatusException.class)
@@ -77,62 +97,79 @@ public class AuthController {
         }
     }
 
-    static void validateEmail(String email) {
+    /** Stricter only for mail delivery and new accounts. Keep existing login behaviour. */
+    static void validateAddress(String email) {
         validate(new Credentials(email, "x".repeat(MIN_PASSWORD_LENGTH)));
+        String address = AuthService.normalizeEmail(email);
+        try {
+            var parsed = new InternetAddress(address, true);
+            parsed.validate();
+            if (address.length() > 100 || address.codePoints().anyMatch(Character::isISOControl)
+                || !address.equals(parsed.getAddress()) || parsed.isGroup()) throw new AddressException();
+        } catch (AddressException invalid) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "請輸入有效的 Email");
+        }
     }
 
-    /** 前端用來決定註冊是否需要驗證碼、是否提供忘記密碼 */
+    /** emailVerification is the pre-v2.2 flag for codes during registration, retained for existing clients. */
     @GetMapping("/config")
     Map<String, Object> config() {
-        return Map.of("emailVerification", codes.enabled());
+        return Map.of("emailVerification", mail.registrationCodeRequired(),
+            "emailVerificationAvailable", mail.linksEnabled(), "passwordResetAvailable", mail.enabled(),
+            "themes", themes.catalog(false));
     }
 
     @PostMapping("/email-code")
-    ResponseEntity<Map<String, Object>> emailCode(@RequestBody CodeRequest request) {
+    ResponseEntity<Map<String, Object>> emailCode(@RequestBody CodeRequest request, HttpServletRequest source) {
         if (request == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "請輸入有效的 Email");
-        validateEmail(request.email());
+        validateAddress(request.email());
         EmailCodeService.Purpose purpose;
         try {
             purpose = EmailCodeService.Purpose.valueOf(String.valueOf(request.purpose()));
         } catch (IllegalArgumentException exception) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "不支援的驗證類型");
         }
-        codes.request(AuthService.normalizeEmail(request.email()), purpose);
+        rate.send(source.getRemoteAddr());
+        codes.request(AuthService.normalizeEmail(request.email()), purpose, request.locale());
         return ResponseEntity.accepted().body(Map.of(
             "resendAfterSeconds", EmailCodeService.RESEND_SECONDS,
             "expiresInMinutes", EmailCodeService.CODE_TTL_MINUTES));
     }
 
     @PostMapping("/register")
-    TokenResponse register(@RequestBody RegisterRequest request) {
+    @Transactional(noRollbackFor = EmailCodeService.CodeRefused.class)
+    TokenResponse register(@RequestBody RegisterRequest request, HttpServletRequest source) {
         if (request == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "請輸入有效的 Email");
         validateNewPassword(new Credentials(request.email(), request.password()));
-        boolean verify = codes.enabled();
-        if (verify) {
+        validateAddress(request.email());
+        boolean codeRequired = mail.registrationCodeRequired();
+        if (codeRequired) {
+            rate.check(source.getRemoteAddr());
             codes.verify(AuthService.normalizeEmail(request.email()), EmailCodeService.Purpose.REGISTER, request.code());
+        } else {
+            rate.send(source.getRemoteAddr());
         }
-        var result = auth.register(request.email(), request.password(), verify);
-        if (verify) {
-            // 歡迎信在背景寄出：SMTP 慢或失敗都不影響註冊回應
-            mail.sendInBackground(result.email(), "歡迎使用 WORK & SAVE",
-                "你的帳號 " + result.email() + " 已經建立完成。", MailService.welcomeHtml(result.email()));
-        }
+        var result = auth.register(request.email(), request.password(), codeRequired);
+        if (codeRequired) mail.notifyAfterCommit(result.email(), MailTemplate.welcome(request.locale()));
+        else if (mail.linksEnabled()) links.request(result.userSeq(), null, null, request.locale());
         return response(result);
     }
 
     @PostMapping("/reset-password")
-    TokenResponse resetPassword(@RequestBody RegisterRequest request) {
+    @Transactional(noRollbackFor = EmailCodeService.CodeRefused.class)
+    TokenResponse resetPassword(@RequestBody RegisterRequest request, HttpServletRequest source) {
         if (request == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "請輸入有效的 Email");
-        if (!codes.enabled()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Email 驗證尚未啟用");
+        if (!mail.enabled()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Email 驗證尚未啟用");
         validateNewPassword(new Credentials(request.email(), request.password()));
+        rate.check(source.getRemoteAddr());
         codes.verify(AuthService.normalizeEmail(request.email()), EmailCodeService.Purpose.RESET_PASSWORD, request.code());
         var result = auth.resetPassword(request.email(), request.password());
+        mail.notifyAfterCommit(result.email(), MailTemplate.passwordReset(request.locale()));
         return response(result);
     }
 
     @PostMapping("/login")
-    TokenResponse login(@RequestBody Credentials credentials,
-                        jakarta.servlet.http.HttpServletRequest request) {
+    TokenResponse login(@RequestBody Credentials credentials, HttpServletRequest request) {
         validate(credentials);
         var result = auth.login(credentials.email(), credentials.password(), request.getRemoteAddr());
         return response(result);
@@ -144,10 +181,10 @@ public class AuthController {
         auth.logout((Long) authentication.getPrincipal(), header.substring(7));
     }
 
-    /** 目前登入的會員；roles 讓前端決定是否顯示管理後台（後端每個管理 API 仍會重新驗證） */
     @GetMapping("/me")
     Map<String, Object> me(Authentication authentication) {
-        long seq = (Long) authentication.getPrincipal();
-        return Map.of("email", auth.emailFor(seq), "roles", auth.rolesFor(seq));
+        var member = auth.sessionProfile((Long) authentication.getPrincipal());
+        return Map.of("email", member.email(), "roles", member.roles(), "userSeq", member.userSeq(),
+            "emailVerified", member.verified(), "emailVerificationAvailable", mail.linksEnabled());
     }
 }

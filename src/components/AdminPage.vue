@@ -11,7 +11,9 @@ const emit = defineEmits(['back'])
 
 const JobHunterPanel = defineAsyncComponent(() => import('./JobHunterPanel.vue'))
 
+const AdminThemes = defineAsyncComponent(() => import('./life/v22/AdminThemes.vue'))
 const TABS = [
+  { id: 'themes', label: '主題' },
   { id: 'overview', label: '總覽' },
   { id: 'users', label: '會員' },
   { id: 'logs', label: '紀錄' },
@@ -352,6 +354,7 @@ onMounted(loadOverview)
       <SupermarketImportPanel />
     </section>
 
+    <AdminThemes v-else-if="tab === 'themes'" />
     <JobHunterPanel v-else-if="tab === 'jobs'" />
 
     <!-- 稽核紀錄 -->

@@ -1,127 +1,189 @@
 package com.expensetracker;
 
+import jakarta.annotation.PreDestroy;
 import jakarta.mail.internet.InternetAddress;
+import java.io.IOException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
-import java.util.Properties;
+import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import tools.jackson.databind.ObjectMapper;
 
-/**
- * 寄送驗證碼與通知信。用環境變數設定 SMTP（例如 Gmail 應用程式密碼）：
- * SMTP_HOST、SMTP_PORT、SMTP_USERNAME、SMTP_PASSWORD、MAIL_FROM。
- * 沒有設定 SMTP_HOST 時 Email 驗證停用，註冊維持原本的方式。
- * MAIL_MODE=log 只給自動化測試用：不寄信，把內容寫到日誌。
- */
+/** Explicit provider selection. Plaintext codes/links never go to application logs or a database queue. */
 @Service
 public class MailService {
     private static final Logger log = LoggerFactory.getLogger(MailService.class);
-    private final JavaMailSenderImpl sender;
+    private static final Set<String> LOOPBACK = Set.of("127.0.0.1", "localhost", "[::1]", "::1");
+    private final JavaMailSenderImpl smtp;
+    private final MailResend resend;
+    private final MailLocalInbox local;
     private final String from;
-    private final boolean logOnly;
+    private final String origin;
+    private final ThreadPoolExecutor queue = new ThreadPoolExecutor(1, 2, 30, TimeUnit.SECONDS,
+        new ArrayBlockingQueue<>(100), runnable -> {
+            Thread thread = new Thread(runnable, "verification-mail");
+            thread.setDaemon(true);
+            return thread;
+        });
 
-    MailService(@Value("${SMTP_HOST:}") String host,
-                @Value("${SMTP_PORT:587}") int port,
-                @Value("${SMTP_USERNAME:}") String username,
-                @Value("${SMTP_PASSWORD:}") String password,
-                @Value("${MAIL_FROM:}") String from,
-                @Value("${MAIL_MODE:smtp}") String mode) {
-        this.logOnly = "log".equalsIgnoreCase(mode);
-        this.from = from.isBlank() ? username : from;
-        if (host.isBlank()) {
-            this.sender = null;
-            return;
+    MailService(Environment env, ObjectMapper json) {
+        String mode = env.getProperty("MAIL_MODE", "smtp").trim().toLowerCase(Locale.ROOT);
+        String host = env.getProperty("SMTP_HOST", "").trim();
+        String username = env.getProperty("SMTP_USERNAME", "").trim();
+        String key = env.getProperty("RESEND_API_KEY", "").trim();
+        String address = env.getProperty("MAIL_FROM", "").trim();
+        this.from = address.isBlank() && mode.equals("smtp") ? username : address;
+        this.origin = safeOrigin(env.getProperty("APP_BASE_URL", ""), mode.equals("local"));
+        this.smtp = mode.equals("smtp") && !host.isBlank() && !from.isBlank()
+            ? smtp(host, env.getProperty("SMTP_PORT", Integer.class, 587),
+                username, env.getProperty("SMTP_PASSWORD", "")) : null;
+        this.resend = mode.equals("resend") && !origin.isEmpty() && !from.isBlank() && !key.isBlank()
+            ? new MailResend(key, from, json) : null;
+        this.local = mode.equals("local") ? localInbox(env, json) : null;
+        if (mode.equals("resend") && resend == null)
+            log.warn("Resend disabled, check MAIL_FROM, RESEND_API_KEY and HTTPS APP_BASE_URL");
+        if (mode.equals("log"))
+            log.warn("MAIL_MODE=log is disabled. Use the loopback-only development inbox.");
+    }
+
+    static String safeOrigin(String source, boolean local) {
+        try {
+            URI uri = URI.create(source.trim());
+            if (uri.getHost() == null || uri.getRawUserInfo() != null || uri.getRawFragment() != null
+                || uri.getRawQuery() != null || !"".equals(uri.getRawPath()) && !"/".equals(uri.getRawPath())
+                || uri.getPort() == 0 || uri.getPort() > 65535) return "";
+            if (local != LOOPBACK.contains(uri.getHost().toLowerCase(Locale.ROOT))) return "";
+            if (!"https".equals(uri.getScheme()) && !(local && "http".equals(uri.getScheme()))) return "";
+            return uri.getScheme() + "://" + uri.getRawAuthority();
+        } catch (IllegalArgumentException ignored) {
+            return "";
         }
+    }
+
+    private MailLocalInbox localInbox(Environment env, ObjectMapper json) {
+        String bind = env.getProperty("server.address", env.getProperty("SERVER_ADDRESS", ""));
+        if (!LOOPBACK.contains(bind) || origin.isEmpty() || env.getProperty("RENDER", "").equalsIgnoreCase("true"))
+            throw new IllegalStateException("Local mail requires a loopback server and loopback APP_BASE_URL");
+        try {
+            return new MailLocalInbox(env.getProperty("MAIL_LOCAL_DIR", ""), json);
+        } catch (IOException | IllegalArgumentException failed) {
+            throw new IllegalStateException("Invalid MAIL_LOCAL_DIR. Use a private temporary directory (0700).");
+        }
+    }
+
+    private static JavaMailSenderImpl smtp(String host, int port, String username, String password) {
         JavaMailSenderImpl impl = new JavaMailSenderImpl();
         impl.setHost(host);
         impl.setPort(port);
         impl.setDefaultEncoding(StandardCharsets.UTF_8.name());
-        Properties props = impl.getJavaMailProperties();
+        var props = impl.getJavaMailProperties();
         if (!username.isBlank()) {
             impl.setUsername(username);
             impl.setPassword(password);
             props.put("mail.smtp.auth", "true");
         }
         boolean implicitTls = port == 465;
+        boolean startTls = !implicitTls && !LOOPBACK.contains(host);
         props.put("mail.smtp.ssl.enable", String.valueOf(implicitTls));
-        props.put("mail.smtp.starttls.enable", String.valueOf(!implicitTls && !username.isBlank()));
+        props.put("mail.smtp.ssl.checkserveridentity", "true");
+        props.put("mail.smtp.starttls.enable", String.valueOf(startTls));
+        props.put("mail.smtp.starttls.required", String.valueOf(startTls));
         props.put("mail.smtp.connectiontimeout", "10000");
         props.put("mail.smtp.timeout", "10000");
         props.put("mail.smtp.writetimeout", "10000");
-        this.sender = impl;
+        return impl;
     }
 
-    boolean enabled() {
-        return logOnly || sender != null;
+    boolean enabled() { return smtp != null || resend != null || local != null; }
+    boolean registrationCodeRequired() { return smtp != null; }
+    boolean linksEnabled() { return enabled() && !origin.isBlank(); }
+    boolean loopbackMailpit() { return smtp != null && LOOPBACK.contains(smtp.getHost()) && smtp.getPort() == 1025; }
+    String verificationUrl(String token) {
+        if (!linksEnabled()) throw new IllegalStateException("Verification links disabled");
+        return origin + "/verify-email#token=" + token;
     }
 
-    void send(String to, String subject, String text, String html) {
-        if (logOnly) {
-            log.info("[MAIL_MODE=log] to={} subject={} body={}", to, subject, text.replace('\n', ' '));
+    private UUID deliver(UUID id, String to, MailTemplate.Message message) throws Exception {
+        if (local != null) return local.send(id, to, message);
+        if (resend != null) return resend.send(id, to, message);
+        if (smtp == null) throw new IllegalStateException("Mail disabled");
+        var mime = smtp.createMimeMessage();
+        var helper = new MimeMessageHelper(mime, true, StandardCharsets.UTF_8.name());
+        helper.setFrom(new InternetAddress(from, "Expense Tracker", StandardCharsets.UTF_8.name()));
+        helper.setTo(new InternetAddress(to, true));
+        helper.setSubject(message.subject());
+        helper.setText(message.text(), message.html());
+        smtp.send(mime);
+        return id;
+    }
+
+    void notifyAfterCommit(String to, MailTemplate.Message mail) {
+        if (enabled() && to != null && !to.isBlank())
+            submit(UUID.randomUUID(), to, mail, () -> true, ignored -> {});
+    }
+
+    /** The callback receives null on failure. Commit first so a rolled-back request cannot send mail. */
+    void submit(UUID id, String to, MailTemplate.Message message, BooleanSupplier current, Consumer<UUID> result) {
+        Runnable task = () -> {
+            UUID providerId = null;
+            try {
+                if (!current.getAsBoolean()) return;
+                providerId = deliver(id, to, message);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            } catch (Exception failed) {
+                log.warn("Email dispatch failed ({})", failed.getClass().getSimpleName());
+            }
+            try {
+                result.accept(providerId);
+            } catch (RuntimeException failed) {
+                log.warn("Email delivery status unavailable ({})", failed.getClass().getSimpleName());
+            }
+        };
+        if (!TransactionSynchronizationManager.isActualTransactionActive()) {
+            enqueue(task);
             return;
         }
-        if (sender == null) throw new IllegalStateException("Email 服務尚未設定");
-        try {
-            var message = sender.createMimeMessage();
-            var helper = new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());
-            helper.setFrom(new InternetAddress(from, "WORK & SAVE 記帳", StandardCharsets.UTF_8.name()));
-            helper.setTo(to);
-            helper.setSubject(subject);
-            helper.setText(text, html);
-            sender.send(message);
-        } catch (Exception exception) {
-            // 不把 SMTP 細節回給前端；只記錄種類方便排查
-            log.warn("寄信失敗：{}", exception.getClass().getSimpleName());
-            throw new IllegalStateException("寄信失敗", exception);
-        }
-    }
-
-    /**
-     * 非必要的通知信（例如歡迎信）在背景寄出，不讓 SMTP 的等待時間拖慢 API 回應。
-     * 單一執行緒、最多排 100 封；排不下或寄送失敗只記錄種類，不影響呼叫端。
-     */
-    private static final java.util.concurrent.ThreadPoolExecutor BACKGROUND =
-        new java.util.concurrent.ThreadPoolExecutor(1, 1, 0, java.util.concurrent.TimeUnit.SECONDS,
-            new java.util.concurrent.ArrayBlockingQueue<>(100), runnable -> {
-                Thread thread = new Thread(runnable, "mail-background");
-                thread.setDaemon(true);
-                return thread;
-            }, (runnable, executor) -> log.warn("背景寄信佇列已滿，略過一封通知信"));
-
-    void sendInBackground(String to, String subject, String text, String html) {
-        BACKGROUND.execute(() -> {
-            try {
-                send(to, subject, text, html);
-            } catch (RuntimeException exception) {
-                log.warn("背景寄信失敗：{}", exception.getClass().getSimpleName());
-            }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override public void afterCommit() { enqueue(task); }
         });
     }
 
-    static String codeHtml(String title, String intro, String code, String footer) {
-        return """
-            <div style="font-family:-apple-system,'Segoe UI','PingFang TC','Microsoft JhengHei',sans-serif;max-width:480px;margin:0 auto;padding:28px 24px;color:#102a43">
-              <p style="margin:0;color:#1268da;font-size:12px;font-weight:800;letter-spacing:.08em">WORK &amp; SAVE</p>
-              <h1 style="margin:6px 0 12px;font-size:22px">%s</h1>
-              <p style="margin:0 0 20px;color:#5e6e82;font-size:15px;line-height:1.6">%s</p>
-              <div style="padding:18px;border-radius:14px;background:#eef5fe;text-align:center;font-size:34px;font-weight:800;letter-spacing:.3em;color:#1268da">%s</div>
-              <p style="margin:20px 0 0;color:#5e6e82;font-size:13px;line-height:1.6">%s</p>
-            </div>
-            """.formatted(title, intro, code, footer);
+    private void enqueue(Runnable task) {
+        try {
+            queue.execute(task);
+        } catch (RejectedExecutionException full) {
+            // Status falls back from QUEUED to FAILED after 90s. Never block the caller on a provider.
+            log.warn("Email queue full");
+        }
     }
 
-    static String welcomeHtml(String email) {
-        return """
-            <div style="font-family:-apple-system,'Segoe UI','PingFang TC','Microsoft JhengHei',sans-serif;max-width:480px;margin:0 auto;padding:28px 24px;color:#102a43">
-              <p style="margin:0;color:#1268da;font-size:12px;font-weight:800;letter-spacing:.08em">WORK &amp; SAVE</p>
-              <h1 style="margin:6px 0 12px;font-size:22px">歡迎加入 🎉</h1>
-              <p style="margin:0 0 12px;color:#5e6e82;font-size:15px;line-height:1.6">你的帳號 <strong style="color:#102a43">%s</strong> 已經建立完成。</p>
-              <p style="margin:0 0 12px;color:#5e6e82;font-size:15px;line-height:1.6">建議第一步：上傳一張 Payslip，App 會自動設定你的時薪與加給，接著選好班別，就能一鍵排班、預估每週實領。</p>
-              <p style="margin:20px 0 0;color:#5e6e82;font-size:13px">如果這不是你本人操作，請忽略這封信。</p>
-            </div>
-            """.formatted(email);
+    @Scheduled(fixedDelay = 900_000, initialDelay = 15_000)
+    void purgeLocalMail() {
+        if (local != null) {
+            try { local.purge(); }
+            catch (IOException failed) { log.warn("Check temporary mail directory permissions"); }
+        }
+    }
+
+    @PreDestroy
+    void stop() {
+        queue.shutdown();
     }
 }

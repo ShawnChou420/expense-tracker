@@ -14,6 +14,7 @@ const props = defineProps({
   date: { type: String, required: true },
 })
 
+const emit=defineEmits(['changed'])
 const loading = ref(true)
 const loadError = ref('')
 const tasks = ref([])
@@ -33,7 +34,8 @@ async function load() {
   loading.value = true
   loadError.value = ''
   try {
-    const data = await todayRepository.load(props.date)
+    const [rows,journal]=await Promise.all([todayRepository.tasksFor(props.date),todayRepository.journalFor(props.date)])
+    const data={tasks:rows,journal,quote:null}
     if (seq !== loadSeq) return
     tasks.value = data.tasks || []
     quote.value = data.quote || null
@@ -55,6 +57,7 @@ async function chooseMood(value) {
   mood.value = next // 先更新畫面，失敗再還原
   try {
     await todayRepository.saveJournal(props.date, { mood: next })
+    emit('changed')
   } catch (error) {
     mood.value = previous
     showToast(error.message)
@@ -69,6 +72,7 @@ async function save() {
   try {
     await todayRepository.saveJournal(props.date, { content })
     savedText.value = content
+    emit('changed')
     return true
   } catch (error) {
     showToast(error.message)

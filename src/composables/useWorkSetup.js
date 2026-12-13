@@ -1,3 +1,4 @@
+import {authToken} from '../services/authSession.js'
 import { computed, ref } from 'vue'
 import { showToast } from 'vant'
 import {
@@ -128,10 +129,12 @@ export function useWorkSetup({ baseRate, ppeAllowance, withholdingTaxRate, confi
    * @param {{ profile: unknown }} [preloaded] 登入流程剛讀到的工作設定，提供時不再重複請求
    */
   async function loadMember(storedRates, preloaded) {
+    const owner=authToken.value
     const [saved, list] = await Promise.all([
       preloaded ? Promise.resolve(preloaded.profile) : workProfileRepository.load(),
       payslipImportRepository.list().catch(() => []),
     ])
+    if(owner!==authToken.value)return
     payslips.value = list || []
     if (saved) {
       profile.value = normalizeWorkProfile(saved)

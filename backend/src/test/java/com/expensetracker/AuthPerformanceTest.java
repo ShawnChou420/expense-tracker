@@ -76,7 +76,7 @@ class AuthPerformanceTest {
     @Test
     void backgroundMailNeverThrowsToCaller() {
         // 沒有設定 SMTP 時 send 會丟例外；背景寄送必須吞掉，不影響註冊回應
-        new MailService("", 587, "", "", "", "smtp")
-            .sendInBackground("a@example.com", "subject", "text", "<p>html</p>");
+        new MailService(new org.springframework.mock.env.MockEnvironment(), new tools.jackson.databind.json.JsonMapper())
+            .notifyAfterCommit("a@example.com", MailTemplate.welcome("zh-TW"));
     }
 }

@@ -1,4 +1,5 @@
 import { apiRequest, authToken } from '../services/authSession.js'
+import { readGuest, writeGuest, onGuestCleared } from '../services/guestData.js'
 import { createShoppingItem } from '../domain/shopping.js'
 import {
   addShoppingItem,
@@ -6,39 +7,29 @@ import {
   splitForCompletion,
 } from '../domain/shoppingLists.js'
 import { expenseRepository } from './appRepositories.js'
-import { guestExtrasStore } from '../services/guestExtrasStore.js'
 
 /**
- * 採買清單。會員：後端 /api/shopping-lists（每人一張 ACTIVE 清單）；訪客：保存在這台裝置（guestExtrasStore）。
+ * 採買清單。會員：後端 /api/shopping-lists（每人一張 ACTIVE 清單）；訪客存在本機。
  * 完成採買時兩者都會建立一筆既有的「飲食／採買」支出，支出 ID 固定，所以重複送出不會重複記帳。
  */
 /** @typedef {ReturnType<typeof createShoppingItem>} ShoppingItem */
 /** @typedef {{ id: string, title: string, items: ShoppingItem[] }} GuestList */
 
 const listeners = new Set()
-let guestList = loadGuestList()
+let guestList = newGuestList()
+guestList.items = readGuest('shopping').flatMap((item) => {
+  try {
+    return [createShoppingItem(item)]
+  } catch {
+    return []
+  }
+})
+onGuestCleared(() => {
+  guestList = newGuestList()
+})
 /** 會員目前 ACTIVE 清單的 ID（快取；清單在別的裝置完成時，會在 404／409 後重新取得） */
 let memberListId = ''
 let memberListToken = ''
-
-/** @returns {GuestList} */
-function loadGuestList() {
-  const saved = guestExtrasStore.read('shopping')
-  if (!saved) return newGuestList()
-  try {
-    return { id: saved.id, title: saved.title, items: saved.items.map(createShoppingItem) }
-  } catch {
-    return newGuestList()
-  }
-}
-/** 訪客清單有變更時保存在這台裝置 */
-function persistGuestList() {
-  guestExtrasStore.write('shopping', guestList)
-}
-/** 清除記憶體中的訪客清單（保存的資料由 guestExtrasStore.clear() 清除） */
-export function resetGuestShopping() {
-  guestList = newGuestList()
-}
 
 /** @returns {GuestList} */
 function newGuestList() {
@@ -51,6 +42,7 @@ export function subscribeToShoppingChanges(listener) {
 }
 
 export function notifyShoppingChanged() {
+  if (!authToken.value) writeGuest('shopping', guestList.items)
   for (const listener of listeners) listener()
 }
 
@@ -120,7 +112,6 @@ export const shoppingRepository = {
     } else {
       const next = addShoppingItem(guestList.items, item)
       guestList = { ...guestList, items: next.items }
-      persistGuestList()
       result = { item: next.item, merged: next.merged }
     }
     notifyShoppingChanged()
@@ -146,7 +137,6 @@ export const shoppingRepository = {
           ? guestList.items.map((entry) => (entry.id === item.id ? item : entry))
           : [...guestList.items, item],
       }
-      persistGuestList()
     }
     notifyShoppingChanged()
     return saved
@@ -154,13 +144,11 @@ export const shoppingRepository = {
   async remove(id) {
     if (authToken.value)
       await withMemberList((listId) => apiRequest(itemPath(listId, id), { method: 'DELETE' }))
-    else {
+    else
       guestList = {
         ...guestList,
         items: guestList.items.filter((item) => item.id !== String(id)),
       }
-      persistGuestList()
-    }
     notifyShoppingChanged()
   },
   /**
@@ -181,7 +169,6 @@ export const shoppingRepository = {
       await expenseRepository.save(expense)
       const { carryOver } = splitForCompletion(guestList.items, () => crypto.randomUUID())
       guestList = { ...newGuestList(), items: carryOver }
-      persistGuestList()
       result = {
         expenseId: expense.id,
         alreadyCompleted: false,

@@ -34,7 +34,10 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, TokenFilter tokenFilter, ActivityLog activity) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, TokenFilter tokenFilter, ActivityLog activity,
+            org.springframework.jdbc.core.JdbcTemplate db, tools.jackson.databind.ObjectMapper json,
+            EmailWebhook webhook, AutoPayThrottle throttle, @Value("${AUTOPAY_ENABLED:false}") boolean enabled) throws Exception {
+        ExchangeProofFilter proof = new ExchangeProofFilter(db, json, webhook, throttle, enabled);
         return http
             .csrf(AbstractHttpConfigurer::disable) // Authorization header only; no ambient browser credentials.
             .cors(Customizer.withDefaults())
@@ -58,6 +61,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login",
                     "/api/auth/email-code", "/api/auth/reset-password").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/auth/config").permitAll()
+                .requestMatchers(HttpMethod.POST, ExchangeProofFilter.PATHS.toArray(String[]::new))
+                    .access((unused, context) -> ExchangeProofFilter.verified(context))
                 .requestMatchers(HttpMethod.GET, "/api/health").permitAll() // Render 健康檢查
                 .requestMatchers(HttpMethod.GET, "/api/ready").permitAll() // App 開啟時等待後端與資料庫就緒
                 // 訪客首頁的每日小語：只讀共用語錄，依日期固定一句，不寫資料庫
@@ -78,6 +83,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/admin/**").hasRole(AuthService.SUPER_ADMIN)
                 .anyRequest().authenticated())
             .addFilterBefore(tokenFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterBefore(proof, TokenFilter.class)
             .build();
     }
 

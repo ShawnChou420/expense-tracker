@@ -1,10 +1,5 @@
-import { createInMemoryExpenseRepository } from './inMemoryExpenseRepository.js'
-import {
-  createInMemoryPassengerRepository,
-  createInMemoryTripRepository,
-} from './inMemoryTripRepositories.js'
+import { readGuest, writeGuest } from '../services/guestData.js'
 import { apiRequest, authToken } from '../services/authSession.js'
-import { guestLedgerStore } from '../services/guestLedgerStore.js'
 
 const listeners = new Set()
 const notify = () => listeners.forEach((listener) => listener())
@@ -16,35 +11,35 @@ export function subscribeToLedgerChanges(listener) {
   return () => listeners.delete(listener)
 }
 
-// 訪客資料：記憶體為主，每次變更同步保存到這台裝置（guestLedgerStore），重新整理後仍在。
-// 只有訪客寫入的路徑會呼叫這些儲存；會員一律走 API。
-const passengers = createInMemoryPassengerRepository(guestLedgerStore.read('passengers'), (items) =>
-  guestLedgerStore.write('passengers', items),
-)
-const trips = createInMemoryTripRepository(guestLedgerStore.read('trips'), (items) =>
-  guestLedgerStore.write('trips', items),
-)
-const expenses = createInMemoryExpenseRepository(guestLedgerStore.read('expenses'), (items) =>
-  guestLedgerStore.write('expenses', items),
-)
-// 通用手動交易（一般收入、移轉、外幣支出）
-const entries = createInMemoryExpenseRepository(guestLedgerStore.read('entries'), (items) =>
-  guestLedgerStore.write('entries', items),
-)
-
-/**
- * 清除訪客帳本：記憶體與這台裝置保存的資料。只在「清除這台裝置的訪客資料」或
- * 登入後訪客資料已全部匯入帳號時呼叫；不影響任何會員資料。
- */
-export function clearGuestLedger() {
-  passengers.reset()
-  trips.reset()
-  expenses.reset()
-  entries.reset()
-  guestLedgerStore.clear()
+// Guest state is versioned and never filled by an API response. Read on demand so clearing works
+// from every page, including a successful import while the account stays signed in.
+function guestTable(name) {
+  const list = () => readGuest(name).filter((row) => row && row.id != null)
+  return {
+    async list() {
+      return list()
+    },
+    async save(row) {
+      const rows = list()
+      const at = rows.findIndex((item) => item.id === row.id)
+      if (at < 0) rows.push(row)
+      else rows[at] = row
+      writeGuest(name, rows)
+      return { ...row }
+    },
+    async remove(id) {
+      writeGuest(
+        name,
+        list().filter((row) => row.id !== id),
+      )
+    },
+  }
 }
+const passengers = guestTable('passengers')
+const trips = guestTable('trips')
+const expenses = guestTable('expenses')
+const entries = guestTable('entries')
 
-// These adapters remain in memory only; the wrapper shares their single instance across pages.
 export const passengerRepository = {
   list: () => (authToken.value ? apiRequest('/passengers') : passengers.list()),
   async save(passenger) {

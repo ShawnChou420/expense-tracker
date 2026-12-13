@@ -1,3 +1,4 @@
+import { stampShift } from '../domain/shiftClock.js'
 import { roundTo } from './number.js'
 
 /**
@@ -128,6 +129,7 @@ export function createWorkRecord({
     workDate,
     startTime,
     endTime,
+    ...(workSummary.segments ? stampShift(workSummary,payBreakdown) : {}),
     totalMinutes: workSummary.totalMinutes,
     smokoCount: workSummary.smokoCount,
     smokoDeductMinutes: workSummary.smokoDeductMinutes,

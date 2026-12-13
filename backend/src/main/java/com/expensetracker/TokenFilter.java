@@ -24,7 +24,8 @@ public class TokenFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain chain) throws ServletException, IOException {
         String header = request.getHeader("Authorization");
-        if (header != null && header.startsWith("Bearer ")) {
+        if (header != null && header.startsWith("Bearer ")
+                && !("POST".equals(request.getMethod()) && ExchangeProofFilter.PATHS.contains(request.getServletPath()))) {
             var user = auth.findUserForToken(header.substring(7));
             if (user != null) {
                 // principal 仍是會員編號（Long）；管理員多一個 ROLE_SUPER_ADMIN，/api/admin/** 依此驗證

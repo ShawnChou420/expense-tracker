@@ -1,0 +1,673 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Install a configured Expense Tracker app or enter the purchase manually.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請安裝已設定的 Expense Tracker App，或手動記帳。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定済みの Expense Tracker をインストールするか、手入力してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정된 Expense Tracker 앱을 설치하거나 직접 기록하세요."
+          }
+        }
+      }
+    },
+    "Unlock this phone. Check the inbox before retrying.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解鎖手機後先查收件匣，再重試。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "端末のロックを解除し、受信箱を確認してから再試行してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "잠금을 해제하고 수신함을 확인한 뒤 재시도하세요."
+          }
+        }
+      }
+    },
+    "Use a fresh one-time code from ET AutoPay.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請從 ET AutoPay 取得新的一次性配對碼。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ET AutoPay でワンタイムコードを再発行してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ET AutoPay에서 일회용 코드를 새로 받으세요."
+          }
+        }
+      }
+    },
+    "Check device access in ET AutoPay. Review unsent purchases before clearing this phone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請到 ET AutoPay 檢查裝置授權。清除前先核對未送達的交易。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ET AutoPay で端末のアクセス権を確認し、消去前に未送信分をご確認ください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ET AutoPay에서 기기 권한을 확인하세요. 지우기 전에 미전송 거래를 검토하세요."
+          }
+        }
+      }
+    },
+    "No usable transaction. Check your bank history and enter the purchase manually.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沒有可用的交易資料。請比對銀行明細後手動記帳。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "利用できる取引情報がありません。銀行の明細を確認して手入力してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사용할 수 있는 거래 정보가 없습니다. 은행 내역을 보고 직접 기록하세요."
+          }
+        }
+      }
+    },
+    "Check the inbox first. Run Retry ET AutoPay to resend the same transaction.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請先查收件匣，再執行「重試 ET AutoPay」重送同一筆交易。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "受信箱を確認後、「ET AutoPay を再試行」で同じ取引を再送します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "수신함을 먼저 확인하고 ET AutoPay 재시도로 같은 거래를 다시 보내세요."
+          }
+        }
+      }
+    },
+    "Run Test ET AutoPay on this phone before recording.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請先在此裝置執行「測試 ET AutoPay」。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記録前にこの端末で「ET AutoPay をテスト」を実行してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기록 전에 이 기기에서 ET AutoPay 테스트를 실행하세요."
+          }
+        }
+      }
+    },
+    "No space for this purchase. Enter it manually and retry earlier purchases.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暫存已滿。這筆請手動記帳，並重試先前的交易。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "送信待ちがいっぱいです。今回は手入力し、前の取引を再試行してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대기열이 가득 찼습니다. 이번 거래를 직접 입력하고 이전 거래를 재시도하세요."
+          }
+        }
+      }
+    },
+    "Retry unsent purchases first or revoke access and clear this phone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請先重試未送達的交易，或撤銷授權後清除此手機。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未送信の取引を再試行するか、連携を解除してこの端末のデータを消去します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미전송 거래를 재시도하거나 권한을 취소하고 이 기기를 지우세요."
+          }
+        }
+      }
+    },
+    "Another action is running. Check the inbox and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "另一個動作正在執行。請先查收件匣再重試。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別の操作を実行中です。受信箱を確認してから再試行してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 동작이 실행 중입니다. 수신함을 확인한 뒤 재시도하세요."
+          }
+        }
+      }
+    },
+    "Review this transaction in ET AutoPay before adding it again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再次新增前，先到 ET AutoPay 核對這筆交易。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再登録する前に ET AutoPay でこの取引を確認してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 추가하기 전에 ET AutoPay에서 거래를 확인하세요."
+          }
+        }
+      }
+    },
+    "Check the linked devices, revoke any untested link and request a new code.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請檢查已連結裝置，撤銷未測試的授權後，重新取得配對碼。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "連携端末を確認し、未テストの連携を解除してコードを再発行してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "연결 기기를 확인하고 테스트를 마치지 않은 권한을 취소한 뒤 코드를 새로 받으세요."
+          }
+        }
+      }
+    },
+    "Link ET AutoPay": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "連結 ET AutoPay"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ET AutoPay を連携"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ET AutoPay 연결"
+          }
+        }
+      }
+    },
+    "One-time pairing code": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一次性配對碼"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ワンタイムコード"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "일회용 연결 코드"
+          }
+        }
+      }
+    },
+    "Paste the one-time code from your ledger.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請貼上帳本提供的一次性配對碼。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "家計簿で発行したワンタイムコードを貼り付けてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "가계부에서 받은 일회용 코드를 붙여 넣으세요."
+          }
+        }
+      }
+    },
+    "Linked. Run Test ET AutoPay within ten minutes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已連結。請在十分鐘內執行「測試 ET AutoPay」。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "連携しました。10分以内に「ET AutoPay をテスト」を実行してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "연결했습니다. 10분 안에 ET AutoPay 테스트를 실행하세요."
+          }
+        }
+      }
+    },
+    "Test ET AutoPay": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "測試 ET AutoPay"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ET AutoPay をテスト"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ET AutoPay 테스트"
+          }
+        }
+      }
+    },
+    "Connected. No purchase was recorded.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "連線成功。測試未新增任何交易。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続できました。取引は記録していません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "연결했습니다. 거래는 추가되지 않았습니다."
+          }
+        }
+      }
+    },
+    "Record ET AutoPay": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記錄 ET AutoPay"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ET AutoPay に記録"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ET AutoPay 기록"
+          }
+        }
+      }
+    },
+    "Amount": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "金額"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "金額"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "금액"
+          }
+        }
+      }
+    },
+    "Currency code": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "幣別代碼"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通貨コード"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "통화 코드"
+          }
+        }
+      }
+    },
+    "Merchant": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "商家"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "店舗"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "매장"
+          }
+        }
+      }
+    },
+    "Transaction time": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "交易時間"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取引日時"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "거래 시각"
+          }
+        }
+      }
+    },
+    "Refund": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退款"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "返金"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "환불"
+          }
+        }
+      }
+    },
+    "Retry ET AutoPay": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重試 ET AutoPay"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ET AutoPay を再試行"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ET AutoPay 재시도"
+          }
+        }
+      }
+    },
+    "No unsent purchases remain. Check your ledger and inbox.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已無待重送的交易。請確認帳本及收件匣。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未送信の取引はありません。家計簿と受信箱をご確認ください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미전송 거래가 없습니다. 가계부와 수신함을 확인하세요."
+          }
+        }
+      }
+    },
+    "Clear ET AutoPay": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除 ET AutoPay"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ET AutoPay を消去"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ET AutoPay 지우기"
+          }
+        }
+      }
+    },
+    "Delete this phone’s key and all unsent purchases? Revoke access in your ledger too.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要刪除此手機上的金鑰和所有未送達的交易嗎？請另至帳本撤銷授權。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この端末のキーと未送信の取引をすべて消去しますか？家計簿でも連携を解除してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기기의 키와 미전송 거래를 모두 지울까요? 가계부에서도 권한을 취소하세요."
+          }
+        }
+      }
+    },
+    "Cleared on this phone. Check device access in ET AutoPay.": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已從此手機清除。請到 ET AutoPay 檢查裝置授權。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この端末から消去しました。ET AutoPay の端末連携をご確認ください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기기에서 지웠습니다. ET AutoPay에서 기기 권한을 확인하세요."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

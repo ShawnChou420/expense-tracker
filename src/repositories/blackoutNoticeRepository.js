@@ -1,15 +1,12 @@
 import { apiRequest, authToken } from '../services/authSession.js'
 import { normalizeBlackoutNotice, upsertBlackoutNotice } from '../domain/leaveBlackouts.js'
-import { guestExtrasStore } from '../services/guestExtrasStore.js'
 
-// 訪客的禁休公告保存在這台裝置（guestExtrasStore）；會員保存在 PostgreSQL（leave_blackout_notice）。
+import { readGuest, writeGuest, onGuestCleared } from '../services/guestData.js'
+
 /** @type {Array<ReturnType<typeof normalizeBlackoutNotice>>} */
-let guestNotices = guestExtrasStore.read('notices').flatMap((item) => {
-  try {
-    return [normalizeBlackoutNotice(item)]
-  } catch {
-    return []
-  }
+let guestNotices = readGuest('notices').filter((item) => item?.id)
+onGuestCleared(() => {
+  guestNotices = []
 })
 
 export const blackoutNoticeRepository = {
@@ -28,7 +25,7 @@ export const blackoutNoticeRepository = {
         }),
       )
     guestNotices = upsertBlackoutNotice(guestNotices, notice)
-    guestExtrasStore.write('notices', guestNotices)
+    writeGuest('notices', guestNotices)
     return notice
   },
   /** @param {string} id */
@@ -36,16 +33,11 @@ export const blackoutNoticeRepository = {
     if (authToken.value)
       return apiRequest(`/blackout-notices/${encodeURIComponent(id)}`, { method: 'DELETE' })
     guestNotices = guestNotices.filter((item) => item.id !== id)
-    guestExtrasStore.write('notices', guestNotices)
+    writeGuest('notices', guestNotices)
     return null
   },
 }
 
 export function getGuestBlackoutNotices() {
   return guestNotices.map((item) => ({ ...item }))
-}
-
-/** 清除記憶體中的訪客禁休公告（保存的資料由 guestExtrasStore.clear() 清除） */
-export function resetGuestBlackoutNotices() {
-  guestNotices = []
 }

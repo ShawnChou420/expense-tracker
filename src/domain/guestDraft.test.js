@@ -21,6 +21,23 @@ describe('migrateDraft', () => {
     })
     expect(draft).toMatchObject({ planner: null, savingGoal: null, weeklyBudgetCents: null })
   })
+  it('keeps valid guest goal deadlines after reload and ignores impossible dates', () => {
+    const draft = {
+      ...createGuestDraft('deadline'),
+      savingGoal: {
+        name: 'Tasmania',
+        targetCents: 500000,
+        initialCents: 0,
+        startDate: '2026-03-01',
+        endDate: '2027-03-01',
+      },
+    }
+    expect(migrateDraft(draft)?.savingGoal?.endDate).toBe('2027-03-01')
+    for (const end of ['2026-02-28', '2027-02-29', 'invalid']) {
+      draft.savingGoal.endDate = end
+      expect(migrateDraft(draft)?.savingGoal?.endDate).toBeNull()
+    }
+  })
   it('保留有效內容', () => {
     const planner = { rateCents: 3000, hoursHundredths: 3800, rentCents: 20000, livingCents: 25000 }
     const savingGoal = {

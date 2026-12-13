@@ -15,14 +15,16 @@ const fixtureDir = process.env.FIXTURE_DIR || ''
 mkdirSync(outDir, { recursive: true })
 
 const targets = [
-  { name: 'before', url: 'http://127.0.0.1:4173' },
-  { name: 'after', url: 'http://127.0.0.1:4174' },
+  { name: 'before', url: process.env.BEFORE_URL || 'http://127.0.0.1:4173' },
+  { name: 'after', url: process.env.APP_URL || 'http://127.0.0.1:4174' },
 ]
 const widths = [
   { name: '320', width: 320, height: 720 },
+  { name: '360', width: 360, height: 800 },
   { name: '375', width: 375, height: 812 },
   { name: '390', width: 390, height: 844 },
   { name: '430', width: 430, height: 932 },
+  { name: 'tablet', width: 768, height: 1024 },
   { name: 'desktop', width: 1280, height: 900 },
 ]
 const report = []
@@ -46,13 +48,14 @@ async function payrollView(page, name) {
   const view = page.getByRole('tab', { name, exact: true })
   if (await view.count()) await view.click()
 }
-const tab = (page, name) => page.locator('.van-tabbar-item', { hasText: name }).click()
-// 回到全新訪客：訪客資料保存在這台裝置（LocalStorage），重新整理不會清掉，要先移除再重新載入
-async function freshGuest(page) {
-  await page.evaluate(() => {
-    for (const key of ['et.guestDraft', 'et.guestLedger', 'et.guestExtras']) localStorage.removeItem(key)
-  })
-  await page.reload({ waitUntil: 'networkidle' })
+async function tab(page, name) {
+  if (!await page.locator('[data-nav=more]').count()) {
+    return page.locator('.van-tabbar-item', { hasText: name }).click()
+  }
+  await page.locator('[data-nav=more]').click()
+  const key = name === '日曆' ? 'payroll' : 'stats'
+  await page.locator('[data-open=' + key + ']').click()
+  await page.locator(key === 'payroll' ? '.payroll-page' : '.home-header').waitFor()
 }
 const toastGone = (page) =>
   page.locator('.van-toast').waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {})
@@ -70,6 +73,14 @@ for (const target of targets) {
     await page.clock.setFixedTime(new Date('2026-11-12T10:00:00+11:00'))
     const errors = []
     page.on('pageerror', (error) => errors.push(error.message))
+    // 基準版會無限等候冷啟動。這項工作只測靜態訪客介面，不連正式 API 或匯率服務。
+    await page.route('**/*', (route) => {
+      const url = new URL(route.request().url())
+      if (url.origin !== new URL(target.url).origin) return route.abort()
+      if (url.pathname === '/api/ready') return route.fulfill({ status: 204 })
+      if (url.pathname === '/api/auth/config') return route.fulfill({ json: {} })
+      return route.continue()
+    })
     await page.goto(target.url, { waitUntil: 'networkidle' })
     await page.waitForTimeout(800)
     const is390 = size.name === '390'
@@ -88,6 +99,7 @@ for (const target of targets) {
       if (await page.locator('.van-popup:visible').count()) await page.reload({ waitUntil: 'networkidle' })
     } else {
       try {
+        await page.goto(target.url + '/app?view=stats', {waitUntil:'networkidle'})
         Object.assign(checks, await guestSetupFlow(page, is390 || size.name === '320' ? shot : null))
         checks.wizardOverflowPx = checks.wizardOverflowPx ?? 0
       } catch (error) {
@@ -98,7 +110,10 @@ for (const target of targets) {
       }
     }
 
-    await tab(page, '首頁')
+    if (target.name === 'after') {
+      await page.locator('[data-nav=dashboard]').click()
+      await page.locator('.et-board.is-dashboard').waitFor()
+    } else await tab(page, '首頁')
     await page.evaluate(() => window.scrollTo(0, 0))
     await toastGone(page)
     await page.waitForTimeout(500)
@@ -108,6 +123,7 @@ for (const target of targets) {
 
     if (target.name === 'after' && is390) {
       try {
+        await tab(page, '首頁')
         await page.getByRole('button', { name: /進階統計/ }).click()
         await page.waitForTimeout(1200)
         checks.advancedOpened = await page.locator('#advanced-panel').isVisible()
@@ -116,8 +132,8 @@ for (const target of targets) {
         await page.waitForTimeout(800)
         checks.expenseFormOpened = await page.locator('.van-popup--bottom:visible').count() > 0
         await page.screenshot({ path: join(outDir, 'expense-form.png') })
-        await page.locator('.amount-hero__input').fill('25.50').catch(() => {})
-        checks.expenseAmountFirst = await page.locator('.amount-hero__input').isVisible()
+        for (const key of '25.50') await page.locator('.cash-sheet .keypad').getByRole('button', { name:key, exact:true }).click()
+        checks.expenseAmountFirst = (await page.locator('.cash-amount strong').innerText()).includes('25.50')
         // 返回鍵：先關彈窗、留在原分頁；再按一次回首頁（不會直接離開 App）
         await page.goBack()
         await page.waitForTimeout(700)
@@ -128,10 +144,10 @@ for (const target of targets) {
         // 3.0：支出是「收支」的子頁，返回先回收支，再按一次才回首頁
         await page.goBack()
         await page.waitForTimeout(700)
-        checks.backReturnsFinances = await page.locator('[data-testid="finances-page"]').isVisible()
+        checks.backReturnsFinances = await page.locator('.et-board.is-finances').isVisible()
         await page.goBack()
         await page.waitForTimeout(700)
-        checks.backReturnsHome = await page.locator('.home-header').isVisible()
+        checks.backReturnsHome = await page.locator('.et-board.is-dashboard').isVisible()
       } catch (error) {
         checks.quickError = String(error.message || error).slice(0, 300)
       }
@@ -159,7 +175,7 @@ for (const target of targets) {
   const checks = {}
   const shot = (name) => page.screenshot({ path: join(outDir, `v4-${name}.png`) })
   try {
-    await page.goto(target.url, { waitUntil: 'networkidle' })
+    await page.goto(target.url + '/app?view=stats', { waitUntil: 'networkidle' })
     await page.waitForTimeout(600)
     checks.landingVisible = await page.locator('.landing').isVisible()
     checks.landingEnglish = /Working in Australia/.test(await page.locator('.landing__title').innerText())
@@ -182,16 +198,10 @@ for (const target of targets) {
     checks.estimateKeptAfterReload = await page.locator('#quick-loading-hours').isVisible()
 
     // 隱私說明（英文，不應出現中文）
-    await page.locator('.home-header__account').click()
-    await page.locator('.auth-sheet').waitFor({ timeout: 5000 })
-    const privacyLink = page.locator('.auth-sheet').getByRole('button', { name: /Privacy/ })
-    if (await privacyLink.count()) {
-      await privacyLink.first().click()
-      await page.locator('.privacy').waitFor({ timeout: 5000 })
-      await page.waitForTimeout(400)
-      checks.privacyHasNoChinese = !/[\u4e00-\u9fff]/.test(await page.locator('.privacy').innerText())
-      await shot('privacy-en')
-    }
+    await page.goto(target.url + '/privacy', {waitUntil:'networkidle'})
+    await page.locator('.public-page').waitFor()
+    checks.privacyHasNoChinese = !/[\u4e00-\u9fff]/.test(await page.locator('.public-page').innerText())
+    await shot('privacy-en')
 
     // 深層連結：/login 直接打開登入，不是 Not Found
     await page.goto(`${target.url}/login`, { waitUntil: 'networkidle' })
@@ -334,7 +344,8 @@ async function dayEditorFlow(page) {
   const times = sheet.locator('.time-text-field input')
   const prompt = page.locator('.unsaved-prompt')
   try {
-    await freshGuest(page)
+    await page.evaluate(() => localStorage.clear())
+    await page.reload({ waitUntil: 'networkidle' })
     await page.waitForTimeout(600)
     await tab(page, '日曆')
     await toastGone(page)
@@ -405,10 +416,12 @@ async function payslipFlow(page) {
   const result = {}
   const shot = (name) => page.screenshot({ path: join(outDir, `payslip-${name}.png`) })
   try {
-    // 回到全新訪客（訪客資料保存在這台裝置，要先清掉）
-    await freshGuest(page)
+    // 訪客會保留紀錄。此測試使用獨立的空白瀏覽器儲存空間。
+    await page.evaluate(() => localStorage.clear())
+    await page.reload({ waitUntil: 'networkidle' })
     await page.waitForTimeout(600)
-    await page.getByRole('button', { name: /有薪資單？上傳後自動設定時薪/ }).click()
+    await page.locator('[data-nav=more]').click()
+    await page.locator('[data-open=payslip]').click()
     await page.waitForTimeout(600)
     await shot('1-choose')
     await page
@@ -501,3 +514,15 @@ async function payslipFlow(page) {
 }
 writeFileSync(join(outDir, 'report.json'), JSON.stringify(report, null, 2))
 console.log(JSON.stringify(report, null, 2))
+
+// 仍先輸出完整報告與畫面，任何新版操作失敗都讓 CI 明確失敗。
+const failedCheck = (checks) => Object.entries(checks).some(([name, value]) => {
+  if (value && typeof value === 'object') return failedCheck(value)
+  if (/error$/i.test(name) || value === false) return true
+  if (name === 'wizardOverflowPx') return value > 1
+  if (['previewShifts', 'fillPreviewCount', 'weekRecords'].includes(name)) return value !== 5
+  return false
+})
+const failed = report.filter(row => row.target.startsWith('after') &&
+  (row.horizontalOverflowPx > 1 || row.errors.length || failedCheck(row.checks)))
+if (failed.length) throw new Error('新版介面回歸失敗，檢查 report.json：' + failed.map(row => row.width).join(', '))

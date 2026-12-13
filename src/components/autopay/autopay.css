@@ -1,0 +1,215 @@
+.et-pay {
+  --pay-paper: var(--et-surface, #fff);
+  --pay-ink: var(--et-text, #182d40);
+  --pay-secondary: var(--et-muted, #53687b);
+  --pay-rule: var(--et-line, #d7e2ec);
+  --pay-strong: var(--et-primary, #0964c9);
+  --pay-on-strong: var(--et-on-primary, #fff);
+  --pay-soft: var(--et-soft, #edf4fc);
+  --pay-warn: var(--et-danger, #ae302d);
+  --pay-corner: var(--et-radius, 16px);
+  color: var(--pay-ink);
+  font-size: 1rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  text-align: start;
+  min-width: 0;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.et-pay * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.et-pay :is(h1, h2, h3, p, ul, li, figure) {
+  margin: 0;
+  padding: 0;
+  color: inherit;
+}
+.et-pay ul {
+  list-style: none;
+}
+.et-pay h1 {
+  font-size: 1.65rem;
+  line-height: 1.23;
+  font-weight: 780;
+}
+.et-pay h2 {
+  font-size: 1.16rem;
+  font-weight: 750;
+}
+.et-pay h3 {
+  font-size: 1rem;
+  font-weight: 700;
+}
+.et-pay :is(small, .ap-sub) {
+  display: block;
+  color: var(--pay-secondary);
+  font-size: 0.9rem;
+}
+.et-pay :is(a, button, input, select, summary) {
+  font: inherit;
+  color: inherit;
+  scroll-margin: 6rem 0 12rem;
+}
+.et-pay :is(a, button, input, select, summary):focus-visible {
+  outline: 3px solid var(--pay-strong);
+  outline-offset: 3px;
+}
+.et-pay :is(button, a, summary) {
+  cursor: pointer;
+  min-height: 44px;
+  max-width: 100%;
+  font-weight: 650;
+  touch-action: manipulation;
+}
+.et-pay :is(button, a) {
+  border: 0;
+  background: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-decoration: none;
+  text-align: center;
+  border-radius: min(14px, var(--pay-corner));
+  padding: 8px 12px;
+  color: var(--pay-strong);
+}
+.et-pay button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.et-pay :is(button, a):not(:disabled):active {
+  filter: brightness(0.92);
+}
+.et-pay .ap-cta {
+  background: var(--pay-strong);
+  color: var(--pay-on-strong);
+}
+.et-pay .ap-secondary {
+  background: var(--pay-soft);
+  color: var(--pay-strong);
+}
+.et-pay .ap-danger {
+  color: var(--pay-warn);
+}
+.et-pay .ap-icon {
+  min-width: 44px;
+  padding: 8px;
+  font-size: 1.25rem;
+}
+.et-pay .ap-notice {
+  padding: 12px 14px;
+  border-inline-start: 3px solid var(--et-accent, var(--pay-strong));
+  background: var(--pay-soft);
+  border-radius: 4px;
+  font-size: 0.92rem;
+}
+.et-pay .ap-error {
+  color: var(--pay-warn);
+  font-size: 0.94rem;
+}
+.et-pay .ap-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.et-pay .ap-grow {
+  flex: 1;
+}
+.et-pay .ap-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.et-pay .ap-panel {
+  padding: 16px;
+  border: 1px solid var(--pay-rule);
+  border-radius: var(--pay-corner);
+  background: var(--pay-paper);
+  scroll-margin-top: 5rem;
+}
+.et-pay .ap-line {
+  padding-block: 12px;
+  border-bottom: 1px solid var(--pay-rule);
+}
+.et-pay .ap-line:last-child {
+  border: none;
+  padding-bottom: 0;
+}
+.et-pay .ap-line:first-child {
+  padding-top: 0;
+}
+.et-pay label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.94rem;
+  text-align: start;
+}
+.et-pay :is(input:not([type='checkbox']), select) {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid var(--pay-rule);
+  border-radius: min(10px, var(--pay-corner));
+  padding: 8px 10px;
+  background: var(--pay-paper);
+  color: var(--pay-ink);
+  font-size: max(16px, 1rem);
+}
+.et-pay input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  accent-color: var(--pay-strong);
+}
+.et-pay .ap-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.et-pay summary {
+  padding: 10px 0;
+}
+.et-pay .ap-dialog {
+  padding: 0;
+  width: min(96vw, 540px);
+  max-height: 92dvh;
+  border-radius: var(--pay-corner);
+  border: 1px solid var(--pay-rule);
+  background: var(--pay-paper);
+  color: var(--pay-ink);
+}
+.et-pay .ap-dialog::backdrop {
+  background: #061c35aa;
+}
+.et-pay .ap-private {
+  padding: 12px 0;
+}
+.et-pay .ap-numeric {
+  font-weight: 725;
+  white-space: normal;
+  word-break: break-word;
+}
+.et-pay .ap-caption {
+  font-size: 0.85rem;
+  letter-spacing: 0.025em;
+  color: var(--pay-secondary);
+}
+@media (max-width: 360px) {
+  .et-pay .ap-panel {
+    padding: 12px;
+  }
+  .et-pay :is(button, a) {
+    padding-inline: 9px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .et-pay :is(button, a) {
+    transition: filter 120ms ease;
+  }
+}

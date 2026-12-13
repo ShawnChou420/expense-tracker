@@ -3,7 +3,7 @@
 const STORAGE_KEY = 'expense-tracker.quick-entry-setup'
 
 /**
- * @typedef {{ owner: string, pairingId?: string, installed?: boolean, automationDone?: boolean }} SetupProgress
+ * @typedef {{ owner: string, pairingId?: string, installed?: boolean, automationDone?: boolean, guideStep?: number }} SetupProgress
  */
 
 /** @param {string} owner 目前登入的 Email */
@@ -24,10 +24,19 @@ export function saveSetupProgress(owner, patch) {
   if (!owner) return
   try {
     const current = loadSetupProgress(owner) || { owner }
-    /** @type {Record<string, unknown>} */
-    const next = { ...current, ...patch, owner }
-    delete next.pairingCode
-    delete next.token
+    const fields = { ...current, ...patch }
+    const next = {
+      owner,
+      pairingId:
+        typeof fields.pairingId === 'string' && !/^(?:ap[cd]|etp|qe)_/.test(fields.pairingId)
+          ? fields.pairingId
+          : undefined,
+      installed: fields.installed === true,
+      automationDone: fields.automationDone === true,
+      guideStep: [1, 2, 3, 4, 5, 6].includes(Number(fields.guideStep))
+        ? Number(fields.guideStep)
+        : undefined,
+    }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
   } catch {
     // ignore（無痕模式等：只是不能接續進度）

@@ -100,6 +100,8 @@ const adminEndpoints = [
   ['POST', '/admin/users/1/enable'],
   ['PUT', '/admin/users/1/role'],
   ['POST', '/admin/users/1/delete'],
+  ['GET', '/admin/themes'],
+  ['PUT', '/admin/themes'],
 ]
 const denied = []
 for (const [method, path] of adminEndpoints) {
@@ -136,7 +138,7 @@ async function openApp(session, viewport) {
   const page = await context.newPage()
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto(appUrl)
-  await page.locator('.home-header').waitFor({ timeout: 20000 })
+  await page.locator('.et-board.is-dashboard').waitFor({ timeout: 20000 })
   await page.waitForTimeout(1200)
   return { context, page }
 }
@@ -149,8 +151,8 @@ const noHorizontalScroll = (page) => page.evaluate(() => document.documentElemen
 // 一般會員：更多頁沒有管理後台入口
 {
   const { context, page } = await openApp(member, { width: 390, height: 844 })
-  await page.locator('.van-tabbar-item', { hasText: '更多' }).click()
-  await page.locator('.more-page').waitFor()
+  await page.locator('[data-nav=more]').click()
+  await page.locator('.et-settings').waitFor()
   check('memberSeesNoAdminEntry', (await page.getByText('管理後台').count()) === 0)
   await context.close()
 }
@@ -158,7 +160,7 @@ const noHorizontalScroll = (page) => page.evaluate(() => document.documentElemen
 // 管理員：完整流程（390）
 {
   const { context, page } = await openApp({ ...owner, ...login }, { width: 390, height: 844 })
-  await page.locator('.van-tabbar-item', { hasText: '更多' }).click()
+  await page.locator('[data-nav=more]').click()
   await page.getByText('管理後台').click()
   await page.locator('.admin-page').waitFor()
   check('adminHash', page.url().endsWith('#/admin'))

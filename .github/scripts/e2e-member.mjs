@@ -8,7 +8,7 @@ const { chromium } = require('playwright')
 
 const outDir = process.env.OUT_DIR || 'e2e-screenshots'
 const fixtureDir = process.env.FIXTURE_DIR
-const url = 'http://127.0.0.1:4174'
+const url = (process.env.APP_URL || 'http://127.0.0.1:4174') + '/app'
 mkdirSync(outDir, { recursive: true })
 
 const email = `e2e-${Date.now()}@example.com`
@@ -47,7 +47,12 @@ const errors = []
 page.on('pageerror', (error) => errors.push(error.message))
 let step = 0
 const shot = (name) => page.screenshot({ path: join(outDir, `${String(++step).padStart(2, '0')}-${name}.png`) })
-const tab = (name) => page.locator('.van-tabbar-item', { hasText: name }).click()
+async function openTool(key) {
+  await page.locator('[data-nav="more"]').click()
+  await page.locator('[data-open="' + key + '"]').click()
+  if (key === 'stats') await page.locator('.home-header').waitFor()
+  if (key === 'payroll') await page.locator('.payroll-page').waitFor()
+}
 const toastGone = () =>
   page.locator('.van-toast').waitFor({ state: 'hidden', timeout: 6000 }).catch(() => {})
 const check = (name, value) => {
@@ -56,7 +61,8 @@ const check = (name, value) => {
 }
 
 async function signIn(mode) {
-  await page.locator('.home-header__account').click()
+  await page.locator('[data-nav="more"]').click()
+  await page.locator('.et-settings .et-actions .et-secondary').click()
   await page.locator('.auth-sheet').waitFor()
   const switchLabel = mode === 'register' ? '沒有帳號？註冊' : '已有帳號？登入'
   // 只在登入面板裡找切換按鈕：訪客首頁（#83）也有一顆「已有帳號？登入」，
@@ -78,7 +84,7 @@ async function signIn(mode) {
     await page.getByLabel('6 位數驗證碼').fill(await latestCode('你的註冊驗證碼'))
     await page.getByRole('button', { name: '完成註冊' }).click()
   } else {
-    await page.getByRole('button', { name: '登入', exact: true }).click()
+    await page.locator('.auth-sheet').getByRole('button', { name: '登入', exact: true }).click()
   }
   await page.locator('.auth-sheet').waitFor({ state: 'hidden', timeout: 15000 })
   await page.waitForTimeout(1500)
@@ -91,11 +97,13 @@ try {
 
   // 1. 註冊新會員：沒有任何預設費率
   await signIn('register')
-  check('memberHeroAsksSetup', await page.getByText('先完成工作設定').first().isVisible())
+  await page.locator('[data-nav=dashboard]').click()
+  await page.getByText('開始設定', { exact: true }).first().waitFor()
+  check('memberHeroAsksSetup', await page.locator('.et-board .et-row', {hasText:'設定薪資費率'}).isVisible())
   await shot('member-home-new')
 
   // 2. 匯入薪資單並同時記錄入帳
-  await page.getByRole('button', { name: /讓第一張薪資單/ }).click()
+  await openTool('payslip')
   await page
     .locator('input[type=file][accept*="pdf"]')
     .setInputFiles(join(fixtureDir, 'sample-payslip.pdf'))
@@ -126,7 +134,7 @@ try {
   await page.waitForTimeout(500)
 
   // 4. 首頁看到最近一期薪資與入帳
-  await tab('首頁')
+  await openTool('stats')
   await page.evaluate(() => window.scrollTo(0, 0))
   await toastGone()
   check('latestPayslipCard', await page.getByText('最近一期薪資').isVisible())
@@ -135,11 +143,12 @@ try {
 
   // 重新整理不會登出：仍是會員，薪資單還在
   await page.reload({ waitUntil: 'networkidle' })
+  await openTool('stats')
   await page.getByText('最近一期薪資').waitFor({ timeout: 15000 })
   check('staysSignedInAfterReload', true)
 
   // 5. 填滿此月：預覽 → 確認
-  await tab('日曆')
+  await openTool('payroll')
   await page.getByRole('button', { name: '填滿此月' }).click()
   await page.getByText(/加入 \d+ 筆紀錄/).waitFor()
   const planned = await page.locator('.fill__list li').count()
@@ -150,18 +159,20 @@ try {
   result.monthShifts = planned
 
   // 6. 登出再登入：設定、薪資單、班表都要還在，且不會出現任何預設費率
-  await tab('首頁')
-  await page.locator('.home-header__account').click()
+  await openTool('stats')
+  await openTool('account')
   await page.getByRole('button', { name: '登出' }).click()
   await page.waitForTimeout(1500)
-  // 登出後回到全新訪客的快速試算，看不到會員資料
-  check('guestAfterLogout', await page.locator('.quick-pay').isVisible())
+  // 登出後檢查訪客設定，看不到會員資料
+  await page.locator('[data-nav=more]').click()
+  check('guestAfterLogout', (await page.locator('.et-settings .et-identity').innerText()).includes('訪客模式') && !await page.locator('[data-open=account]').count())
   // 忘記密碼：用驗證碼重設後直接登入
-  await page.locator('.home-header__account').click()
+  await page.locator('[data-nav="more"]').click()
+  await page.locator('.et-settings .et-actions .et-secondary').click()
   await page.locator('.auth-sheet').waitFor()
   await page.locator('.auth-sheet input[type=email]').fill(email)
   await page.locator('.auth-sheet input[type=password]').fill('wrong-password')
-  await page.getByRole('button', { name: '登入', exact: true }).click()
+  await page.locator('.auth-sheet').getByRole('button', { name: '登入', exact: true }).click()
   await page.getByRole('button', { name: '忘記密碼？用 Email 重設' }).click()
   await page.locator('.auth-sheet input[type=email]').fill(email)
   await clearMailbox()
@@ -174,15 +185,19 @@ try {
   await page.getByRole('button', { name: '重設密碼並登入' }).click()
   await page.locator('.auth-sheet').waitFor({ state: 'hidden', timeout: 15000 })
   await page.waitForTimeout(1500)
+  await openTool('stats')
+  await page.locator('.latest-pay').waitFor()
   check('resetPasswordSignedIn', await page.getByText('最近一期薪資').isVisible())
   // 再登出，用新密碼登入
-  await page.locator('.home-header__account').click()
+  await openTool('account')
   await page.getByRole('button', { name: '登出' }).click()
   await page.waitForTimeout(1500)
   await signIn('login')
+  await openTool('stats')
+  await page.locator('.latest-pay').waitFor()
   check('payslipRestored', await page.getByText('最近一期薪資').isVisible())
   await shot('member-home-after-relogin')
-  await tab('日曆')
+  await openTool('payroll')
   const settingsView = page.getByRole('tab', { name: '設定', exact: true })
   if (await settingsView.count()) await settingsView.click()
   await page.locator('.work-setup-card').scrollIntoViewIfNeeded()
@@ -228,8 +243,9 @@ try {
   check('promptSaveClosesSheet', true)
   await page.waitForTimeout(2500) // 等班表寫入後端
   await page.reload({ waitUntil: 'networkidle' })
+  await openTool('stats')
   await page.getByText('最近一期薪資').waitFor({ timeout: 15000 })
-  await tab('日曆')
+  await openTool('payroll')
   await day(15).click()
   await page.locator('[data-testid="day-edit-shift"]').click()
   await sheet.waitFor()

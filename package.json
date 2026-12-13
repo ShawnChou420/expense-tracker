@@ -24,44 +24,37 @@
     "@capacitor/cli": "^8.5.2",
     "@capacitor/core": "^8.5.2",
     "@capacitor/ios": "^8.5.2",
+    "@js-temporal/polyfill": "0.5.1",
     "@tesseract.js-data/eng": "1.0.0",
     "chart.js": "^4.5.1",
     "pdfjs-dist": "4.10.38",
+    "qrcode": "1.5.4",
     "tesseract.js": "7.0.0",
     "vant": "^4.9.22",
-    "vue": "beta",
+    "vue": "3.5.47",
     "vue-i18n": "^11.4.23",
     "vue-imask": "^7.6.1",
-    "xlsx": "^0.18.5"
+    "write-excel-file": "4.1.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@vitejs/plugin-vue": "^6.0.4",
+    "@vitejs/plugin-vue": "6.1.1",
     "eslint": "^10.11.0",
     "eslint-plugin-vue": "^10.11.0",
+    "fflate": "^0.8.4",
     "globals": "^17.12.0",
-    "oxfmt": "^0.35.0",
+    "oxfmt": "0.82.0",
     "typescript": "^7.0.2",
-    "vite": "beta",
+    "vite": "8.4.2",
     "vite-plugin-vue-devtools": "^8.0.6",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.12"
   },
   "engines": {
-    "node": "^20.19.0 || >=22.12.0"
+    "node": ">=22.12.0"
   },
   "overrides": {
-    "vue": "beta",
-    "@vue/compiler-core": "beta",
-    "@vue/compiler-dom": "beta",
-    "@vue/compiler-sfc": "beta",
-    "@vue/compiler-ssr": "beta",
-    "@vue/compiler-vapor": "beta",
-    "@vue/reactivity": "beta",
-    "@vue/runtime-core": "beta",
-    "@vue/runtime-dom": "beta",
-    "@vue/runtime-vapor": "beta",
-    "@vue/server-renderer": "beta",
-    "@vue/shared": "beta",
-    "@vue/compat": "beta"
+    "rimraf": {
+      "glob": "^14.0.6"
+    }
   }
 }

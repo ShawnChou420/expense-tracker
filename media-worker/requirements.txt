@@ -1,0 +1,3 @@
+# Python 3.12+, installed in a separate worker environment
+boto3==1.44.23
+psycopg[binary]==3.3.10

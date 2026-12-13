@@ -1,10 +1,10 @@
 import { apiRequest, authToken } from '../services/authSession.js'
+import { readGuest, writeGuest, onGuestCleared } from '../services/guestData.js'
 import { occursOn } from '../domain/today.js'
 
 /**
  * 首頁「今天」：待辦、備註與心情、每日小語。
- * 會員存在資料庫（/api/today 一次取回）；訪客只存在這個分頁的記憶體，重新整理後消失。
- * 日期一律是裝置的本地日期 YYYY-MM-DD。
+ * 會員存在資料庫，訪客僅存在這台裝置。日期由呼叫端依使用者時區產生。
  */
 
 const guest = {
@@ -17,7 +17,34 @@ const guest = {
   journals: new Map(),
 }
 
-/** 只供測試：清空訪客資料 */
+for (const task of readGuest('tasks')) {
+  if (
+    Number.isSafeInteger(task?.id) &&
+    task.id > 0 &&
+    task.id < Number.MAX_SAFE_INTEGER &&
+    typeof task.title === 'string'
+  ) {
+    guest.tasks.set(task.id, task)
+    guest.nextId = Math.max(guest.nextId, task.id + 1)
+  }
+}
+for (const key of readGuest('completions')) if (typeof key === 'string') guest.completions.add(key)
+for (const journal of readGuest('journals')) {
+  if (typeof journal?.content === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(journal.date))
+    guest.journals.set(journal.date, journal)
+}
+function persistTasks() {
+  writeGuest('tasks', [...guest.tasks.values()])
+  writeGuest('completions', [...guest.completions])
+}
+function persistJournals() {
+  writeGuest(
+    'journals',
+    [...guest.journals].map(([date, item]) => ({ ...item, date })),
+  )
+}
+onGuestCleared(resetGuestToday)
+
 export function resetGuestToday() {
   guest.nextId = 1
   guest.tasks.clear()
@@ -93,6 +120,7 @@ export const todayRepository = {
       completed: false,
     }
     guest.tasks.set(saved.id, saved)
+    persistTasks()
     return { ...saved, occurrenceDate: saved.taskDate }
   },
 
@@ -113,12 +141,16 @@ export const todayRepository = {
       else if (patch.completed) guest.completions.add(`${id}|${patch.occurrenceDate}`)
       else guest.completions.delete(`${id}|${patch.occurrenceDate}`)
     }
+    persistTasks()
     return { ...task }
   },
 
   async removeTask(/** @type {number} */ id) {
     if (authToken.value) return apiRequest(`/daily-tasks/${id}`, { method: 'DELETE' })
     guest.tasks.delete(id)
+    for (const entry of guest.completions)
+      if (String(entry).startsWith(id + '|')) guest.completions.delete(entry)
+    persistTasks()
   },
 
   async journalFor(/** @type {string} */ date) {
@@ -139,7 +171,21 @@ export const todayRepository = {
       content: 'content' in changes ? String(changes.content ?? '') : current.content,
       mood: 'mood' in changes ? (changes.mood ?? null) : current.mood,
     })
+    persistJournals()
     return guestJournal(date)
+  },
+
+  async deleteJournal(date) {
+    if (authToken.value) return apiRequest('/daily-journal/' + date, { method: 'DELETE' })
+    guest.journals.delete(date)
+    persistJournals()
+  },
+
+  async month(month) {
+    if (authToken.value) return apiRequest('/life/month?month=' + encodeURIComponent(month))
+    return (await this.recentJournals(guest.journals.size)).recent.filter((item) =>
+      item.date.startsWith(month + '-'),
+    )
   },
 
   /**

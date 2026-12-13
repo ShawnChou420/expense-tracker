@@ -4,20 +4,12 @@ import {
   removeLeaveBlackout,
   upsertLeaveBlackout,
 } from '../domain/leaveBlackouts.js'
-import { guestExtrasStore } from '../services/guestExtrasStore.js'
 
-// 訪客的禁休日保存在這台裝置（guestExtrasStore）；會員保存在 PostgreSQL。
-/** @param {any[]} items */
-function loadGuestBlackouts(items) {
-  return items.flatMap((item) => {
-    try {
-      return [normalizeLeaveBlackout(item)]
-    } catch {
-      return []
-    }
-  })
-}
-let guestBlackouts = loadGuestBlackouts(guestExtrasStore.read('blackouts'))
+import { readGuest, writeGuest, onGuestCleared } from '../services/guestData.js'
+let guestBlackouts = readGuest('blackouts').filter((item) => item?.date)
+onGuestCleared(() => {
+  guestBlackouts = []
+})
 
 export const leaveBlackoutRepository = {
   async list() {
@@ -32,22 +24,17 @@ export const leaveBlackoutRepository = {
         body: { reason: blackout.reason },
       })
     guestBlackouts = upsertLeaveBlackout(guestBlackouts, blackout)
-    guestExtrasStore.write('blackouts', guestBlackouts)
+    writeGuest('blackouts', guestBlackouts)
     return blackout
   },
   async remove(date) {
     if (authToken.value) return apiRequest(`/leave-blackouts/${date}`, { method: 'DELETE' })
     guestBlackouts = removeLeaveBlackout(guestBlackouts, date)
-    guestExtrasStore.write('blackouts', guestBlackouts)
+    writeGuest('blackouts', guestBlackouts)
     return null
   },
 }
 
 export function getGuestLeaveBlackouts() {
   return guestBlackouts.map((item) => ({ ...item }))
-}
-
-/** 清除記憶體中的訪客禁休日（保存的資料由 guestExtrasStore.clear() 清除） */
-export function resetGuestLeaveBlackouts() {
-  guestBlackouts = []
 }

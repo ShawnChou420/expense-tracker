@@ -1,0 +1,6 @@
+*
+!Dockerfile
+!requirements.txt
+!worker.py
+!transcode.py
+!storage.py

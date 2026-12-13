@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { GUEST_LEDGER_KEY, createGuestLedgerStore } from '../src/services/guestLedgerStore.js'
 import { GUEST_EXTRAS_KEY, createGuestExtrasStore } from '../src/services/guestExtrasStore.js'
 
@@ -54,4 +54,39 @@ describe('guestExtrasStore', () => {
     expect(reloaded.read('shopping')).toBeNull()
     expect(storage.data.has(GUEST_EXTRAS_KEY)).toBe(false)
   })
+})
+
+it.each([false, true])('升級 #91 本機資料，寫入失敗保留舊副本 (容量不足 %s)', async (full) => {
+  const storage = fakeStorage()
+  createGuestLedgerStore(storage).write('workRecords', [{ id: 8 }])
+  createGuestExtrasStore(storage).write('shopping', {
+    id: 'list',
+    title: 'Market',
+    items: [{ id: 'fruit' }],
+  })
+  storage.setItem(
+    'et.guest-data.v2',
+    JSON.stringify({ version: 2, id: 'current', work: [{ id: 9 }] }),
+  )
+  const save = storage.setItem
+  if (full)
+    storage.setItem = (key, value) => {
+      if (key === 'et.guest-data.v2') throw Error('quota')
+      return save(key, value)
+    }
+  vi.stubGlobal('localStorage', storage)
+  try {
+    for (let reload = 0; reload < 2; reload++) {
+      vi.resetModules()
+      const { readGuest, guestVolatile } = await import('../src/services/guestData.js')
+      expect(readGuest('work')).toEqual([{ id: 9 }, { id: 8 }])
+      expect(readGuest('shopping')).toEqual([{ id: 'fruit' }])
+      expect(guestVolatile.value).toBe(full)
+      expect(storage.data.has(GUEST_LEDGER_KEY)).toBe(full)
+      expect(storage.data.has(GUEST_EXTRAS_KEY)).toBe(full)
+    }
+  } finally {
+    vi.unstubAllGlobals()
+    vi.resetModules()
+  }
 })

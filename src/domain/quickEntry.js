@@ -18,11 +18,12 @@ export function maskKey(prefix) {
 }
 
 /**
- * 執行已安裝的捷徑並把金鑰當成文字輸入傳進去（捷徑收到 qe_ 開頭的文字就存起來）。
- * @param {string} name 捷徑名稱（可含中文）
- * @param {string} key 快速記帳金鑰
+ * 相容舊版一次性配對。禁止把任何長期金鑰交給 URL scheme。
+ * @param {string} name
+ * @param {string} key
  */
 export function shortcutRunUrl(name, key) {
+  if (!isPairingCode(key)) throw new Error('INVALID_PAIRING_CODE')
   return `shortcuts://run-shortcut?name=${encodeURIComponent(name)}&input=text&text=${encodeURIComponent(key)}`
 }
 

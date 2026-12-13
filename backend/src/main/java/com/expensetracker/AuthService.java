@@ -63,7 +63,20 @@ public class AuthService {
     }
 
     record Attempt(int count, Instant until) {}
-    record IssuedToken(String token, Instant expiresAt, String email) {}
+    record IssuedToken(String token, Instant expiresAt, String email, long userSeq) {
+        @Override public String toString() { return "IssuedToken[redacted]"; }
+    }
+    record SessionProfile(long userSeq, String email, boolean verified, java.util.List<String> roles) {}
+
+    SessionProfile sessionProfile(long userSeq) {
+        return db.queryForObject("""
+            SELECT email_normalized, email_verified_at IS NOT NULL AS verified,
+                   ARRAY(SELECT role FROM user_role WHERE user_seq = u.seq ORDER BY role) AS roles
+            FROM user_info u WHERE seq = ?
+            """, (rs, row) -> new SessionProfile(userSeq,
+                java.util.Objects.requireNonNullElse(rs.getString("email_normalized"), ""),
+                rs.getBoolean("verified"), java.util.List.of((String[]) rs.getArray("roles").getArray())), userSeq);
+    }
 
     static String normalizeEmail(String email) {
         return email.trim().toLowerCase(Locale.ROOT);
@@ -72,6 +85,9 @@ public class AuthService {
     @Transactional
     IssuedToken register(String email, String password, boolean emailVerified) {
         String normalized = normalizeEmail(email);
+        if (legacyAddressInUse(normalized, 0)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "此信箱需要人工核對，請聯絡客服");
+        }
         try {
             Long userSeq = db.queryForObject(
                 "INSERT INTO user_info(user_id, email, email_normalized, password_hash, email_verified_at) "
@@ -90,7 +106,7 @@ public class AuthService {
     @Transactional
     IssuedToken resetPassword(String email, String password) {
         String normalized = normalizeEmail(email);
-        var users = db.query("SELECT seq FROM user_info WHERE email_normalized = ?",
+        var users = db.query("SELECT seq FROM user_info WHERE email_normalized = ? AND account_status = 'ACTIVE' FOR UPDATE",
             (rs, row) -> rs.getLong(1), normalized);
         if (users.size() != 1) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "驗證碼已失效，請重新寄送");
         Long userSeq = users.get(0);
@@ -98,6 +114,7 @@ public class AuthService {
             + "update_time = now() WHERE seq = ?", passwords.encode(password), userSeq);
         db.update("UPDATE auth_session SET revoked_at = now() WHERE user_seq = ? AND revoked_at IS NULL", userSeq);
         attempts.keySet().removeIf(key -> key.endsWith(":" + normalized));
+        invalidateEmailRequests(userSeq);
         AuditLog.event("PASSWORD_RESET", userSeq, normalized);
         return issue(userSeq, normalized);
     }
@@ -153,7 +170,7 @@ public class AuthService {
         db.update("UPDATE user_info SET last_login_at = now() WHERE seq = ?", userSeq);
         db.update("INSERT INTO auth_session(token_hash, user_seq, expires_at) VALUES (?, ?, ?)",
             hash(token), userSeq, java.sql.Timestamp.from(expires));
-        return new IssuedToken(token, expires, email);
+        return new IssuedToken(token, expires, email, userSeq);
     }
 
     SessionUser findUserForToken(String token) {
@@ -175,11 +192,6 @@ public class AuthService {
                 SESSION_DAYS, tokenHash, SESSION_DAYS - 1);
         }
         return new SessionUser((Long) sessions.get(0)[0], (Boolean) sessions.get(0)[2]);
-    }
-
-    /** 這位會員的角色（一般會員是空清單） */
-    java.util.List<String> rolesFor(long userSeq) {
-        return db.queryForList("SELECT role FROM user_role WHERE user_seq = ? ORDER BY role", String.class, userSeq);
     }
 
     /** 管理員執行敏感操作前再次驗證密碼（15 分鐘 5 次限制） */
@@ -235,11 +247,18 @@ public class AuthService {
             passwords.encode(newPassword), userSeq);
         db.update("UPDATE auth_session SET revoked_at = now() WHERE user_seq = ? AND token_hash <> ? AND revoked_at IS NULL",
             userSeq, hash(currentToken));
+        invalidateEmailRequests(userSeq);
         AuditLog.event("PASSWORD_CHANGE", userSeq, null);
     }
 
     /** 刪除帳號時依外鍵由子到父刪除；全部表都以 user_seq 限定為同一會員。 */
     static final java.util.List<String> ACCOUNT_DELETE_STATEMENTS = java.util.List.of(
+        "DELETE FROM email_verification_link WHERE user_seq = ?",
+        "DELETE FROM journal_media WHERE user_seq = ?",
+        "DELETE FROM media_upload_attempt WHERE user_seq = ?",
+        "DELETE FROM autopay_event WHERE user_seq = ?",
+        "DELETE FROM autopay_pairing WHERE user_seq = ?",
+        "DELETE FROM autopay_device WHERE user_seq = ?",
         "DELETE FROM job_analysis WHERE user_seq = ?",
         "DELETE FROM job_snapshot WHERE user_seq = ?",
         "DELETE FROM job_run WHERE user_seq = ?",
@@ -255,6 +274,7 @@ public class AuthService {
         "DELETE FROM expense_record WHERE user_seq = ?",
         "DELETE FROM salary_deposit WHERE user_seq = ?",
         "DELETE FROM saving_goal WHERE user_seq = ?",
+        "DELETE FROM guest_import_receipt WHERE user_seq = ?",
         "DELETE FROM user_preferences WHERE user_seq = ?",
         "DELETE FROM salary_setting_info WHERE user_seq = ?",
         "DELETE FROM work_shift_info WHERE user_seq = ?",
@@ -317,16 +337,27 @@ public class AuthService {
         return hash;
     }
 
-    Long userSeqForEmail(String email) {
-        var rows = db.queryForList("SELECT seq FROM user_info WHERE email_normalized = ?", Long.class, normalizeEmail(email));
-        return rows.isEmpty() ? null : rows.get(0);
+    boolean legacyAddressInUse(String email, long except) {
+        return Boolean.TRUE.equals(db.queryForObject(
+            "SELECT EXISTS(SELECT 1 FROM user_info WHERE email_normalized IS NULL AND lower(trim(email)) = ? AND seq <> ?)",
+            Boolean.class, email, except));
     }
 
-    String emailFor(Long userSeq) {
-        return db.queryForObject("SELECT email_normalized FROM user_info WHERE seq = ?", String.class, userSeq);
+    void reauthenticateEmail(long owner, String password) {
+        if (password == null || password.isBlank() || password.length() > 128)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "請輸入目前密碼");
+        verifyCurrentPassword("email-change:" + owner, owner, password);
     }
 
-    private static String hash(String token) {
+    private void invalidateEmailRequests(long userSeq) {
+        db.update("UPDATE email_verification_link SET invalidated_at = now() "
+            + "WHERE user_seq = ? AND consumed_at IS NULL AND invalidated_at IS NULL", userSeq);
+        db.update("UPDATE email_verification_code SET consumed_at = now() "
+            + "WHERE email_normalized = (SELECT email_normalized FROM user_info WHERE seq = ?) "
+            + "AND consumed_at IS NULL", userSeq);
+    }
+
+    static String hash(String token) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                 .digest(token.getBytes(StandardCharsets.UTF_8)));

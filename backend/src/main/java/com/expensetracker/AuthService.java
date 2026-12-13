@@ -254,6 +254,11 @@ public class AuthService {
     /** 刪除帳號時依外鍵由子到父刪除；全部表都以 user_seq 限定為同一會員。 */
     static final java.util.List<String> ACCOUNT_DELETE_STATEMENTS = java.util.List.of(
         "DELETE FROM email_verification_link WHERE user_seq = ?",
+        "DELETE FROM journal_media WHERE user_seq = ?",
+        "DELETE FROM media_upload_attempt WHERE user_seq = ?",
+        "DELETE FROM autopay_event WHERE user_seq = ?",
+        "DELETE FROM autopay_pairing WHERE user_seq = ?",
+        "DELETE FROM autopay_device WHERE user_seq = ?",
         "DELETE FROM job_analysis WHERE user_seq = ?",
         "DELETE FROM job_snapshot WHERE user_seq = ?",
         "DELETE FROM job_run WHERE user_seq = ?",

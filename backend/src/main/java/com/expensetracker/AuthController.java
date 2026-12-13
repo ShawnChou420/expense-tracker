@@ -27,7 +27,10 @@ public class AuthController {
     private final EmailVerificationService links;
     private final EmailRateLimit rate;
 
-    AuthController(AuthService auth, EmailCodeService codes, MailService mail, EmailVerificationService links, EmailRateLimit rate) {
+    private final ThemeService themes;
+
+    AuthController(AuthService auth, EmailCodeService codes, MailService mail, EmailVerificationService links, EmailRateLimit rate, ThemeService themes) {
+        this.themes = themes;
         this.auth = auth;
         this.codes = codes;
         this.mail = mail;
@@ -112,7 +115,8 @@ public class AuthController {
     @GetMapping("/config")
     Map<String, Object> config() {
         return Map.of("emailVerification", mail.registrationCodeRequired(),
-            "emailVerificationAvailable", mail.linksEnabled(), "passwordResetAvailable", mail.enabled());
+            "emailVerificationAvailable", mail.linksEnabled(), "passwordResetAvailable", mail.enabled(),
+            "themes", themes.catalog(false));
     }
 
     @PostMapping("/email-code")

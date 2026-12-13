@@ -32,7 +32,7 @@ it('persists real guest transactions, tasks and journals, never member data', as
   authToken.value = 'test-session'
   vi.stubGlobal(
     'fetch',
-    vi.fn().mockResolvedValue(new Response(JSON.stringify({ id: 'member-only' }))),
+    vi.fn().mockResolvedValue(new globalThis.Response(JSON.stringify({ id: 'member-only' }))),
   )
   await expenseRepository.save({ id: 'member-only', amountCents: 2500, date })
   expect(storage.getItem('et.guest-data.v2')).not.toContain('member-only')
@@ -74,7 +74,7 @@ it('discards late shift responses after logout and prevents delayed edits leakin
   vi.stubGlobal('fetch', () => answer)
   const load = store.loadMemberRecords()
   authToken.value = null
-  finish(new Response(JSON.stringify([{ ...row, id: 88 }])))
+  finish(new globalThis.Response(JSON.stringify([{ ...row, id: 88 }])))
   await load
   expect(records.value).toEqual([row])
 })

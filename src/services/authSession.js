@@ -8,6 +8,30 @@ import { clearSetupProgress } from './quickEntrySetupStore.js'
 /** @type {import('vue').Ref<string | null>} */
 export const authToken = ref(null)
 export const authEmail = ref('')
+export const userSeq = ref(0)
+export const emailVerified = ref(false)
+export const emailVerificationAvailable = ref(false)
+export const restoreUnavailable = ref(false)
+function updateIdentity(profile) {
+  authEmail.value = profile.email || ''
+  userSeq.value = Number(profile.userSeq) || 0
+  emailVerified.value = profile.emailVerified === true
+  emailVerificationAvailable.value = profile.emailVerificationAvailable === true
+  authRoles.value = Array.isArray(profile.roles) ? profile.roles : []
+}
+
+export async function refreshIdentity() {
+  const token = authToken.value
+  if (!token) return false
+  const profile = await apiRequest('/auth/me')
+  if (authToken.value !== token) return false
+  updateIdentity(profile)
+  return true
+}
+
+function language() {
+  return globalThis.document?.documentElement?.lang || 'en-AU'
+}
 export const isAuthenticated = computed(() => Boolean(authToken.value))
 /** 登入者的角色（後端回傳）；只用來決定是否顯示管理後台入口，權限一律由後端驗證 */
 /** @type {import('vue').Ref<string[]>} */
@@ -187,6 +211,9 @@ async function send(path, method, body, token = authToken.value) {
       response = await fetch(endpoint(path), {
         method,
         credentials: 'omit',
+        cache: 'no-store',
+        referrerPolicy: 'no-referrer',
+        redirect: 'error',
         signal: controller.signal,
         headers: {
           'Content-Type': 'application/json',
@@ -237,11 +264,12 @@ async function send(path, method, body, token = authToken.value) {
 export async function signIn(mode, email, password, code) {
   const result = await apiRequest(`/auth/${mode}`, {
     method: 'POST',
-    body: code ? { email, password, code } : { email, password },
+    body: { email, password, ...(code ? {code} : {}), ...(mode === 'login' ? {} : {locale: language()}) },
   })
+  updateIdentity(result)
   authToken.value = result.token
-  authEmail.value = result.email
-  authRoles.value = Array.isArray(result.roles) ? result.roles : []
+  sessionExpired.value = false
+  restoreUnavailable.value = false
   saveSession(result)
   return result
 }
@@ -251,6 +279,8 @@ export async function signIn(mode, email, password, code) {
  * @returns {Promise<boolean>}
  */
 export async function restoreSavedSession() {
+  restoreUnavailable.value = false
+  sessionExpired.value = false
   /** @type {{ token?: string, email?: string } | null} */
   let saved = null
   try {
@@ -266,16 +296,16 @@ export async function restoreSavedSession() {
   // 先向後端確認，確認有效才設為登入中：避免各畫面拿失效的憑證同時送出請求、跳出一堆錯誤
   try {
     const me = await send('/auth/me', 'GET', undefined, saved.token)
+    if (authToken.value) return false
+    updateIdentity({ ...me, email: me.email || saved.email })
     authToken.value = saved.token
-    authEmail.value = me.email || saved.email || ''
-    authRoles.value = Array.isArray(me.roles) ? me.roles : []
     return true
   } catch (/** @type {any} */ error) {
     // 後端明確拒絕才清掉；網路不通或伺服器還沒好時保留，下次開啟再試
     if (error?.status === 401 || error?.status === 403) {
       forgetSession()
       sessionExpired.value = true
-    }
+    } else restoreUnavailable.value = true
     return false
   }
 }
@@ -283,7 +313,7 @@ export async function restoreSavedSession() {
 /**
  * 後端是否啟用 Email 驗證（沒有設定寄信服務時，註冊不需要驗證碼、也不提供忘記密碼）。
  * 連不上後端時回傳 null。
- * @returns {Promise<{ emailVerification: boolean } | null>}
+ * @returns {Promise<{ emailVerification: boolean, passwordResetAvailable?: boolean, emailVerificationAvailable?: boolean, themes?: any } | null>}
  */
 export async function getAuthConfig() {
   try {
@@ -296,7 +326,7 @@ export async function getAuthConfig() {
 
 /** @param {string} email @param {'REGISTER' | 'RESET_PASSWORD'} purpose */
 export function requestEmailCode(email, purpose) {
-  return apiRequest('/auth/email-code', { method: 'POST', body: { email, purpose } })
+  return apiRequest('/auth/email-code', { method: 'POST', body: { email, purpose, locale: language() } })
 }
 
 export async function signOut() {
@@ -314,6 +344,6 @@ export function clearSession() {
   forgetQuickEntryKey()
   clearSetupProgress()
   authToken.value = null
-  authEmail.value = ''
-  authRoles.value = []
+  updateIdentity({})
+  restoreUnavailable.value = false
 }

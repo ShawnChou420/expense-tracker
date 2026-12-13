@@ -1,13 +1,25 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="en-AU">
   <head>
     <meta charset="UTF-8">
-    <link rel="icon" href="/favicon.ico">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Expense Tracker</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+    <meta name="referrer" content="no-referrer">
+    <meta name="theme-color" content="#f8f7ef">
+    <meta name="description" content="Plan shifts, estimate your pay and track your savings and memories on a working holiday in Australia.">
+    <link rel="icon" href="/waypoint.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/icon-180.png">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <title>Expense Tracker · Working Holiday</title>
+    <style>
+      body{margin:0;background:#f8f7ef;color:#173f36;font-family:system-ui,sans-serif}
+      .et-launch{min-height:90vh;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:12px}
+      .et-launch button{padding:14px 24px;border:0;font:inherit;border-radius:32px;background:#234c43;color:white;cursor:pointer}
+    </style>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app"><div class="et-launch"><img width="56" height="56" src="/waypoint.svg" alt="">Expense Tracker
+      <noscript>Enable JavaScript to use Expense Tracker.</noscript>
+    </div></div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

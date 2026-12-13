@@ -1,0 +1,3 @@
+.et-keyboard .van-popup--bottom {bottom: var(--keyboard-inset);max-height:calc(100dvh - var(--keyboard-inset) - env(safe-area-inset-top, 0px));}
+.et-keyboard .van-tabbar{display:none}
+.et-retry{color:white;font:inherit;background:#a23e18;border:0;padding:12px;width:100%}

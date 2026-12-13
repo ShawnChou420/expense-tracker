@@ -1,4 +1,5 @@
 import { QUICK_HOURS, QUICK_LIVING, QUICK_RATE, QUICK_RENT } from './quickEstimate.js'
+import { parseLocalDate } from './date.js'
 import { normalizeJourney } from './lifeJourney.js'
 
 /**
@@ -69,13 +70,16 @@ function normalizeSavingGoal(/** @type {any} */ raw) {
     .slice(0, 60)
   if (!name || !inRange(raw.targetCents, 1, MAX_CENTS) || !inRange(raw.initialCents, 0, MAX_CENTS))
     return null
-  if (typeof raw.startDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw.startDate)) return null
+  if (typeof raw.startDate !== 'string' || !parseLocalDate(raw.startDate)) return null
   return {
     name,
     targetCents: raw.targetCents,
     initialCents: raw.initialCents,
     startDate: raw.startDate,
-    endDate: null,
+    endDate:
+      typeof raw.endDate === 'string' && parseLocalDate(raw.endDate) && raw.endDate >= raw.startDate
+        ? raw.endDate
+        : null,
   }
 }
 

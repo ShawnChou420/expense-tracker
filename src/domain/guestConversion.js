@@ -86,6 +86,9 @@ export const SAFE_RETURN_TABS = Object.freeze([
   'trips',
   'more',
   'shopping',
+  'journey',
+  'stats',
+  'ledger',
 ])
 
 /** @param {unknown} tab */

@@ -30,7 +30,6 @@ export const themeId = computed(() =>
 )
 export const timeZone = ref(DEFAULT_ZONE)
 export const journey = ref(null)
-export const privateMode = ref(false)
 export const preferenceError = ref(false)
 export const now = ref(Date.now())
 export const localClock = computed(() => localNow(timeZone.value, now.value))
@@ -70,7 +69,6 @@ function reset(token) {
   const profile = token ? null : guestProfile()
   timeZone.value = profile?.timeZone ?? DEFAULT_ZONE
   journey.value = profile?.journey ?? null
-  privateMode.value = false
   toolState.value = token ? { jobs: [], categories: [], savings: [] } : guestTools()
   toolsRevision.value = 0
 }

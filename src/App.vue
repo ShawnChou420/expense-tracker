@@ -1,63 +1,67 @@
 <script setup>
-import { ref, computed, watch, onMounted, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, nextTick, defineAsyncComponent } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { applyAccountLocale } from './services/localePreference.js'
 import { joinList, weekdayShort } from './i18n/format.js'
 import { incomeCategoryLabel, leaveTypeLabel, leaveTypeShortLabel } from './i18n/labels.js'
 import TripTracker from './components/TripTracker.vue'
 import ExpenseTracker from './components/ExpenseTracker.vue'
-import ShoppingList from './components/ShoppingList.vue'
-import DashboardPage from './components/DashboardPage.vue'
-import MorePage from './components/MorePage.vue'
-import AdminPage from './components/AdminPage.vue'
+const ShoppingList = defineAsyncComponent(() => import('./components/ShoppingList.vue'))
+const DashboardPage = defineAsyncComponent(() => import('./components/DashboardPage.vue'))
+import LifeHub from './components/life/v22/LifeHub.vue'
+import BottomNav from './components/life/v22/BottomNav.vue'
+import { useWords } from './components/life/v22/words.js'
+import { clearGuestData } from './services/guestData.js'
+import { loadPreferences, timeZone, today, now } from './services/lifePreferences.js'
+import { confirmedWork, intervalFor, overlaps } from './domain/shiftClock.js'
+const AdminPage = defineAsyncComponent(() => import('./components/AdminPage.vue'))
 import AuthPanel from './components/AuthPanel.vue'
-import AccountPage from './components/AccountPage.vue'
-import QuickEntrySetupWizard from './components/QuickEntrySetupWizard.vue'
+const AccountPage = defineAsyncComponent(() => import('./components/AccountPage.vue'))
 import { useQuickEntryWizard } from './composables/useQuickEntryWizard.js'
-import PrivacyPage from './components/PrivacyPage.vue'
+const VerifyEmailPage = defineAsyncComponent(() => import('./components/email/VerifyEmailPage.vue'))
+const LegalPage = defineAsyncComponent(() => import('./components/life/v22/LegalPage.vue'))
 import { accountRepository } from './repositories/accountRepository.js'
 import { ensureBackGuard, registerPageBack } from './services/backNavigation.js'
-import { authEmail, authToken, signOut, clearSession, apiRequest, restoreSavedSession, waitForBackendReady, sessionExpired, reportEvent, isSuperAdmin } from './services/authSession.js'
+import { userSeq, authToken, signOut, clearSession, apiRequest, restoreSavedSession, restoreUnavailable, sessionExpired, reportEvent, isSuperAdmin } from './services/authSession.js'
 import { startPerfPhase } from './services/perfTrace.js'
 import { useHomeWidgetSync } from './services/widgetBridge.js'
 import { useWorkRecordsPersistence } from './composables/useWorkRecordsPersistence.js'
-import { getGuestLedgerSnapshot, notifyLedgerChanged, passengerRepository, tripRepository, expenseRepository, salaryDepositRepository, financialEntryRepository } from './repositories/appRepositories.js'
-import { dashboardSettingsRepository, getGuestDashboardSettings, resetGuestDashboardSettings } from './repositories/inMemoryDashboardSettingsRepository.js'
+import { notifyLedgerChanged, salaryDepositRepository } from './repositories/appRepositories.js'
+import { resetGuestDashboardSettings } from './repositories/inMemoryDashboardSettingsRepository.js'
 import { guestDraftStore } from './services/guestDraftStore.js'
-import { memberJourneyStore } from './services/lifeJourneyStore.js'
 import { guestConversion } from './services/guestConversion.js'
 import { track } from './services/analytics.js'
 import { isSafeReturnTab } from './domain/guestConversion.js'
 import { leaveBlackoutRepository, getGuestLeaveBlackouts } from './repositories/leaveBlackoutRepository.js'
-import { shoppingRepository, getGuestShoppingItems, notifyShoppingChanged } from './repositories/shoppingRepository.js'
+import { notifyShoppingChanged } from './repositories/shoppingRepository.js'
 import { getNoticesForDate, legacyBlackoutToNotice, removeLeaveBlackout, upsertBlackoutNotice } from './domain/leaveBlackouts.js'
 import { blackoutNoticeRepository, getGuestBlackoutNotices } from './repositories/blackoutNoticeRepository.js'
 import { visaJourneyRepository, getGuestVisaJourney } from './repositories/visaJourneyRepository.js'
 import { getVisaJourneyProgress } from './domain/visaJourney.js'
 import { formatCentsIn, resolveDisplayCurrency } from './domain/displayCurrency.js'
 import { applyBatchLeave, getLeaveLabel } from './domain/leaveTypes.js'
-import VisaJourneySetup from './components/VisaJourneySetup.vue'
-import HistoryImportWizard from './components/HistoryImportWizard.vue'
-import BatchLeaveSheet from './components/BatchLeaveSheet.vue'
-import BlackoutNoticeSheet from './components/BlackoutNoticeSheet.vue'
+const VisaJourneySetup = defineAsyncComponent(() => import('./components/VisaJourneySetup.vue'))
+const HistoryImportWizard = defineAsyncComponent(() => import('./components/HistoryImportWizard.vue'))
+const BatchLeaveSheet = defineAsyncComponent(() => import('./components/BatchLeaveSheet.vue'))
+const BlackoutNoticeSheet = defineAsyncComponent(() => import('./components/BlackoutNoticeSheet.vue'))
 import { formatDailyNet, getDayMoneyPreview, getEstimatedDailyNet, hasDailyNetActivity } from './domain/dailyNet.js'
 import { useLedgerSnapshot } from './composables/useLedgerSnapshot.js'
 import DayLifeCard from './components/DayLifeCard.vue'
-import FinancialEntrySheet from './components/FinancialEntrySheet.vue'
-import FinancesPage from './components/FinancesPage.vue'
+const FinancialEntrySheet = defineAsyncComponent(() => import('./components/FinancialEntrySheet.vue'))
+const FinancesPage = defineAsyncComponent(() => import('./components/FinancesPage.vue'))
 import { formatLocalDate, getCalendarDateRange, getMonthRange, getWeekRange } from './domain/date.js'
 import { centsToDollars } from './domain/money.js'
 import { getWeeklyPaySummary } from './domain/weeklyPay.js'
 import { RATE_FIELDS } from './domain/payslip/rates.js'
-import PayslipImport from './components/PayslipImport.vue'
-import WorkSetupWizard from './components/WorkSetupWizard.vue'
+const PayslipImport = defineAsyncComponent(() => import('./components/PayslipImport.vue'))
+const WorkSetupWizard = defineAsyncComponent(() => import('./components/WorkSetupWizard.vue'))
 import WorkSetupGate from './components/WorkSetupGate.vue'
-import FillPreviewSheet from './components/FillPreviewSheet.vue'
+const FillPreviewSheet = defineAsyncComponent(() => import('./components/FillPreviewSheet.vue'))
 import TimeTextField from './components/TimeTextField.vue'
 import { timePickerFilter } from './domain/timeInput.js'
 import { isDayEditorDirty, snapshotDayEditor } from './domain/dayEditor.js'
 import { useWorkSetup } from './composables/useWorkSetup.js'
-import { getGuestWorkSetup, payslipImportRepository, resetGuestWorkSetup, workProfileRepository } from './repositories/workSetupRepositories.js'
+import { getGuestWorkSetup, resetGuestWorkSetup, workProfileRepository } from './repositories/workSetupRepositories.js'
 import {
   PAY_STATUS,
   describeSmoko,
@@ -65,7 +69,6 @@ import {
   getPlannedShift,
   getRateFlags,
   getSmokoInputs,
-  inferLegacyWorkProfile,
   planFill,
   summarizeFillPreview,
   getTemplateTimes,
@@ -81,10 +84,7 @@ import {
   roundTo,
 } from './utils/number.js'
 import {
-  getTodayDate,
   isValidTime,
-  normalizeTimeInput,
-  sanitizeTimeInput,
 } from './utils/time.js'
 import {
   getNswPublicHolidayLabel,
@@ -93,13 +93,26 @@ import {
 import {
   createWorkRecord,
 } from './utils/workRecord.js'
-import { clearRecordsInMonth, ensureUniqueRecordIds, getMissingScheduleDates, nextRecordId, recordsInMonth, upsertRecordForDate } from './utils/scheduleRecords.js'
-import { closeToast, showConfirmDialog, showLoadingToast, showToast } from 'vant'
-import { planGuestImport, runImportTasks } from './domain/guestImport.js'
+import { clearRecordsInMonth, ensureUniqueRecordIds, nextRecordId, recordsInMonth, upsertRecordForDate } from './utils/scheduleRecords.js'
+import { showConfirmDialog, showToast } from 'vant'
 import SignupInvite from './components/SignupInvite.vue'
 import { useSignupHandoff } from './composables/useSignupHandoff.js'
 
-// --- 💰 智慧幣別格式化工具 ---
+const props = defineProps({ entryView: {type:String,default:'dashboard'}, returnView: String })
+const w = useWords()
+const hub = ref(null)
+const standalonePage = ['privacy','terms','verify'].includes(props.entryView)
+const hubPages = ['dashboard','finances','journey','more']
+const bootFailed = ref(false)
+const sessionKey = ref(0)
+const memberSettings = ref(null)
+const pendingSync = ref(false)
+const ledgerFailed = ref(false)
+function finishVerification({changed,retryVerification}) {
+  window.location.replace(changed ? '/login' : retryVerification ? '/login?returnTo=more' : '/app?view=more')
+}
+
+// --- 幣別格式化工具 ---
 
 // 1. 給明細列表用的（自動拔掉台幣/越南盾的小數點，並加上千分位）
 const formatDisplayMoney = (amount) => {
@@ -167,39 +180,48 @@ const dashboardCurrency = computed(() => resolveDisplayCurrency(currentCurrency.
 
 const fetchExchangeRates = async () => {
   try {
-    const res = await fetch('https://open.er-api.com/v6/latest/AUD')
+    const res = await fetch('https://open.er-api.com/v6/latest/AUD', { referrerPolicy: 'no-referrer' })
     const data = await res.json()
     if (data && data.rates) {
       exchangeRates.value = data.rates
     }
-  } catch (error) {
-    console.error('無法取得匯率資料', error)
-  }
+  } catch { /* Retain AUD until an actual rate is available. */ }
 }
 
-// 開啟時先顯示載入畫面：等後端與資料庫醒來、確認登入後才顯示內容，避免畫面一開就跳出連線或登入錯誤
+// 訪客無需等 API。會員無法連線時保留憑證，不混入訪客紀錄。
 const appReady = ref(false)
 const bootSlow = ref(false)
-onMounted(async () => {
-  fetchExchangeRates()
-  const slowTimer = setTimeout(() => (bootSlow.value = true), 8000)
-  try {
-    await waitForBackendReady()
-    // 恢復上次的登入（重新整理不會登出）
-    const endRestore = startPerfPhase('恢復登入（/auth/me）')
-    const restored = await restoreSavedSession()
-    endRestore()
-    if (restored) await handleSignedIn()
-  } catch (error) {
-    console.error(error)
-  } finally {
-    // 3.0：訪客在這台裝置保存過的費率與工作設定，重新整理後不需重設
-    if (!authToken.value) await hydrateGuestFromDraft().catch(() => {})
-    clearTimeout(slowTimer)
-    appReady.value = true
-  }
-  if (sessionExpired.value) showToast(t('app.sessionExpired'))
-})
+let booting=false
+async function bootstrap(){
+  if(booting||standalonePage)return
+  booting=true
+  bootFailed.value=false
+  bootSlow.value=false
+  const slowTimer=setTimeout(()=>bootSlow.value=true,4000)
+  try{
+    const restored=authToken.value||await restoreSavedSession()
+    if(restoreUnavailable.value)throw Error('OFFLINE')
+    if(restored)await handleSignedIn()
+    else await enterGuest()
+    if(!appReady.value)return
+    await nextTick()
+    const view=props.entryView
+    if(view==='admin'&&!authToken.value) {
+      signup.handoff.value={tab:'more',next:'admin'}
+      authPanelOpen.value=true
+    }else if(view==='login'||view==='register'){
+      if(authToken.value)hub.value?.action(props.returnView||'dashboard')
+      else{
+        signup.handoff.value={tab:'dashboard',next:props.returnView}
+        authPanelMode.value=view
+        authPanelOpen.value=true
+      }
+    }else if(view!=='guest')hub.value?.action(view==='settings'?'more':view)
+    if(sessionExpired.value)showToast(t('app.sessionExpired'))
+  }catch{bootFailed.value=true}
+  finally{clearTimeout(slowTimer);booting=false}
+}
+onMounted(bootstrap)
 
 const onCurrencyConfirm = ({ selectedOptions }) => {
   currentCurrency.value = selectedOptions[0].value
@@ -207,7 +229,7 @@ const onCurrencyConfirm = ({ selectedOptions }) => {
 }
 
 // --- 日期與時間基礎變數 ---
-const workDate = ref(getTodayDate())
+const workDate = ref(today.value)
 // 不預設任何人的上下班時間：有排班範本時由範本帶入，否則讓使用者自己選
 const startTime = ref('')
 const endTime = ref('')
@@ -270,14 +292,64 @@ function openPayslipFromSetup() {
   payslipImportOpen.value = true
 }
 
-const privacyOpen = ref(false)
-function handlePageNavigate(target) {
-  if (target === 'payslip') payslipImportOpen.value = true
-  else if (target === 'privacy') privacyOpen.value = true
-  else if (target === 'work-setup') openWorkSetup()
-  else if (target === 'visa') visaSetupOpen.value = true
-  else if (target === 'admin') openAdmin()
-  else activeTab.value = target
+const legal = ref('')
+async function navigate(target, payload, date = today.value){
+  if(target==='add'){hub.value?.action('add');return}
+  if(target==='privacy'||target==='terms')legal.value=target
+  else if(target==='register') openSignupFromInvite('MANUAL_SIGNUP')
+  else if(target==='login') openLoginFromHome()
+  else if(target==='payslip') payslipImportOpen.value=true
+  else if(target==='work-setup') openWorkSetup()
+  else if(target==='rates') openManualRates()
+  else if(target==='visa') visaSetupOpen.value=true
+  else if(target==='change-currency')showCurrencyPicker.value=true
+  else if(target==='admin')openAdmin()
+  else if(target==='account')openAccount()
+  else if(target==='autopay')openApplePaySetup()
+  else if(target==='expense')expenseTrackerRef.value?.openForm(undefined,{date})
+  else if(target==='income')openEntrySheet('INCOME',null,date)
+  else if(target==='trip')tripTrackerRef.value?.openTripForm(null,null,{date})
+  else if(target==='item'){
+    if(payload.sourceType==='EXPENSE') expenseTrackerRef.value?.openForm({sourceId:payload.sourceId,date:payload.date})
+    else if(payload.sourceType==='FINANCIAL_ENTRY')openHomeEntry(payload.detail?.entry)
+    else if(payload.sourceType==='TRIP_CHARGE') await openDayTrip(payload.sourceId)
+    else activeTab.value='ledger'
+  }else if(target==='clear')await clearGuestLocalData()
+  else if(target==='imported'){
+    if(!payload.skipped)resetLocalDraft()
+    notifyLedgerChanged()
+    notifyShoppingChanged()
+    await handleSignedIn()
+  }else if(target==='refresh-ledger')await ledger.refresh()
+  else if(target==='retry-sync')await flushRecords()
+  else if(target==='fill-week'){
+    workDate.value=date
+    visibleMonth.value=date.slice(0,7)
+    loadSelectedDate()
+    fillCurrentWeek()
+  }else if(target==='advanced-day')await openDayEditorFromHome(date)
+  else if(hubPages.includes(target)||Object.hasOwn(SUB_PAGE_PARENT,target)){
+    if(!await beforeTabChange(target))return
+    if(target==='payroll' && activeTab.value!=='payroll'){
+      workDate.value=date
+      visibleMonth.value=date.slice(0,7)
+      loadSelectedDate()
+      payrollView.value='schedule'
+    }
+    activeTab.value=target
+  }
+}
+async function flushRecords(){
+  const token=authToken.value
+  await nextTick()
+  try{await workPersistence.flush()}catch{ /* Pending rows remain queued for retry. */ }
+  if(token===authToken.value)pendingSync.value=workPersistence.hasPendingChanges()
+  return !pendingSync.value && token===authToken.value
+}
+async function replaceRecords(next){
+  records.value=next
+  if(!daySheetOpen.value)loadSelectedDate()
+  return flushRecords()
 }
 const expenseTrackerRef = ref(null)
 const tripTrackerRef = ref(null)
@@ -299,7 +371,7 @@ async function handleQuickAction(action) {
   }
   if (action === 'fill-week') {
     activeTab.value = 'payroll'
-    workDate.value = getTodayDate()
+    workDate.value = today.value
     visibleMonth.value = workDate.value.slice(0, 7)
     loadSelectedDate()
     fillCurrentWeek()
@@ -343,7 +415,11 @@ function openLoginFromHome() {
 const quickEntryWizard = useQuickEntryWizard()
 // 精靈是全頁畫面：打開時收起帳號頁，不疊多層 popup
 watch(quickEntryWizard.isOpen, (open) => {
-  if (open) accountSheetOpen.value = false
+  if (open) {
+    accountSheetOpen.value = false
+    quickEntryWizard.close()
+    if(authToken.value)activeTab.value='autopay'
+  }
 })
 function openApplePaySetup() {
   if (authToken.value) {
@@ -360,6 +436,7 @@ function returnToHandoff(target) {
   // 只回到站內分頁白名單（App 沒有 URL 路由，不接受任何網址）
   activeTab.value = isSafeReturnTab(target.tab) ? target.tab : 'dashboard'
   if (target.next === 'quick-entry') quickEntryWizard.open()
+  else if (target.next) nextTick(()=>hub.value?.action(target.next))
   if (target.tab === 'payroll' && target.date) {
     workDate.value = target.date
     visibleMonth.value = target.date.slice(0, 7)
@@ -373,11 +450,6 @@ watch(authPanelOpen, (open) => {
   authPanelMode.value = 'login'
   if (!authToken.value) signup.handoff.value = null
 })
-function retryGuestImport() {
-  if (!authToken.value || guestImportRunning.value) return
-  handleSignedIn({ resume: true })
-}
-
 function openAccount() {
   if (authToken.value) accountSheetOpen.value = true
   else authPanelOpen.value = true
@@ -404,7 +476,7 @@ async function restoreGuestSettings() {
 // 3.0：訪客本機草稿裡的費率與工作設定（工作設定由 workSetupRepositories 在載入時讀回）
 async function hydrateGuestFromDraft() {
   const paySetup = guestDraftStore.draft.value?.paySetup
-  if (!paySetup) return
+  if (!paySetup) return restoreGuestSettings()
   const rates = paySetup.rates || {}
   guestRates = {
     baseRate: Number(rates.baseRate) || 0,
@@ -414,302 +486,129 @@ async function hydrateGuestFromDraft() {
   }
   await restoreGuestSettings()
 }
-// 首頁「清除這台裝置的訪客資料」：清掉本機草稿與記憶體裡的訪客設定（班表、支出等體驗資料不在草稿裡，維持原本行為）
-async function clearGuestLocalData() {
+function resetLocalDraft() {
   guestDraftStore.clear()
   resetGuestDashboardSettings()
   resetGuestWorkSetup()
-  guestRates = { baseRate: 0, ppeAllowance: 0, withholdingTaxRate: 0, confirmedLoadingRates: {} }
-  await restoreGuestSettings()
-  notifyLedgerChanged()
+  clearGuestData()
+  guestRates={baseRate:0,ppeAllowance:0,withholdingTaxRate:0,confirmedLoadingRates:{}}
+  guestCurrency='AUD'
+  try{localStorage.removeItem('et.guest.entered')}catch{ /* memory only */ }
+}
+async function clearGuestLocalData(){
+  if(authToken.value)return
+  resetLocalDraft()
+  await enterGuest()
   showToast(t('life.guest.cleared'))
 }
-// 登入後訪客草稿已處理完（全部匯入，或沒有需要匯入的項目）：旅程設定移到該帳號在這台裝置的設定，再清除草稿
-function finishGuestDraft() {
-  const journey = guestDraftStore.draft.value?.journey
-  if (journey && authEmail.value && !memberJourneyStore.load(authEmail.value)) memberJourneyStore.save(authEmail.value, journey)
-  guestDraftStore.clear()
-  // 設定已在帳號裡：登出後回到全新訪客，不在這台裝置留下上一位使用者的費率與目標
-  resetGuestDashboardSettings()
-  resetGuestWorkSetup()
-  guestRates = { baseRate: 0, ppeAllowance: 0, withholdingTaxRate: 0, confirmedLoadingRates: {} }
+function resetViews(){
+  for(const flag of [authPanelOpen,accountSheetOpen,showBlackoutEditor,visaSetupOpen,historyWizardOpen,batchLeaveOpen,
+    payslipImportOpen,daySheetOpen,showCurrencyPicker,fillPreviewOpen,monthMenuOpen,showStartTimePicker,showEndTimePicker]){
+    flag.value=false
+  }
+  entrySheet.value={show:false,entry:null,type:'INCOME',date:''}
+  workSetup.pendingAction.value=null
+  workSetup.wizard.value.show=false
+  workSetup.gate.value.show=false
+  payslipDeposits.value=null
+  pendingSync.value=false
+  ledgerFailed.value=false
+  memberSettings.value=null
+  accountNickname.value=''
+  sessionKey.value++
 }
-
-// 訪客資料匯入的進度：綁定登入身分（Email）。部分失敗時保留已完成項目，重試只補缺項；
-// 換成別的帳號登入就重新規劃，不會把待匯資料寫到下一個帳號
-/** @type {import('vue').Ref<null | { owner: string, status: 'failed' | 'done', completed: Set<string>, guestRates: typeof guestRates }>} */
-const guestImportJob = ref(null)
-const guestImportRunning = ref(false)
-const importHandlers = {
-  passenger: (item) => passengerRepository.save(item),
-  trip: (item) => tripRepository.save(item),
-  expense: (item) => expenseRepository.save(item),
-  entry: (item) => financialEntryRepository.save(item),
-  work: (record) => apiRequest(`/work-records/${encodeURIComponent(record.id)}`, { method: 'PUT', body: record }),
-  blackout: (item) => leaveBlackoutRepository.save(item),
-  shopping: (item) => shoppingRepository.add(item),
-  visa: (item) => visaJourneyRepository.save(item),
-  notice: (item) => blackoutNoticeRepository.save(item),
-  savingGoal: (goal) => dashboardSettingsRepository.saveSavingGoal(goal),
-  workDayTarget: (target) => dashboardSettingsRepository.saveWorkDayTarget(target),
-  // 伺服器只在會員尚未設定時寫入，避免覆寫另一台裝置同時設定的金額
-  weeklyBudget: (cents) => dashboardSettingsRepository.saveWeeklyBudget(cents, { ifEmpty: true }),
-  payRates: (rates) => apiRequest('/salary-rates', { method: 'PUT', body: rates }),
-  payProfile: (profile) => workProfileRepository.save(profile),
-  payslip: async (payslip) => {
-    try {
-      const { id: _guestId, depositId: _deposit, ...data } = payslip
-      await payslipImportRepository.create(data, { recordDeposit: false })
-    } catch {
-      // 已匯入過的同一份薪資單會被後端擋下，略過即可
-    }
-  },
-}
-
-/**
- * 登入／註冊成功（或恢復登入、重試匯入）後載入會員資料，必要時匯入訪客資料。
- * @param {{ kind?: 'login' | 'register', resume?: boolean }} [options]
- *   kind＝register 且是從「建立帳號並保留資料」進來：這個 CTA 就是匯入同意，不再詢問
- */
-async function handleSignedIn(options = {}) {
-  const endPerfPhase = startPerfPhase('登入後載入資料')
-  switchingAccount = true
-  rateWritePaused = true
-  const previousJob = guestImportJob.value?.owner === authEmail.value ? guestImportJob.value : null
-  const resuming = previousJob?.status === 'failed'
-  const handoffTarget = signup.handoff.value
-  const consentFromInvite = options.kind === 'register' && Boolean(handoffTarget)
-  try {
-    // 重試時畫面上已是會員費率：沿用第一次登入時記下的訪客費率
-    guestRates = resuming ? previousJob.guestRates : {
-      baseRate: baseRate.value,
-      ppeAllowance: ppeAllowance.value,
-      withholdingTaxRate: withholdingTaxRate.value,
-      confirmedLoadingRates: { ...confirmedLoadingRates.value },
-    }
-    const guestWorkSetup = getGuestWorkSetup()
-    const guestHasPaySetup =
-      guestWorkSetup.profile && guestWorkSetup.profile.payStatus !== PAY_STATUS.NOT_CONFIGURED
-    if (!resuming) guestCurrency = currentCurrency.value
-    const guestWork = workPersistence.getGuestRecords()
-    const guestLedger = await getGuestLedgerSnapshot()
-    const guestSettings = getGuestDashboardSettings()
-    const guestBlackouts = getGuestLeaveBlackouts()
-    const guestShopping = getGuestShoppingItems()
-    const guestVisa = getGuestVisaJourney()
-    const guestNotices = getGuestBlackoutNotices()
-    const [memberWork, memberPassengers, memberTrips, memberExpenses, memberSettings, memberBlackouts, memberVisa, memberNotices, memberEntries] = await Promise.all([
-      apiRequest('/work-records'), passengerRepository.list(), tripRepository.list(), expenseRepository.list(),
-      apiRequest('/dashboard-settings'), leaveBlackoutRepository.list(),
-      // 讀取失敗時是 undefined，不可當成「沒有設定」而用訪客資料覆蓋
-      visaJourneyRepository.load().catch(() => undefined),
-      blackoutNoticeRepository.list().catch(() => undefined),
-      // 讀取失敗時是 undefined：不匯入，避免無法比對而重複
-      financialEntryRepository.list().catch(() => undefined),
-    ])
-    let memberShopping = null
-    try { memberShopping = await shoppingRepository.list() } catch { showToast(t('app.shoppingUnavailable')) }
-    // 讀取失敗時不可當成「沒有設定」重用，否則可能被推斷成舊會員設定並覆蓋
-    let memberProfileLoaded = true
-    const memberProfile = await workProfileRepository.load().catch(() => {
-      memberProfileLoaded = false
-      return null
-    })
-    const existingRates = await apiRequest('/salary-rates')
-    // 會員已有自己的設定（或舊版已存的費率）時，不用訪客的設定覆蓋
-    const memberHasPaySetup =
-      Boolean(memberProfile) || inferLegacyWorkProfile(existingRates).payStatus !== PAY_STATUS.NOT_CONFIGURED
-    const plan = planGuestImport(
-      {
-        passengers: guestLedger.passengers,
-        trips: guestLedger.trips,
-        expenses: guestLedger.expenses,
-        entries: guestLedger.entries,
-        work: guestWork,
-        blackouts: guestBlackouts,
-        shopping: guestShopping,
-        visa: guestVisa,
-        notices: guestNotices,
-        payslips: guestWorkSetup.payslips,
-        savingGoal: guestSettings.savingGoal,
-        workDayTarget: guestSettings.workDayTarget,
-        weeklyBudgetCents: guestSettings.weeklyBudgetCents,
-        paySetup: guestHasPaySetup
-          ? {
-              rates: {
-                ...guestRates.confirmedLoadingRates,
-                baseRate: guestRates.baseRate,
-                ppeAllowance: guestRates.ppeAllowance,
-                withholdingTaxRate: guestRates.withholdingTaxRate,
-              },
-              profile: guestWorkSetup.profile,
-            }
-          : null,
-      },
-      {
-        passengers: memberPassengers,
-        trips: memberTrips,
-        expenses: memberExpenses,
-        entries: memberEntries,
-        work: memberWork,
-        blackouts: memberBlackouts,
-        shopping: memberShopping,
-        visa: memberVisa,
-        notices: memberNotices,
-        savingGoal: memberSettings.savingGoal,
-        workDayTarget: memberSettings.workDayTarget,
-        weeklyBudgetCents: memberSettings.weeklyBudgetCents ?? null,
-        hasPaySetup: memberHasPaySetup,
-      },
-      previousJob?.completed,
-    )
-    // 有匯入訪客資料時，下面要重新讀取；沒有匯入就直接重用剛讀到的資料，不重複請求
-    let imported = false
-    let importComplete = plan.tasks.length === 0
-    if (options.kind === 'register') track('signup_completed', { source: guestConversion.state.value.source ?? 'MANUAL_SIGNUP' })
-    const memberHasData = memberWork.length || memberPassengers.length || memberTrips.length || memberExpenses.length || memberEntries?.length || memberBlackouts.length || memberShopping?.length
-    if (plan.tasks.length) {
-      // 從邀請建立新帳號、或重試上次未完成的匯入：已同意過，不再詢問。一般登入保留原本的確認
-      let consent = consentFromInvite || resuming
-      if (!consent) {
-        try {
-          await showConfirmDialog({
-            title: t('app.importGuestTitle'),
-            message: memberHasData
-              ? t('app.importGuestExisting')
-              : t('app.importGuestEmpty'),
-            confirmButtonText: t('app.import'),
-          })
-          consent = true
-        } catch {
-          consent = false
-        }
-      }
-      if (consent) {
-        imported = true
-        track('guest_import_started')
-        const owner = authEmail.value
-        const token = authToken.value
-        guestImportRunning.value = true
-        showLoadingToast({ message: t('signup.importing'), forbidClick: true, duration: 0 })
-        const result = await runImportTasks(plan.tasks, importHandlers, {
-          completed: previousJob?.completed,
-          shouldContinue: () => authToken.value === token,
-        }).finally(() => {
-          guestImportRunning.value = false
-          closeToast()
-        })
-        if (result.aborted) {
-          guestImportJob.value = null
-        } else {
-          guestImportJob.value = {
-            owner,
-            status: result.failed ? 'failed' : 'done',
-            completed: result.completed,
-            guestRates: { ...guestRates, confirmedLoadingRates: { ...guestRates.confirmedLoadingRates } },
-          }
-          importComplete = !result.failed
-          track(result.failed ? 'guest_import_failed' : 'guest_import_completed')
-          if (result.failed) showToast(t('signup.importPartial'))
-          else if (plan.kept.length) showToast(t('signup.keptMemberSettings'))
-          else showToast(t('signup.importDone'))
-        }
-      }
-    } else if (plan.kept.length && !previousJob) {
-      showToast(t('signup.keptMemberSettings'))
-    }
-    // 確認匯入完成（或沒有需要匯入的項目）後才清除本機草稿；拒絕匯入或部分失敗時保留
-    if (importComplete) finishGuestDraft()
-    await workPersistence.loadMemberRecords(imported ? undefined : memberWork)
-    leaveBlackouts.value = imported ? await leaveBlackoutRepository.list() : memberBlackouts
-    visaJourney.value = imported ? await visaJourneyRepository.load().catch(() => memberVisa ?? null) : memberVisa ?? null
-    blackoutNotices.value = imported ? await blackoutNoticeRepository.list().catch(() => memberNotices ?? []) : memberNotices ?? []
-    const memberRates = imported ? await apiRequest('/salary-rates') : existingRates
-    // 沒有存過費率的會員就是 0（未設定），絕不套用任何人的預設費率
-    baseRate.value = Number(memberRates.baseRate ?? 0)
-    ppeAllowance.value = Number(memberRates.ppeAllowance ?? 0)
-    withholdingTaxRate.value = Number(memberRates.withholdingTaxRate ?? 0)
-    await workSetup.loadMember(memberRates, !imported && memberProfileLoaded ? { profile: memberProfile } : undefined)
-    loadSelectedDate()
-    currentCurrency.value = memberSettings.displayCurrency || 'AUD'
-    // 帳號有語言偏好就套用；沒有（null）就沿用目前畫面語言。與顯示貨幣互不影響
-    applyAccountLocale(memberSettings.language)
-    // 各頁面在登入身分改變時已自行讀取；只有匯入過訪客資料才需要再通知一次
-    if (imported) {
-      notifyLedgerChanged()
-      notifyShoppingChanged()
-    }
-    // 從「建立帳號並保留資料」進來：回到原本的畫面（用會員資料重算過的結果）
-    if (handoffTarget) {
-      signup.handoff.value = null
-      returnToHandoff(handoffTarget)
-    }
-    // 顯示名稱只用於帳號卡，讀取失敗不影響登入
-    const signedInToken = authToken.value
-    accountRepository.get().then((account) => {
-      // 回應前已登出或換帳號就丟棄，避免名稱殘留在訪客畫面
-      if (authToken.value === signedInToken) accountNickname.value = account.nickname || ''
-    }).catch(() => {})
-  } catch (error) {
-    showToast(error.message)
-    clearSession()
-    // 讀取會員資料失敗：回到訪客模式，訪客資料仍在記憶體，可以再登入重試
-    signup.handoff.value = null
+async function enterGuest(){
+  if(authToken.value)return
+  appReady.value=false
+  resetViews()
+  switchingAccount=true
+  try{
     await workPersistence.restoreGuestRecords()
-    leaveBlackouts.value = getGuestLeaveBlackouts()
-    blackoutNotices.value = getGuestBlackoutNotices()
-    visaJourney.value = getGuestVisaJourney()
-    await restoreGuestSettings()
-  } finally {
+    if(authToken.value)return
+    workDate.value=today.value
+    leaveBlackouts.value=getGuestLeaveBlackouts()
+    blackoutNotices.value=getGuestBlackoutNotices()
+    visaJourney.value=getGuestVisaJourney()
+    await hydrateGuestFromDraft()
+    void loadPreferences()
+    activeTab.value='dashboard'
+    ledger.ensureLoaded()
+    appReady.value=true
+    bootFailed.value=false
+  }finally{switchingAccount=false}
+}
+async function handleSignedIn(){
+  const token=authToken.value
+  if(!token)return
+  const endPhase=startPerfPhase('登入後載入資料')
+  const handoff=signup.handoff.value
+  appReady.value=false
+  bootFailed.value=false
+  resetViews()
+  switchingAccount=true
+  rateWritePaused=true
+  try{
+    const [ready,memberWork,rates,settings,profile,blackouts,notices,visa]=await Promise.all([
+      loadPreferences(),apiRequest('/work-records'),apiRequest('/salary-rates'),apiRequest('/dashboard-settings'),
+      workProfileRepository.load(),leaveBlackoutRepository.list(),blackoutNoticeRepository.list(),visaJourneyRepository.load(),
+    ])
+    if(token!==authToken.value||!ready)throw Error('MEMBER_LOAD')
+    await Promise.all([workPersistence.loadMemberRecords(memberWork),workSetup.loadMember(rates,{profile})])
+    if(token!==authToken.value)throw Error('SESSION_CHANGED')
+    memberSettings.value=settings
+    leaveBlackouts.value=blackouts||[]
+    blackoutNotices.value=notices||[]
+    visaJourney.value=visa||null
+    baseRate.value=Number(rates?.baseRate??0)
+    ppeAllowance.value=Number(rates?.ppeAllowance??0)
+    withholdingTaxRate.value=Number(rates?.withholdingTaxRate??0)
+    workDate.value=today.value
+    loadSelectedDate()
+    currentCurrency.value=settings.displayCurrency||'AUD'
+    applyAccountLocale(settings.language)
+    ledger.ensureLoaded()
+    signup.handoff.value=null
+    appReady.value=true
+    if(handoff)returnToHandoff(handoff)
+    accountRepository.get().then((account)=>{
+      if(token===authToken.value)accountNickname.value=account.nickname||''
+    }).catch(()=>{})
+  }catch{
+    if(!authToken.value)await enterGuest()
+    else if(authToken.value===token)bootFailed.value=true
+  }finally{
     await nextTick()
-    rateWritePaused = false
-    switchingAccount = false
-    endPerfPhase()
+    rateWritePaused=false
+    switchingAccount=false
+    endPhase()
   }
 }
 
 async function handleSignOut() {
-  switchingAccount = true
-  accountSheetOpen.value = false
-  try {
-    try { await workPersistence.flush() } catch { /* Errors are shown by the persistence handler. */ }
-    try { await signOut() } catch { showToast(t('app.signOutFailed')) }
-    await workPersistence.restoreGuestRecords()
-    leaveBlackouts.value = getGuestLeaveBlackouts()
-    blackoutNotices.value = getGuestBlackoutNotices()
-    visaJourney.value = getGuestVisaJourney()
-    await restoreGuestSettings()
-    notifyLedgerChanged()
-    notifyShoppingChanged()
-  } finally {
-    switchingAccount = false
-  }
+  switchingAccount=true
+  try{
+    if(!await flushRecords()){
+      try{await showConfirmDialog({message:w('leavePending'),confirmButtonText:w('signOut'),cancelButtonText:w('cancel')})}
+      catch{return}
+    }
+    appReady.value=false
+    try{await signOut()}catch{showToast(t('app.signOutFailed'))}
+    await enterGuest()
+  }finally{switchingAccount=false}
 }
 
-// 帳號已在後端刪除（含所有 session）：不呼叫登出 API，直接清除登入狀態，
-// 由下方 watch 還原訪客資料並關閉會員頁
 function handleAccountDeleted() {
   clearSession()
   showToast(t('app.accountDeleted'))
 }
 
-watch(authToken, async (token) => {
-  if (!token) {
-    // 登出或登入失效時關閉會員頁並清掉顯示名稱，避免殘留會員畫面
-    accountSheetOpen.value = false
-    accountNickname.value = ''
+watch(authToken,(token)=>{
+  if(!token){
+    appReady.value=false
+    if(!switchingAccount)void enterGuest()
   }
-  if (!token && !switchingAccount) {
-    await workPersistence.restoreGuestRecords()
-    leaveBlackouts.value = getGuestLeaveBlackouts()
-    blackoutNotices.value = getGuestBlackoutNotices()
-    visaJourney.value = getGuestVisaJourney()
-    await restoreGuestSettings()
-    notifyLedgerChanged()
-    notifyShoppingChanged()
-  }
-})
-const activeTab = ref('dashboard')
+},{flush:'sync'})
+const activeTab=ref('dashboard')
 // 薪資頁分成三段：班表（日曆）、本週（結算與明細）、設定（費率、班別、匯出）
 const PAYROLL_VIEWS = [{ id: 'schedule' }, { id: 'week' }, { id: 'settings' }]
 const payrollView = ref('schedule')
@@ -719,9 +618,7 @@ const daySheetOpen = ref(false)
 // 當天面板只用來編輯班表；當日摘要在月曆下方（Phase 4）
 const daySheetMode = ref('edit')
 const monthMenuOpen = ref(false)
-// 底部導航：首頁｜日曆｜收支｜更多（3.0）。內部 id 不變：payroll＝日曆、finances＝收支。
-// 支出、車資是收支的子頁；採買清單、管理後台從「更多」進入。底部分頁亮在所屬的上層。
-const SUB_PAGE_PARENT = Object.freeze({ shopping: 'more', admin: 'more', expenses: 'finances', trips: 'finances' })
+const SUB_PAGE_PARENT=Object.freeze({ shopping:'more',admin:'more',expenses:'finances',trips:'finances',ledger:'finances',stats:'more',autopay:'more',payroll:'journey' })
 const tabbarActive = computed(() => SUB_PAGE_PARENT[activeTab.value] ?? activeTab.value)
 
 // --- 管理後台：網址 #/admin（靜態網站沒有伺服器轉址，所以用 hash）；權限由後端驗證 ---
@@ -758,7 +655,10 @@ registerPageBack({
     return true
   },
 })
-watch(activeTab, () => nextTick(ensureBackGuard))
+watch(activeTab, () => {
+  window.scrollTo(0,0)
+  nextTick(ensureBackGuard)
+})
 const payBreakdownOpen = ref([])
 const advancedRatesOpen = ref([])
 const visibleMonth = ref(workDate.value.slice(0, 7))
@@ -1123,7 +1023,7 @@ function confirmFillPreview() {
   const taken = new Set(records.value.map((record) => record.workDate))
   const additions = preview.records
     .filter((record) => !taken.has(record.workDate))
-    .map(({ shiftName: _name, ...record }) => record)
+    .map((row) => { const record={...row}; delete record.shiftName; return record })
   records.value = ensureUniqueRecordIds([...records.value, ...additions])
   fillPreviewOpen.value = false
   loadSelectedDate()
@@ -1179,7 +1079,7 @@ function continuePendingAction(action) {
 
 // 精靈 Step 3 的「以本週為例」預覽：用草稿設定試算，不寫入
 function previewSetupWeek(draftProfile) {
-  const range = getWeekRange(getTodayDate())
+  const range = getWeekRange(today.value)
   if (!range) return null
   const dates = datesBetween(range.start, range.end)
   const { records: built } = buildPlannedRecords(draftProfile, dates, [])
@@ -1225,7 +1125,11 @@ const selectedHolidayLabel = computed(() => {
 })
 
 // --- 生活日曆：每日預估淨收支（計算在 domain/dailyNet.js） ---
-const ledger = useLedgerSnapshot((error) => showToast(error.message))
+const ledger=useLedgerSnapshot(()=>ledgerFailed.value=true,()=>ledgerFailed.value=false)
+const lifeSource=computed(()=>({
+  workRecords:records.value,trips:ledger.trips.value,expenses:ledger.expenses.value,entries:ledger.entries.value,
+  salaryDeposits:ledger.salaryDeposits.value||[],passengerNames:passengerNames.value,
+}))
 watch(
   activeTab,
   (tab) => {
@@ -1303,12 +1207,6 @@ const holidayCalendarFormatter = (day) => {
 
   day.className = `${day.className || ''} ${classNames.join(' ')}`.trim()
   return day
-}
-
-const updateRate = (targetRef, value, digits = 3) => {
-  const parsed = Number(value)
-  if (Number.isNaN(parsed)) return
-  targetRef.value = roundTo(parsed, digits)
 }
 
 // --- 費率設定 ---
@@ -1413,6 +1311,8 @@ const effectiveSmokoCountOverride = computed(() =>
 )
 
 watch(currentCurrency, async (currency) => {
+  if(currency !== 'AUD'&&!exchangeRates.value[currency])void fetchExchangeRates()
+  if(!authToken.value)guestCurrency=currency
   if (!authToken.value || rateWritePaused) return
   try {
     await apiRequest('/dashboard-settings/display-currency', { method: 'PUT', body: { currency } })
@@ -1484,11 +1384,9 @@ const effectiveEndTime = computed(() => shiftType.value === 'leave' ? '00:00' : 
 const {
   workSummary,
   isNightShift,
-  holidaySummary,
-  paidSegmentedMinutes,
-  saturdayRuleBreakdown,
   payBreakdown,
 } = useShiftCalculator({
+  timeZone,
   workDate: effectiveWorkDate,
   startTime: effectiveStartTime,
   endTime: effectiveEndTime,
@@ -1522,6 +1420,7 @@ const buildWorkRecordFromInputs = ({
   smokoMinutes: inputSmokoMinutes = smokoMinutesPerBreak.value,
   // 補登時使用者把某天改成「自動」：不套用工作設定的固定次數
   forceAutoSmoko = false,
+  timeZone: zone=timeZone.value, secondStart=false, secondEnd=false,
 }) => {
 
   if (inputShiftType === 'leave') {
@@ -1560,6 +1459,7 @@ const buildWorkRecordFromInputs = ({
     saturdayRuleBreakdown: tempSaturdayRuleBreakdown,
     payBreakdown: tempPayBreakdown,
   } = useShiftCalculator({
+    timeZone:ref(zone),secondStart:ref(secondStart),secondEnd:ref(secondEnd),
     workDate: tempWorkDate,
     startTime: tempStartTime,
     endTime: tempEndTime,
@@ -1604,7 +1504,7 @@ const visaProgress = computed(() =>
     records: records.value,
     payslips: workSetup.payslips.value,
     profile: workSetup.profile.value,
-    today: getTodayDate(),
+    today: today.value,
   }),
 )
 
@@ -1719,20 +1619,6 @@ function restoreReplacedWork() {
   records.value = upsertRecordForDate(records.value, record)
   loadSelectedDate()
   showToast(t('payrollPage.restored', { start: previous.startTime, end: previous.endTime }))
-}
-
-const markSelectedDateAsLeave = () => {
-  const record = buildWorkRecordFromInputs({
-    id: selectedRecord.value?.id ?? nextRecordId(records.value),
-    workDate: workDate.value,
-    startTime: '00:00',
-    endTime: '00:00',
-    shiftType: 'leave',
-    remark: selectedRecord.value?.remark || '',
-  })
-  records.value = upsertRecordForDate(records.value, record)
-  loadSelectedDate()
-  showToast(t('payrollPage.setAsLeave', { date: workDate.value }))
 }
 
 const restoreSelectedDateShift = () => {
@@ -1859,7 +1745,13 @@ const addTodayRecordToList = () => {
     prepMinutes: currentPrepMinutes.value,
   })
 
-  if (!todayRecord) return false
+  if (!todayRecord){showToast(w('invalidShift'));return false}
+  if(selectedRecord.value?.flatRateCents || records.value.filter(row=>row.workDate===workDate.value).length>1){
+    showToast(w('useQuickShift'))
+    return false
+  }
+  if(overlaps(todayRecord,records.value,timeZone.value)){showToast(w('overlap'));return false}
+  todayRecord.confirmed=confirmedWork(selectedRecord.value||{}) && intervalFor(todayRecord,timeZone.value)?.end<=now.value
   const wasExisting = Boolean(selectedRecord.value)
   records.value = upsertRecordForDate(records.value, todayRecord)
   if (!authToken.value && !wasExisting && todayRecord.shiftType !== 'leave') signup.trigger('shift')
@@ -1871,7 +1763,7 @@ const addTodayRecordToList = () => {
 // 日曆卡片上一鍵標記／取消清潔日：換成該班別的清潔日時間並直接儲存（主管前一天公布時用）
 const selectedDayIsCleaning = computed(() => selectedRecord.value?.isCleaningDay === true)
 const canToggleCleaning = computed(() =>
-  selectedRecord.value ? selectedRecord.value.shiftType !== 'leave' : Boolean(selectedPlannedShift.value),
+  selectedRecord.value ? selectedRecord.value.shiftType !== 'leave' && !selectedRecord.value.flatRateCents : Boolean(selectedPlannedShift.value),
 )
 const toggleSelectedDateCleaning = () => {
   loadSelectedDate()
@@ -1917,60 +1809,54 @@ const markDesignatedWorkDate = ({ date, marked }) => {
 </script>
 
 <template>
-  <div v-if="!appReady" class="boot-splash" role="status" aria-live="polite">
-    <span class="boot-splash__mark" aria-hidden="true"><van-icon name="balance-o" /></span>
-    <van-loading size="28" color="var(--color-primary, #1989fa)" />
-    <span class="visually-hidden">{{ t('app.loading') }}</span>
-    <p class="boot-splash__hint" :class="{ 'boot-splash__hint--show': bootSlow }">{{ t('app.firstLoadSlow') }}</p>
+  <VerifyEmailPage v-if="entryView==='verify'" @done="finishVerification" />
+  <LegalPage v-else-if="standalonePage" :page="entryView" />
+  <div v-else-if="!appReady" class="boot-splash" role="status" aria-live="polite">
+    <img src="/waypoint.svg" width="64" height="64" alt="Expense Tracker" />
+    <template v-if="bootFailed">
+      <p>{{w(restoreUnavailable?'offline':'loadFailed')}}</p>
+      <button class="et-primary" @click="bootstrap">{{w('retry')}}</button>
+      <button v-if="authToken" class="et-secondary" @click="handleSignOut">{{w('signOut')}}</button>
+    </template>
+    <template v-else>
+      <van-loading size="28" color="var(--et-primary)" />
+      <span :class="{ 'visually-hidden': !bootSlow }">{{w(bootSlow?'slow':'loading')}}</span>
+    </template>
   </div>
-  <div v-else class="page">
-    <div v-if="activeTab !== 'dashboard'" class="account-shell">
-      <div class="account-card" :class="{ 'account-card--shopping-guest': !authToken && activeTab === 'shopping' }">
-        <span class="account-card__avatar" aria-hidden="true">
-          <van-icon :name="authToken ? 'user-circle-o' : 'user-o'" />
-        </span>
-        <div class="account-card__identity">
-          <strong>{{ authToken ? accountNickname || t('app.loggedIn') : activeTab === 'shopping' ? t('app.guestMode') : t('app.guestTrial') }}</strong>
-          <span :title="authToken ? authEmail : undefined">
-            {{ authToken ? authEmail : activeTab === 'shopping' ? t('app.guestShoppingNote') : t('app.guestSaveNote') }}
-          </span>
-        </div>
-        <van-button size="small" plain type="primary" class="account-card__action"
-          @click="openAccount">
-          {{ authToken ? t('nav.account') : t('app.loginOrSignUp') }}
-        </van-button>
-      </div>
+  <div v-else :key="sessionKey" class="page">
+    <div v-if="['trips','expenses','shopping','ledger','stats','payroll'].includes(activeTab)" class="et-subhead">
+      <button @click="navigate(tabbarActive)"><van-icon name="arrow-left" /> {{w(tabbarActive)}}</button>
     </div>
+    <LifeHub ref="hub" :key="userSeq" :view="activeTab" :source="lifeSource" :rates="{ppeAllowance, withholdingTaxRate}"
+      :base-rate="baseRate" :setup="setupState" :currency="dashboardCurrency" :settings="memberSettings" :nickname="accountNickname"
+      :pending-sync="pendingSync" :ledger-failed="ledgerFailed" :ready="ledger.loaded.value"
+      :build-shift="buildWorkRecordFromInputs" :replace-records="replaceRecords" :planned-shift="plannedShiftFor"
+      @navigate="navigate" @changed="notifyLedgerChanged" />
     <AuthPanel
       v-model:show="authPanelOpen"
       :initial-mode="authPanelMode"
       :guest-note="Boolean(signup.handoff.value)"
       @signed-in="handleSignedIn"
-      @open-privacy="privacyOpen = true"
+      @open-privacy="legal = 'privacy'"
     />
-    <PrivacyPage v-model:show="privacyOpen" />
-    <VisaJourneySetup v-model:show="visaSetupOpen" :settings="visaJourney" :today="getTodayDate()" :submit="saveVisaJourney" />
-    <HistoryImportWizard
+    <van-popup :show="!!legal" @update:show="legal=''" teleport="body" position="bottom" class="et-popup">
+      <LegalPage v-if="legal" :page="legal" modal @close="legal=''" />
+    </van-popup>
+    <VisaJourneySetup v-if="visaSetupOpen" v-model:show="visaSetupOpen" :settings="visaJourney" :today="today" :submit="saveVisaJourney" />
+    <HistoryImportWizard v-if="historyWizardOpen"
       v-model:show="historyWizardOpen"
       :records="records"
       :profile="workSetup.profile.value"
       :build-work="buildHistoryWork"
       :next-id="nextHistoryId"
       :default-start="visaJourney?.workStart || ''"
-      :today="getTodayDate()"
+      :today="today"
       :submit="saveHistoryRecords"
       @view-progress="viewVisaProgress"
     />
-    <div v-if="authToken && guestImportJob?.status === 'failed'" class="import-retry" role="alert">
-      <span>{{ t('signup.importPartial') }}</span>
-      <van-button size="small" type="primary" round :loading="guestImportRunning" @click="retryGuestImport">
-        {{ t('common.retry') }}
-      </van-button>
-    </div>
-    <DashboardPage
-      v-show="activeTab === 'dashboard'"
+    <DashboardPage v-if="activeTab === 'stats'"
       :work-records="records"
-      :active="activeTab === 'dashboard'"
+      :active="true"
       :payroll-rates="{ ppeAllowance, withholdingTaxRate }"
       :employer-ytd="workSetup.employerYtd.value"
       :latest-payslip="workSetup.latestPayslip.value"
@@ -1998,7 +1884,7 @@ const markDesignatedWorkDate = ({ date, marked }) => {
       @import-payslip="payslipImportOpen = true"
       @work-setup="openWorkSetup($event)"
     />
-    <PayslipImport
+    <PayslipImport v-if="payslipImportOpen"
       v-model:show="payslipImportOpen"
       :current-rates="currentRateValues"
       :rate-sources="rateSources"
@@ -2017,7 +1903,7 @@ const markDesignatedWorkDate = ({ date, marked }) => {
       @manual="openWorkSetup(1, { manual: true })"
       @schedule="openWorkSetup(2)"
     />
-    <WorkSetupWizard
+    <WorkSetupWizard v-if="workSetup.wizard.value.show"
       v-model:show="workSetup.wizard.value.show"
       :step="workSetup.wizard.value.step"
       :manual="wizardManual"
@@ -2031,21 +1917,21 @@ const markDesignatedWorkDate = ({ date, marked }) => {
       @upload-payslip="openPayslipFromSetup"
       @continue="continuePendingAction"
     />
-    <FillPreviewSheet
+    <FillPreviewSheet v-if="fillPreviewOpen"
       v-model:show="fillPreviewOpen"
       :preview="fillPreview"
       @confirm="confirmFillPreview"
       @edit-setup="fillPreviewOpen = false; openWorkSetup(2)"
     />
     <AccountPage
-      v-if="authToken"
+      v-if="authToken && accountSheetOpen"
       v-model:show="accountSheetOpen"
       @sign-out="handleSignOut"
       @account-deleted="handleAccountDeleted"
-      @open-privacy="privacyOpen = true"
+      @open-privacy="legal = 'privacy'"
       @profile-updated="accountNickname = $event.nickname || ''"
     />
-    <section v-show="activeTab === 'payroll'" class="payroll-page app-page">
+    <section v-if="activeTab === 'payroll'" class="payroll-page app-page">
     <div class="header app-page__header">
       <div class="header-main">
         <h1>{{ t('payrollPage.title') }}</h1>
@@ -2670,14 +2556,13 @@ const markDesignatedWorkDate = ({ date, marked }) => {
       </div>
     </div>
     <!-- 首頁與薪資頁共用；放到 body，在首頁也能打開 -->
+    </section>
     <van-popup v-model:show="showCurrencyPicker" position="bottom" round teleport="body">
       <van-picker :title="t('payrollPage.chooseCurrency')" :model-value="[currentCurrency]" :columns="currencyColumns" @confirm="onCurrencyConfirm" @cancel="showCurrencyPicker = false" />
     </van-popup>
-    </section>
-
     <FinancesPage
-      v-show="activeTab === 'finances'"
-      :active="activeTab === 'finances'"
+      v-if="activeTab === 'ledger'"
+      :active="true"
       :work-records="records"
       :display-currency="dashboardCurrency"
       :exchange-rates="exchangeRates"
@@ -2685,32 +2570,18 @@ const markDesignatedWorkDate = ({ date, marked }) => {
       @add-expense="expenseTrackerRef?.openForm()"
       @open-expense="(item) => expenseTrackerRef?.openForm(item)"
     />
-    <div v-if="activeTab === 'trips' || activeTab === 'expenses'" class="sub-page-back">
-      <button type="button" @click="activeTab = 'finances'"><van-icon name="arrow-left" /> {{ t('app.backToFinances') }}</button>
-    </div>
     <TripTracker v-show="activeTab === 'trips'" ref="tripTrackerRef" />
-    <ExpenseTracker v-show="activeTab === 'expenses'" ref="expenseTrackerRef" @enable-apple-pay="openApplePaySetup" @manage-apple-pay="openAccount" />
-    <QuickEntrySetupWizard @done="activeTab = 'expenses'" />
-    <MorePage v-show="activeTab === 'more'" @navigate="handlePageNavigate" />
+    <ExpenseTracker v-show="activeTab === 'expenses'" ref="expenseTrackerRef" @enable-apple-pay="openApplePaySetup" @manage-apple-pay="openApplePaySetup" />
     <AdminPage v-if="activeTab === 'admin' && isSuperAdmin" @back="activeTab = 'more'" />
-    <div v-if="activeTab === 'shopping'" class="sub-page-back">
-      <button type="button" @click="activeTab = 'more'"><van-icon name="arrow-left" /> {{ t('app.backToMore') }}</button>
-    </div>
-    <ShoppingList v-show="activeTab === 'shopping'" :active="activeTab === 'shopping'" @navigate="activeTab = $event" />
-
-    <FinancialEntrySheet
+    <ShoppingList v-if="activeTab === 'shopping'" :active="true" @navigate="activeTab = $event" />
+    <FinancialEntrySheet v-if="entrySheet.show"
       v-model:show="entrySheet.show"
       :entry="entrySheet.entry"
       :default-type="entrySheet.type"
       :default-date="entrySheet.date"
       :exchange-rates="exchangeRates"
     />
-    <van-tabbar :model-value="tabbarActive" fixed safe-area-inset-bottom :before-change="beforeTabChange" @update:model-value="activeTab = $event">
-      <van-tabbar-item name="dashboard" icon="home-o">{{ t('nav.home') }}</van-tabbar-item>
-      <van-tabbar-item name="payroll" icon="calendar-o">{{ t('nav.calendarTab') }}</van-tabbar-item>
-      <van-tabbar-item name="finances" icon="balance-list-o">{{ t('nav.finances') }}</van-tabbar-item>
-      <van-tabbar-item name="more" icon="apps-o">{{ t('nav.more') }}</van-tabbar-item>
-    </van-tabbar>
+    <BottomNav :selected="tabbarActive" @go="navigate" />
   </div>
 </template>
 
@@ -2721,14 +2592,6 @@ const markDesignatedWorkDate = ({ date, marked }) => {
 .boot-splash__hint--show { opacity: 1; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .page { min-height: 100vh; background: var(--color-background); }
-.account-shell { max-width: 820px; margin-inline: auto; padding: calc(10px + env(safe-area-inset-top, 0px)) max(var(--page-inset), env(safe-area-inset-right, 0px)) 0 max(var(--page-inset), env(safe-area-inset-left, 0px)); }
-.account-card { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 58px; padding: 8px 10px; box-sizing: border-box; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); box-shadow: 0 6px 18px rgba(29, 66, 106, .05); }
-.account-card__avatar { display: grid; flex: none; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--color-primary-soft); color: var(--color-primary); font-size: 20px; }
-.account-card__identity { display: grid; gap: 2px; flex: 1; min-width: 0; }
-.account-card__identity strong { color: var(--color-heading); font-size: 13px; font-weight: 800; line-height: 1.2; }
-.account-card__identity span { overflow: hidden; color: var(--color-muted); font-size: 12px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
-.account-card--shopping-guest .account-card__identity span { overflow: visible; white-space: normal; }
-.account-card__action { flex: none; min-height: 38px; padding-inline: 12px; border-radius: 11px; font-weight: 700; }
 .page :deep(.app-page) { padding-top: 12px; }
 .payroll-page { max-width: 820px; margin: 0 auto; }
 .header { flex-wrap: wrap; }

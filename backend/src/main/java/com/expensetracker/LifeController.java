@@ -25,7 +25,9 @@ class LifeController {
     record Selection(String id, long revision) {}
     record Journey(LocalDate arrivalDate, LocalDate departureDate, String currentCity, List<String> goals) {}
     record Profile(String timeZone, Journey journey) {}
-    record Preferences(String theme, String timeZone, Journey journey, ThemeService.Catalog catalog) {}
+    record Preferences(String theme, String timeZone, Journey journey, ThemeService.Catalog catalog,
+                       LifeTools tools, long toolsRevision) {}
+    record ToolChange(LifeTools tools, long revision) {}
     record Journal(String date, String mood, String excerpt) {}
 
     LifeController(JdbcTemplate db, ObjectMapper json, ThemeService themes) {
@@ -48,11 +50,28 @@ class LifeController {
     Preferences get(Authentication auth) {
         var catalog = themes.catalog(false);
         var preferences = db.query("""
-            SELECT theme_override, time_zone, life_journey FROM user_preferences WHERE user_seq = ?
+            SELECT theme_override, time_zone, life_journey, life_tools, tools_revision FROM user_preferences WHERE user_seq = ?
             """, (rs, i) -> new Preferences(rs.getString(1), rs.getString(2),
-                rs.getString(3) == null ? null : json.readValue(rs.getString(3), Journey.class), catalog),
+                rs.getString(3) == null ? null : json.readValue(rs.getString(3), Journey.class), catalog,
+                rs.getString(4) == null ? LifeTools.empty() : json.readValue(rs.getString(4), LifeTools.class),
+                rs.getLong(5)),
             LedgerController.owner(auth));
-        return preferences.isEmpty() ? new Preferences(null, null, null, catalog) : preferences.getFirst();
+        return preferences.isEmpty() ? new Preferences(null, null, null, catalog, LifeTools.empty(), 0) : preferences.getFirst();
+    }
+
+    @PutMapping("/life/tools")
+    @org.springframework.transaction.annotation.Transactional
+    ToolChange saveTools(Authentication auth, @RequestBody ToolChange change) {
+        if (change == null || change.tools == null || change.revision < 0) throw invalid();
+        long owner = LedgerController.owner(auth);
+        String value = json.writeValueAsString(change.tools.validated());
+        db.update("INSERT INTO user_preferences(user_seq) VALUES (?) ON CONFLICT (user_seq) DO NOTHING", owner);
+        if (db.update("""
+            UPDATE user_preferences SET life_tools = ?::jsonb, tools_revision = tools_revision + 1,
+              updated_at = now() WHERE user_seq = ? AND tools_revision = ?
+            """, value, owner, change.revision) != 1)
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "TOOLS_CHANGED");
+        return new ToolChange(change.tools, change.revision + 1);
     }
 
     @PutMapping("/life/theme")

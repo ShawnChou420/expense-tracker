@@ -41,6 +41,11 @@ public class ApiErrorHandler {
     }
 
     /** 例如：用到別人已使用的 UUID。只記錯誤類型，不記 SQL 內容 */
+    @ExceptionHandler(org.springframework.dao.ConcurrencyFailureException.class)
+    ResponseEntity<Map<String, String>> concurrentEdit(RuntimeException error) {
+        return body(HttpStatus.CONFLICT, "CONCURRENT_EDIT");
+    }
+
     @ExceptionHandler(DuplicateKeyException.class)
     ResponseEntity<Map<String, String>> duplicate(DuplicateKeyException exception) {
         log.warn("資料衝突：{}", exception.getClass().getSimpleName());

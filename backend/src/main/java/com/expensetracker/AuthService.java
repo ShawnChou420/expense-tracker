@@ -274,6 +274,7 @@ public class AuthService {
         "DELETE FROM expense_record WHERE user_seq = ?",
         "DELETE FROM salary_deposit WHERE user_seq = ?",
         "DELETE FROM saving_goal WHERE user_seq = ?",
+        "DELETE FROM guest_import_receipt WHERE user_seq = ?",
         "DELETE FROM user_preferences WHERE user_seq = ?",
         "DELETE FROM salary_setting_info WHERE user_seq = ?",
         "DELETE FROM work_shift_info WHERE user_seq = ?",

@@ -32,10 +32,10 @@ describe('migrateDraft', () => {
         endDate: '2027-03-01',
       },
     }
-    expect(migrateDraft(draft).savingGoal.endDate).toBe('2027-03-01')
+    expect(migrateDraft(draft)?.savingGoal?.endDate).toBe('2027-03-01')
     for (const end of ['2026-02-28', '2027-02-29', 'invalid']) {
       draft.savingGoal.endDate = end
-      expect(migrateDraft(draft).savingGoal.endDate).toBeNull()
+      expect(migrateDraft(draft)?.savingGoal?.endDate).toBeNull()
     }
   })
   it('保留有效內容', () => {

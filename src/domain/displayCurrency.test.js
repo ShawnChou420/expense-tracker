@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { formatCentsIn, maskAmount, resolveDisplayCurrency } from './displayCurrency.js'
+import {
+  DISPLAY_CURRENCY_KEY,
+  FX_RATES_KEY,
+  formatCentsIn,
+  maskAmount,
+  readCachedRates,
+  readSavedDisplayCurrency,
+  resolveDisplayCurrency,
+  saveCachedRates,
+  saveDisplayCurrency,
+} from './displayCurrency.js'
 
 const rates = { AUD: 1, TWD: 21.3, USD: 0.66, KRW: 905.5 }
 
@@ -19,8 +29,50 @@ describe('display currency', () => {
 
   it('falls back to AUD when the exchange rate is not available', () => {
     const currency = resolveDisplayCurrency('TWD', { AUD: 1 })
-    expect(currency).toMatchObject({ code: 'AUD', fallback: true, requested: 'TWD' })
+    expect(currency).toMatchObject({
+      code: 'AUD',
+      fallback: true,
+      requested: 'TWD',
+      pending: false,
+    })
     expect(formatCentsIn(100000, currency)).toBe('$1,000.00')
+  })
+
+  it('keeps the chosen currency while a rate is still loading', () => {
+    const currency = resolveDisplayCurrency('TWD', { AUD: 1 }, { pending: true })
+    expect(currency).toMatchObject({ code: 'TWD', pending: true, fallback: false })
+    expect(formatCentsIn(100000, currency)).toBe('NT$…')
+  })
+})
+
+describe('saved display currency', () => {
+  function memory() {
+    /** @type {Map<string, string>} */
+    const items = new Map()
+    return {
+      getItem: (key) => items.get(key) ?? null,
+      setItem: (key, value) => items.set(key, String(value)),
+      removeItem: (key) => items.delete(key),
+      clear: () => items.clear(),
+      key: (index) => [...items.keys()][index] ?? null,
+      get length() {
+        return items.size
+      },
+    }
+  }
+
+  it('remembers a supported currency and the last exchange rates', () => {
+    const storage = memory()
+    expect(readSavedDisplayCurrency(storage)).toBeNull()
+    saveDisplayCurrency('TWD', storage)
+    expect(storage.getItem(DISPLAY_CURRENCY_KEY)).toBe('TWD')
+    expect(readSavedDisplayCurrency(storage)).toBe('TWD')
+    saveDisplayCurrency('NOPE', storage)
+    expect(readSavedDisplayCurrency(storage)).toBe('TWD')
+
+    saveCachedRates({ AUD: 1, TWD: 21.3, USD: 'nope', XX: 1 }, storage)
+    expect(readCachedRates(storage)).toEqual({ AUD: 1, TWD: 21.3 })
+    expect(storage.getItem(FX_RATES_KEY)).toContain('TWD')
   })
 })
 

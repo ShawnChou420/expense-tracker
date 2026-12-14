@@ -59,12 +59,18 @@ class AutoPayEvents {
         if (!existing.isEmpty()) return existing.getFirst();
         String match = event.matchHash(owner);
         Timestamp when = Timestamp.from(event.time());
-        boolean near = match != null && Boolean.TRUE.equals(db.queryForObject("""
+        // 和舊版捷徑共用同一把鎖，避免兩邊同時入帳同一筆消費。
+        if (event.amount() != null)
+            db.queryForList("SELECT pg_advisory_xact_lock(?)", QuickEntryController.lockKey(owner,
+                MerchantCategoryRuleController.merchantKey(event.merchant()) + "|" + event.amount()));
+        boolean ledgerNear = event.amount() != null && QuickEntryService.findRecentAutoExpense(
+            db, owner, event.amount(), event.merchant(), QuickEntryController.DUPLICATE_WINDOW_SECONDS) != null;
+        boolean near = ledgerNear || (match != null && Boolean.TRUE.equals(db.queryForObject("""
             SELECT EXISTS(SELECT 1 FROM autopay_event
                 WHERE user_seq = ? AND match_hash = ? AND status IN ('PENDING','BOOKED')
                 AND occurred_at BETWEEN ?::timestamptz - interval '2 minutes'
                                     AND ?::timestamptz + interval '2 minutes')
-            """, Boolean.class, owner, match, when, when));
+            """, Boolean.class, owner, match, when, when)));
         String reason = event.reviewReason(near, device.direct());
         String result = reason == null ? "BOOKED" : "PENDING";
         var rule = MerchantCategoryRuleController.lookup(db, owner, event.merchant());
@@ -220,7 +226,7 @@ class AutoPayEvents {
             body.put("merchant", review.merchant());
             body.put("transactionAt", time.toString());
             body.put("source", "APPLE_PAY");
-            body.put("paymentMethod", "APPLE_PAY");
+            body.put("paymentMethod", "CARD");
             body.put("categorySource", categorySource);
             body.put("needsReview", false);
             ledger.saveExpense(auth, ledgerId, body);

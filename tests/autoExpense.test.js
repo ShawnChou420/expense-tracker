@@ -9,6 +9,7 @@ import {
   isExpenseDetailChanged,
   getExpenseSourceKind,
   getPaymentMethod,
+  paymentMethodForForm,
   getQuickCategories,
   getUserNote,
   groupExpensesByDate,
@@ -64,6 +65,9 @@ describe('自動記帳中繼資料', () => {
     expect(getPaymentMethod({})).toBe('UNKNOWN')
     expect(getPaymentMethod({ source: 'APPLE_PAY' })).toBe('APPLE_PAY')
     expect(getPaymentMethod({ paymentMethod: 'CASH' })).toBe('CASH')
+    expect(paymentMethodForForm({ source: 'APPLE_PAY', paymentMethod: 'APPLE_PAY' })).toBe('CARD')
+    expect(paymentMethodForForm({ paymentMethod: 'CASH' })).toBe('CASH')
+    expect(paymentMethodForForm({})).toBe('')
     expect(getExpenseSourceKind({ frequency: 'NONE' })).toBe('MANUAL')
     expect(getExpenseSourceKind(applePay)).toBe('AUTO')
     expect(getExpenseSourceKind({ frequency: 'MONTHLY' })).toBe('RECURRING')
@@ -97,11 +101,12 @@ describe('現金快速記帳', () => {
       ).toThrow()
   })
 
-  it('常用分類固定為外食、採買、加油、房租、咖啡、其他', () => {
-    expect(getQuickCategories([], 6, CASH_QUICK_CATEGORIES).map((item) => item.category)).toEqual([
+  it('常用分類固定為外食、採買、加油、旅遊、房租、咖啡、其他', () => {
+    expect(getQuickCategories([], 7, CASH_QUICK_CATEGORIES).map((item) => item.category)).toEqual([
       'DINING',
       'GROCERIES',
       'FUEL',
+      'TRAVEL',
       'RENT',
       'COFFEE',
       'OTHER',

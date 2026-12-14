@@ -2,6 +2,7 @@
 // 首頁的集簽卡片。數字全部來自 getVisaJourneyProgress()；只是個人估算，不是官方認定。
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { countRosterWorkDays } from '../domain/visaJourney.js'
 
 const { t } = useI18n()
 
@@ -15,11 +16,8 @@ const emit = defineEmits(['setup', 'import-history'])
 
 const detailsOpen = ref(false)
 const tracking = computed(() => props.settings && props.settings.goal && props.settings.goal !== 'NONE')
-const recordedDays = computed(() => {
-  const counts = props.progress?.counts
-  if (!counts) return 0
-  return counts.actualDays + counts.historicalDays + counts.partialDays
-})
+const recordedDays = computed(() => countRosterWorkDays(props.progress?.counts) ?? 0)
+const markedDays = computed(() => props.progress?.counts?.markedDays ?? 0)
 const showHistoryPrompt = computed(
   () => tracking.value && props.progress && !props.progress.hasHistory && !props.settings.historyDismissed,
 )
@@ -84,6 +82,7 @@ const estimateText = computed(() => {
       <p class="visa-card__meta">
         {{ t('visa.requirement', { workDays: progress.requiredWorkDays, minDays: progress.minDays }) }}
         <template v-if="progress.counts?.historicalDays">{{ t('visa.historicalDays', { count: progress.counts.historicalDays }) }}</template>
+        {{ t('visa.countsDiffer', { marked: markedDays }) }}
       </p>
       <p v-if="progress.rule" class="visa-card__rule" role="note">
         <van-icon name="info-o" aria-hidden="true" />

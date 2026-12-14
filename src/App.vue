@@ -38,7 +38,14 @@ import { getNoticesForDate, legacyBlackoutToNotice, removeLeaveBlackout, upsertB
 import { blackoutNoticeRepository, getGuestBlackoutNotices } from './repositories/blackoutNoticeRepository.js'
 import { visaJourneyRepository, getGuestVisaJourney } from './repositories/visaJourneyRepository.js'
 import { getVisaJourneyProgress } from './domain/visaJourney.js'
-import { formatCentsIn, resolveDisplayCurrency } from './domain/displayCurrency.js'
+import {
+  formatCentsIn,
+  readCachedRates,
+  readSavedDisplayCurrency,
+  resolveDisplayCurrency,
+  saveCachedRates,
+  saveDisplayCurrency,
+} from './domain/displayCurrency.js'
 import { applyBatchLeave, getLeaveLabel } from './domain/leaveTypes.js'
 const VisaJourneySetup = defineAsyncComponent(() => import('./components/VisaJourneySetup.vue'))
 const HistoryImportWizard = defineAsyncComponent(() => import('./components/HistoryImportWizard.vue'))
@@ -153,9 +160,16 @@ const onEndTimeConfirm = ({ selectedValues }) => {
 }
 
 // --- 幣別與匯率相關狀態 ---
-const currentCurrency = ref('AUD')
+// 先讀這台裝置上次的選擇與匯率，避免首頁先畫 AUD 再跳成 TWD
+const savedDisplayCurrency = readSavedDisplayCurrency() || 'AUD'
+const currentCurrency = ref(savedDisplayCurrency)
 const showCurrencyPicker = ref(false)
-const exchangeRates = ref({ AUD: 1 })
+const cachedRates = readCachedRates()
+const exchangeRates = ref(cachedRates || { AUD: 1 })
+/** idle：還沒抓匯率；cached／ready：可以用；failed：確認失敗才退回 AUD */
+const ratesState = ref(
+  savedDisplayCurrency === 'AUD' || Number(cachedRates?.[savedDisplayCurrency]) > 0 ? 'cached' : 'idle',
+)
 
 const { t } = useI18n()
 const currencyColumns = computed(() =>
@@ -175,17 +189,28 @@ const currencyFlag = computed(() => {
 const currentExchangeRate = computed(() => {
   return exchangeRates.value[currentCurrency.value] || 1
 })
-// 首頁用：同一個顯示幣別，沒有匯率時退回 AUD
-const dashboardCurrency = computed(() => resolveDisplayCurrency(currentCurrency.value, exchangeRates.value))
+const hasDisplayRate = (currency) =>
+  currency === 'AUD' || Number(exchangeRates.value[currency]) > 0
+// 首頁用：匯率還沒回來時維持所選幣別，不要先畫成 AUD
+const dashboardCurrency = computed(() =>
+  resolveDisplayCurrency(currentCurrency.value, exchangeRates.value, {
+    pending: !hasDisplayRate(currentCurrency.value) && ratesState.value !== 'failed',
+  }),
+)
 
 const fetchExchangeRates = async () => {
+  if (ratesState.value !== 'cached' && ratesState.value !== 'ready') ratesState.value = 'loading'
   try {
     const res = await fetch('https://open.er-api.com/v6/latest/AUD', { referrerPolicy: 'no-referrer' })
     const data = await res.json()
     if (data && data.rates) {
       exchangeRates.value = data.rates
+      saveCachedRates(data.rates)
+      ratesState.value = 'ready'
+      return
     }
-  } catch { /* Retain AUD until an actual rate is available. */ }
+  } catch { /* 沿用快取；完全沒有匯率時才標成失敗 */ }
+  ratesState.value = hasDisplayRate(currentCurrency.value) ? 'ready' : 'failed'
 }
 
 // 訪客無需等 API。會員無法連線時保留憑證，不混入訪客紀錄。
@@ -222,7 +247,10 @@ async function bootstrap(){
   }catch{bootFailed.value=true}
   finally{clearTimeout(slowTimer);booting=false}
 }
-onMounted(bootstrap)
+onMounted(() => {
+  if (currentCurrency.value !== 'AUD') void fetchExchangeRates()
+  bootstrap()
+})
 
 const onCurrencyConfirm = ({ selectedOptions }) => {
   currentCurrency.value = selectedOptions[0].value
@@ -460,7 +488,7 @@ let switchingAccount = false
 let rateWritePaused = false
 // 訪客沒有任何預設費率：未設定就是 0，並由工作設定擋下試算
 let guestRates = { baseRate: 0, ppeAllowance: 0, withholdingTaxRate: 0, confirmedLoadingRates: {} }
-let guestCurrency = 'AUD'
+let guestCurrency = readSavedDisplayCurrency() || 'AUD'
 async function restoreGuestSettings() {
   rateWritePaused = true
   baseRate.value = guestRates.baseRate
@@ -500,6 +528,7 @@ function resetLocalDraft() {
   clearGuestData()
   guestRates={baseRate:0,ppeAllowance:0,withholdingTaxRate:0,confirmedLoadingRates:{}}
   guestCurrency='AUD'
+  saveDisplayCurrency('AUD')
   try{localStorage.removeItem('et.guest.entered')}catch{ /* memory only */ }
 }
 async function clearGuestLocalData(){
@@ -571,7 +600,8 @@ async function handleSignedIn(){
     withholdingTaxRate.value=Number(rates?.withholdingTaxRate??0)
     workDate.value=today.value
     loadSelectedDate()
-    currentCurrency.value=settings.displayCurrency||'AUD'
+    currentCurrency.value=settings.displayCurrency||readSavedDisplayCurrency()||'AUD'
+    saveDisplayCurrency(currentCurrency.value)
     applyAccountLocale(settings.language)
     ledger.ensureLoaded()
     signup.handoff.value=null
@@ -1318,7 +1348,8 @@ const effectiveSmokoCountOverride = computed(() =>
 )
 
 watch(currentCurrency, async (currency) => {
-  if(currency !== 'AUD'&&!exchangeRates.value[currency])void fetchExchangeRates()
+  saveDisplayCurrency(currency)
+  if(currency !== 'AUD'&&!hasDisplayRate(currency))void fetchExchangeRates()
   if(!authToken.value)guestCurrency=currency
   if (!authToken.value || rateWritePaused) return
   try {

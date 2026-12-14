@@ -214,7 +214,41 @@ public class QuickEntryService {
             return new String[] { "LIFE", "PHONE" };
         if (matches(name, "anytime fitness", "snap fitness", "plus fitness", "jetts", "fitness first", "gym"))
             return new String[] { "LIFE", "FITNESS" };
+        // 旅遊（生活／旅遊）：渡輪與航空。日常大眾運輸仍走上面的 TRANSIT。
+        if (matches(name, "spirit of tasmania", "spirit of tas", "tt-line", "tt line", "qantas", "jetstar",
+            "virgin australia", "virgin aus", "tigerair", "tiger airways", "rex airlines", "regional express", "bonza",
+            "link airways") || virginAirline(name))
+            return new String[] { "LIFE", "TRAVEL" };
         return new String[] { "OTHER", "OTHER" };
+    }
+
+    /** 「Virgin」常是維珍澳洲航空；Virgin Mobile／Virgin Active 不要算成旅遊。 */
+    private static boolean virginAirline(String name) {
+        if (name.contains("virgin mobile") || name.contains("virgin active")) return false;
+        return name.equals("virgin") || name.startsWith("virgin ") || name.contains(" virgin");
+    }
+
+    /**
+     * 近期自動記帳（舊捷徑與新 AutoPay 都把 source 寫成 APPLE_PAY）。
+     * 同一會員、同金額、正規化後同一商家，在時間窗內視為同一筆。手動記帳的 source 不是 APPLE_PAY，不會被擋。
+     * @return 已存在的 client_id；沒有就 null
+     */
+    static String findRecentAutoExpense(JdbcTemplate db, long userSeq, long amountCents, String merchant, int windowSeconds) {
+        String wanted = MerchantCategoryRuleController.merchantKey(merchant);
+        List<String[]> rows = db.query("""
+            SELECT client_id, coalesce(record_json->>'merchant', ''), coalesce(record_json->>'title', '')
+            FROM expense_record
+            WHERE user_seq = ? AND amount_cents = ? AND record_json->>'source' = 'APPLE_PAY'
+              AND create_time > now() - (? * interval '1 second')
+            ORDER BY create_time DESC
+            LIMIT 8
+            """, (rs, row) -> new String[] { rs.getString(1), rs.getString(2), rs.getString(3) },
+            userSeq, amountCents, windowSeconds);
+        for (String[] row : rows) {
+            String label = row[1] == null || row[1].isBlank() ? row[2] : row[1];
+            if (MerchantCategoryRuleController.merchantKey(label).equals(wanted)) return row[0];
+        }
+        return null;
     }
 
     private static boolean matches(String name, String... keywords) {

@@ -251,8 +251,8 @@ const DEFAULT_QUICK_CATEGORIES = [
   ['FOOD', 'GROCERIES'],
   ['FOOD', 'DINING'],
   ['TRANSPORT', 'FUEL'],
+  ['LIFE', 'TRAVEL'],
   ['HOUSING', 'RENT'],
-  ['FOOD', 'COFFEE'],
 ]
 
 /**
@@ -284,10 +284,26 @@ export const CASH_QUICK_CATEGORIES = [
   ['FOOD', 'DINING'],
   ['FOOD', 'GROCERIES'],
   ['TRANSPORT', 'FUEL'],
+  ['LIFE', 'TRAVEL'],
   ['HOUSING', 'RENT'],
   ['FOOD', 'COFFEE'],
   ['OTHER', 'OTHER'],
 ]
+
+/** 記帳表單可選的付款方式。Apple Pay 自動記帳寫入 CARD；舊資料的 APPLE_PAY 也視為刷卡。 */
+export const FORM_PAYMENT_METHODS = ['CARD', 'CASH', 'BANK_TRANSFER']
+
+/**
+ * 表單上的付款方式。沒填就回空字串（選填）；自動記帳的 APPLE_PAY 顯示成刷卡。
+ * @param {{ paymentMethod?: string, source?: string } | null | undefined} expense
+ * @returns {'' | 'CARD' | 'CASH' | 'BANK_TRANSFER'}
+ */
+export function paymentMethodForForm(expense) {
+  const raw = expense?.paymentMethod
+  const method = raw === 'APPLE_PAY' || (!raw && expense?.source === 'APPLE_PAY') ? 'CARD' : raw
+  if (method === 'CARD' || method === 'CASH' || method === 'BANK_TRANSFER') return method
+  return ''
+}
 
 /**
  * 現金快速記帳：只需要金額與分類；日期預設今天，商家、備註選填。

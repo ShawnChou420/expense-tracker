@@ -2,6 +2,7 @@ package com.expensetracker;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -89,6 +90,27 @@ class ExpenseInputLimitsTest {
         Map<String, Object> objectMerchant = expense(100);
         objectMerchant.put("merchant", Map.of("$ne", ""));
         assertEquals(HttpStatus.BAD_REQUEST, statusOf(db(), objectMerchant));
+    }
+
+    @Test
+    void paymentMethodIsOptionalAndApplePayIsStoredAsCard() {
+        Map<String, Object> blank = new HashMap<>();
+        assertNull(LedgerController.paymentMethodOf(blank));
+
+        Map<String, Object> applePay = new HashMap<>();
+        applePay.put("paymentMethod", "APPLE_PAY");
+        assertEquals("CARD", LedgerController.paymentMethodOf(applePay));
+        assertEquals("CARD", applePay.get("paymentMethod"));
+
+        Map<String, Object> cash = expense(100);
+        cash.put("paymentMethod", "CASH");
+        var controller = new LedgerController(db(), new ObjectMapper());
+        assertDoesNotThrow(() -> controller.saveExpense(
+            new UsernamePasswordAuthenticationToken(USER, null, List.of()), "exp-1", cash));
+
+        Map<String, Object> invalid = expense(100);
+        invalid.put("paymentMethod", "BITCOIN");
+        assertEquals(HttpStatus.BAD_REQUEST, statusOf(db(), invalid));
     }
 
     @Test

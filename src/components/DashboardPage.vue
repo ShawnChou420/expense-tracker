@@ -62,7 +62,7 @@ import VisaJourneyCard from './VisaJourneyCard.vue'
 import TodayShiftCard from './TodayShiftCard.vue'
 import FuelPriceCard from './FuelPriceCard.vue'
 import TodaySection from './TodaySection.vue'
-import { getFocusShift, getGreetingKey } from '../domain/today.js'
+import { countRosterWorkDays } from '../domain/visaJourney.js'
 import { formatCentsIn, maskAmount } from '../domain/displayCurrency.js'
 import { amountsHidden, toggleAmountsHidden } from '../services/amountPrivacy.js'
 import GuestHome from './life/GuestHome.vue'
@@ -134,9 +134,6 @@ const today = formatLocalDate(new Date())
 const now = ref(new Date())
 const liveToday = computed(() => formatLocalDate(now.value))
 let clockTimer = null
-const greeting = computed(() =>
-  t(`greeting.${getGreetingKey(now.value, getFocusShift(props.workRecords, now.value).kind === 'current')}`),
-)
 const liveDateLabel = computed(() => {
   void locale.value // 切換語言時重新格式化
   return formatLongDate(now.value)
@@ -177,8 +174,8 @@ const showGoalForm = ref(false)
 const showTargetForm = ref(false)
 const workDetailsOpen = ref([])
 const incomeDetailsOpen = ref([])
-// 進階統計預設收合；展開時才載入圖表
-const advancedOpen = ref(false)
+// 這個頁面就是報表：進階統計直接展開，並排在其他模組前面
+const advancedOpen = ref(true)
 const goalForm = ref({ name: '', target: '', initial: '0.00', startDate: today, endDate: '' })
 const targetForm = ref('')
 
@@ -677,7 +674,7 @@ const visibleModuleIds = computed(() => {
   const ids = getVisibleModuleIds(layout.value, layoutContext.value)
   return homeState.value === 'C' ? ids.filter((id) => !NEW_MEMBER_HIDDEN.includes(id)) : ids
 })
-const show = (/** @type {string} */ id) => visibleModuleIds.value.includes(id)
+const show = (/** @type {string} */ id) => id === 'advanced' || visibleModuleIds.value.includes(id)
 // 今天有班（不含請假）時，今日班表排到最前面；只影響畫面順序，不改儲存的版面
 const hasShiftToday = computed(() =>
   props.workRecords.some((record) => record.workDate === liveToday.value && record.shiftType !== 'leave'),
@@ -685,6 +682,7 @@ const hasShiftToday = computed(() =>
 const displayIds = computed(() => getDisplayOrder(visibleModuleIds.value, { hasShiftToday: hasShiftToday.value }))
 // 以 10 為間隔，留位置給固定的提示卡（薪資單入口、下一步）：放在一般模組之後、進階統計之前
 const orderStyle = (/** @type {string} */ id) => ({ order: displayIds.value.indexOf(id) * 10 })
+const visaRosterDays = computed(() => countRosterWorkDays(props.visaProgress?.counts))
 const promptOrder = computed(() => getPromptOrder(displayIds.value))
 const todayParts = computed(() => {
   const part = (/** @type {string} */ id) => ({ visible: show(id), order: displayIds.value.indexOf(id) * 10 })
@@ -713,6 +711,8 @@ onMounted(() => {
   refreshDashboardData().catch((error) => showToast(error.message))
   loadLifeSummary()
   document.addEventListener('visibilitychange', onVisibilityChange)
+  // 從「報表與工具」進來時，直接看到進階統計；之後仍依自訂首頁的順序排
+  nextTick(() => document.getElementById('advanced-title')?.scrollIntoView({ block: 'start' }))
 })
 // 回到首頁時重讀最近生活紀錄（日記可能在別處更新）
 watch(
@@ -824,12 +824,9 @@ async function saveTarget() {
 <template>
   <main class="dashboard-page app-page">
     <header class="home-header">
-      <div v-if="guestWelcome" class="home-header__titles">
-        <span class="home-header__brand">Expense Tracker</span>
-      </div>
-      <div v-else class="home-header__titles">
+      <div class="home-header__titles">
         <span class="home-header__eyebrow">{{ liveDateLabel }}</span>
-        <h1>{{ greeting }}</h1>
+        <h1>{{ t('dashboard.reportsTitle') }}</h1>
       </div>
       <button
         v-if="!guestWelcome && authToken"
@@ -868,6 +865,7 @@ async function saveTarget() {
     <p v-else-if="displayCurrency.fallback" class="currency-note">
       {{ t('dashboard.currencyFallback', { currency: displayCurrency.requested }) }}
     </p>
+    <div class="reports-extra">
     <section
       v-if="guestNextStep === 'first-shift'"
       class="guest-next-step"
@@ -952,8 +950,9 @@ async function saveTarget() {
         @use-living-budget="useLivingBudget"
       />
     </template>
+    </div>
 
-    <!-- 首頁模組：顯示與順序由「自訂首頁」決定（CSS order）；隱藏只影響畫面，不刪除資料 -->
+    <!-- 報表本體在前；訪客引導與舊首頁卡片收在後面，避免一進來看到的是我的／歡迎頁 -->
     <div class="home-modules">
     <EmptyState
       v-if="!visibleModuleIds.length"
@@ -1422,7 +1421,12 @@ async function saveTarget() {
               workDayTarget === null ? t('dashboard.setTarget') : t('dashboard.editTarget')
             }}</van-button>
           </div>
-          <p class="scope-note">{{ t('dashboard.allMarkedDays') }}</p>
+          <p class="scope-note">
+            {{ t('dashboard.allMarkedDays') }}
+            <template v-if="visaRosterDays !== null">
+              {{ t('dashboard.visaRosterDays', { count: visaRosterDays }) }}
+            </template>
+          </p>
           <div class="work-count">
             <strong>{{ workProgress.count }}</strong
             ><span>{{ t('dashboard.markedDays') }}{{ workDayTarget === null ? '' : t('dashboard.targetDays', { count: workDayTarget }) }}</span>
@@ -1548,7 +1552,15 @@ async function saveTarget() {
 
 <style scoped>
 .dashboard-page {
+  display: flex;
+  flex-direction: column;
   max-width: 820px;
+}
+.dashboard-page > .home-modules {
+  order: 2;
+}
+.reports-extra {
+  order: 3;
 }
 .app-page__header :deep(.van-button) {
   min-height: 40px;

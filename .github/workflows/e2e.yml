@@ -61,7 +61,16 @@ jobs:
           node-version: 22
           cache: npm
       - name: Build backend
-        run: bash backend/gradlew bootJar --no-daemon
+        run: |
+          # Maven Central 偶爾回 429。GitHub Actions 的 bash -e 會讓第一次失敗直接結束，所以這裡自己重試。
+          set +e
+          for attempt in 1 2 3; do
+            bash backend/gradlew bootJar --no-daemon
+            code=$?
+            if [ "$code" -eq 0 ]; then exit 0; fi
+            if [ "$attempt" -eq 3 ]; then exit "$code"; fi
+            sleep $((attempt * 20))
+          done
       - name: Start backend
         run: |
           jar=$(ls backend/build/libs/*.jar | grep -v plain | head -1)

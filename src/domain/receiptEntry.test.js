@@ -22,6 +22,11 @@ describe('suggestReceiptCategory', () => {
     expect(suggestReceiptCategory('Coles')).toEqual({ group: 'FOOD', category: 'GROCERIES' })
     expect(suggestReceiptCategory('Kmart')).toEqual({ group: 'LIFE', category: 'SHOPPING' })
     expect(suggestReceiptCategory('Ampol')).toEqual({ group: 'TRANSPORT', category: 'FUEL' })
+    expect(suggestReceiptCategory('QANTAS AIRWAYS')).toEqual({ group: 'LIFE', category: 'TRAVEL' })
+    expect(suggestReceiptCategory('Spirit of Tasmania')).toEqual({
+      group: 'LIFE',
+      category: 'TRAVEL',
+    })
   })
   it('不認得或空白時不建議', () => {
     expect(suggestReceiptCategory('Corner Cafe')).toBeNull()

@@ -28,6 +28,10 @@ const MERCHANT_CATEGORIES = /** @type {Record<string, { group: string, category:
   "McDonald's": { group: 'FOOD', category: 'DINING' },
   KFC: { group: 'FOOD', category: 'DINING' },
   "Hungry Jack's": { group: 'FOOD', category: 'DINING' },
+  Qantas: { group: 'LIFE', category: 'TRAVEL' },
+  Jetstar: { group: 'LIFE', category: 'TRAVEL' },
+  'Virgin Australia': { group: 'LIFE', category: 'TRAVEL' },
+  'Spirit of Tasmania': { group: 'LIFE', category: 'TRAVEL' },
 })
 
 const merchantKey = (value) =>
@@ -54,7 +58,10 @@ export function suggestReceiptCategory(merchant, rules = []) {
     )
   })
   if (rule?.group && rule?.category) return { group: rule.group, category: rule.category }
-  const known = Object.keys(MERCHANT_CATEGORIES).find((name) => merchantKey(name) === key)
+  const known = Object.keys(MERCHANT_CATEGORIES).find((name) => {
+    const knownKey = merchantKey(name)
+    return knownKey === key || (knownKey.length > 3 && key.includes(knownKey))
+  })
   return known ? MERCHANT_CATEGORIES[known] : null
 }
 

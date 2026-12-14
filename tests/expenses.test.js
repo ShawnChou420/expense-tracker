@@ -153,8 +153,8 @@ describe('expense records', () => {
       '採買',
       '吃飯',
       '加油',
+      '旅遊',
       '房租',
-      '咖啡飲料',
     ])
     const recent = getQuickCategories([
       { group: 'LIFE', category: 'PHONE', createdAt: '2026-11-10T00:00:00Z' },
@@ -162,6 +162,6 @@ describe('expense records', () => {
       { group: 'TRANSPORT', category: 'FUEL', createdAt: '2026-11-11T00:00:00Z' },
       { group: 'NOPE', category: 'NOPE', createdAt: '2026-11-13T00:00:00Z' },
     ])
-    expect(recent.map((item) => item.label)).toEqual(['加油', '手機網路', '採買', '吃飯', '房租'])
+    expect(recent.map((item) => item.label)).toEqual(['加油', '手機網路', '採買', '吃飯', '旅遊'])
   })
 })

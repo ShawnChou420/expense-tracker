@@ -336,6 +336,14 @@ body {
 .et-heading {
   flex: 1;
 }
+.et-location-prompt {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.et-location-prompt .et-pin {
+  flex: 1;
+}
 .et-pin:not(.van-button) {
   font-size: 13px;
   gap: 4px;

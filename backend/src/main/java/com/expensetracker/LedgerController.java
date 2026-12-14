@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.ArrayList;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -205,9 +206,14 @@ public class LedgerController {
                         "occurrenceDate", paymentRs.getDate("occurrence_date").toLocalDate().toString(),
                         "paidAt", paymentRs.getDate("paid_on").toLocalDate().toString(),
                         "amountCents", paymentRs.getLong("amount_cents"))), userSeq);
-        return db.query("SELECT seq, record_json::text FROM expense_record WHERE user_seq = ? AND record_json IS NOT NULL ORDER BY expense_date, seq",
+        return db.query("SELECT seq, payment_method, record_json::text FROM expense_record WHERE user_seq = ? AND record_json IS NOT NULL ORDER BY expense_date, seq",
             (rs, row) -> {
                 Map record = json.readValue(rs.getString("record_json"), Map.class);
+                String storedMethod = rs.getString("payment_method");
+                // 欄位是付款方式的正式值。舊 JSON 把 Apple Pay 記成 APPLE_PAY，讀出來改成 CARD，舊紀錄仍可用。
+                if (storedMethod != null && (record.get("paymentMethod") == null
+                    || "".equals(record.get("paymentMethod")) || "APPLE_PAY".equals(record.get("paymentMethod"))))
+                    record.put("paymentMethod", storedMethod);
                 var payments = paymentsByExpense.getOrDefault(rs.getLong("seq"), List.of());
                 record.put("payments", payments);
                 if (!"NONE".equals(record.get("frequency"))) {
@@ -223,6 +229,22 @@ public class LedgerController {
     static final long MAX_EXPENSE_CENTS = 100_000_000L;
     /** 文字欄位長度上限（收據 OCR 等前端輸入一律不可信任，後端獨立檢查） */
     static final Map<String, Integer> EXPENSE_TEXT_LIMITS = Map.of("title", 200, "merchant", 200, "note", 1000);
+    /** 選填。APPLE_PAY 是舊的自動記帳寫法，存檔時改成 CARD。 */
+    static final Set<String> PAYMENT_METHODS = Set.of("CARD", "CASH", "BANK_TRANSFER", "APPLE_PAY", "UNKNOWN");
+
+    /** @return 要寫進 payment_method 欄的值；沒填就是 null。無效值直接拒絕。 */
+    static String paymentMethodOf(Map<String, Object> body) {
+        Object value = body.get("paymentMethod");
+        if (value == null || String.valueOf(value).isBlank()) {
+            body.remove("paymentMethod");
+            return null;
+        }
+        if (!(value instanceof String text) || !PAYMENT_METHODS.contains(text))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "付款方式無效");
+        if ("APPLE_PAY".equals(text)) text = "CARD";
+        body.put("paymentMethod", text);
+        return text;
+    }
 
     static void validateExpenseInput(Map<String, Object> body, long amount) {
         if (amount > MAX_EXPENSE_CENTS)
@@ -251,19 +273,21 @@ public class LedgerController {
         if (!List.of("PAID", "PLANNED").contains(status) ||
             !List.of("NONE", "WEEKLY", "BIWEEKLY", "MONTHLY", "CUSTOM").contains(frequency))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "無效支出狀態或頻率");
+        String paymentMethod = paymentMethodOf(body);
         Object[] saved = db.queryForObject("""
             INSERT INTO expense_record(user_seq, client_id, expense_date, category, amount,
-              amount_cents, group_code, status_code, frequency_code, record_json, remark, currency)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, 'AUD')
+              amount_cents, group_code, status_code, frequency_code, record_json, remark, currency,
+              payment_method)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, 'AUD', ?)
             ON CONFLICT (user_seq, client_id) WHERE client_id IS NOT NULL DO UPDATE SET
               expense_date=EXCLUDED.expense_date, category=EXCLUDED.category,
               amount=EXCLUDED.amount, amount_cents=EXCLUDED.amount_cents,
               group_code=EXCLUDED.group_code, status_code=EXCLUDED.status_code,
               frequency_code=EXCLUDED.frequency_code, record_json=EXCLUDED.record_json,
-              remark=EXCLUDED.remark, update_time=now()
+              remark=EXCLUDED.remark, payment_method=EXCLUDED.payment_method, update_time=now()
             RETURNING seq, (xmax = 0) AS inserted
             """, (rs, row) -> new Object[] { rs.getLong(1), rs.getBoolean(2) }, owner(auth), id, expenseDate, category, BigDecimal.valueOf(amount, 2),
-            amount, group, status, frequency, json.writeValueAsString(body), body.get("note"));
+            amount, group, status, frequency, json.writeValueAsString(body), body.get("note"), paymentMethod);
         Long expenseSeq = (Long) saved[0];
         event(owner(auth), Boolean.TRUE.equals(saved[1]) ? "EXPENSE_CREATED" : "EXPENSE_UPDATED",
             Map.of("frequency", frequency, "status", status));

@@ -65,6 +65,11 @@ class QuickEntryTest {
         assertArrayEquals(new String[] { "TRANSPORT", "FUEL" }, QuickEntryService.categorize("Ampol Foodary"));
         assertArrayEquals(new String[] { "FOOD", "DINING" }, QuickEntryService.categorize("McDonald's Griffith"));
         assertArrayEquals(new String[] { "FOOD", "COFFEE" }, QuickEntryService.categorize("Bean Cafe"));
+        assertArrayEquals(new String[] { "LIFE", "TRAVEL" }, QuickEntryService.categorize("SPIRIT OF TASMANIA"));
+        assertArrayEquals(new String[] { "LIFE", "TRAVEL" }, QuickEntryService.categorize("QANTAS AIRWAYS"));
+        assertArrayEquals(new String[] { "LIFE", "TRAVEL" }, QuickEntryService.categorize("Jetstar Airways"));
+        assertArrayEquals(new String[] { "LIFE", "TRAVEL" }, QuickEntryService.categorize("VIRGIN AUSTRALIA"));
+        assertArrayEquals(new String[] { "OTHER", "OTHER" }, QuickEntryService.categorize("Virgin Active"));
         assertArrayEquals(new String[] { "OTHER", "OTHER" }, QuickEntryService.categorize("BPM Studio"));
         assertArrayEquals(new String[] { "OTHER", "OTHER" }, QuickEntryService.categorize(null));
     }
@@ -145,7 +150,7 @@ class QuickEntryTest {
         assertEquals("NONE", saved.get("frequency"));
         assertEquals(false, saved.get("needsReview"));
         assertEquals("APPLE_PAY", saved.get("source"));
-        assertEquals("APPLE_PAY", saved.get("paymentMethod"));
+        assertEquals("CARD", saved.get("paymentMethod"));
         assertEquals("KEYWORD", saved.get("categorySource"));
         assertEquals("WOOLWORTHS GRIFFITH", saved.get("title"));
         assertEquals("", saved.get("note"));
@@ -161,8 +166,8 @@ class QuickEntryTest {
         LedgerController ledger = mock(LedgerController.class);
         JdbcTemplate db = mock(JdbcTemplate.class);
         when(keys.userFor("Bearer " + KEY)).thenReturn(7L);
-        when(db.query(anyString(), any(RowMapper.class), eq(7L), eq(500L), eq("Coles"), any()))
-            .thenReturn(List.of("applepay-existing"));
+        when(db.query(anyString(), any(RowMapper.class), eq(7L), eq(500L), eq(QuickEntryController.DUPLICATE_WINDOW_SECONDS)))
+            .thenReturn(List.<String[]>of(new String[] { "applepay-existing", "COLES 1234", "" }));
         var controller = new QuickEntryController(keys, ledger, db, null);
 
         var result = controller.quickExpense("Bearer " + KEY, new HashMap<>(Map.of("amount", "5", "merchant", "Coles")));
@@ -434,5 +439,30 @@ class QuickEntryTest {
         verify(s.ledger(), org.mockito.Mockito.times(2)).saveExpense(any(), ids.capture(), any());
         assertEquals("applepay-" + QuickEntryService.hash("tx-a").substring(0, 20), ids.getAllValues().get(0));
         assertEquals("applepay-" + QuickEntryService.hash("tx-b").substring(0, 20), ids.getAllValues().get(1));
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test
+    void differentShortcutIdsWithinTheWindowReuseTheAutoLoggedExpense() {
+        var s = setup();
+        when(s.db().query(anyString(), any(RowMapper.class), eq(7L), eq(450L), eq(QuickEntryController.DUPLICATE_WINDOW_SECONDS)))
+            .thenReturn(List.<String[]>of(new String[] { "autopay-existing", "spirit of tasmania", "Spirit of Tasmania" }));
+        var result = s.controller().quickExpense("Bearer " + KEY, new HashMap<>(Map.of(
+            "amount", "4.50", "merchant", "SPIRIT OF TASMANIA", "transactionId", "legacy-tx")));
+        assertEquals(true, result.get("duplicate"));
+        assertEquals("autopay-existing", result.get("id"));
+        verify(s.ledger(), never()).saveExpense(any(), anyString(), any());
+    }
+
+    @Test
+    void idempotencyKeyMatchesTheSameRecordAsTransactionId() {
+        var s = setup();
+        String id = "applepay-" + QuickEntryService.hash("same-key").substring(0, 20);
+        when(s.db().query(anyString(), any(RowMapper.class), eq(7L), eq(id)))
+            .thenReturn(List.<Object[]>of(new Object[] { 450L, "Qantas" }));
+        var result = s.controller().quickExpense("Bearer " + KEY, new HashMap<>(Map.of(
+            "amount", "4.50", "merchant", "Qantas", "idempotencyKey", "same-key")));
+        assertEquals(true, result.get("duplicate"));
+        assertEquals(id, result.get("id"));
     }
 }

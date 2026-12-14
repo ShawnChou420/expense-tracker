@@ -121,7 +121,8 @@ public class QuickEntryController {
             fromText == null ? "" : QuickEntryService.clean(fromText.merchant(), 120));
         String hint = firstNonEmpty(QuickEntryService.clean(body.get("categoryHint"), 60),
             fromText == null ? "" : fromText.categoryHint());
-        String transactionId = QuickEntryService.clean(body.get("transactionId"), 100);
+        String transactionId = firstNonEmpty(QuickEntryService.clean(body.get("transactionId"), 100),
+            QuickEntryService.clean(body.get("idempotencyKey"), 100));
         OffsetDateTime transactionAt = parseTransactionAt(body.get("transactionAt"));
         LocalDate date = body.get("date") != null ? LocalDay.parse(body.get("date"), "date")
             : transactionAt != null ? transactionAt.atZoneSameInstant(DEFAULT_ZONE).toLocalDate()
@@ -129,11 +130,14 @@ public class QuickEntryController {
         String label = merchant.isEmpty() ? "Apple Pay" : merchant;
         String message = "已記帳，請開啟 Expense Tracker 查看";
 
-        // 4. 防重複：同一位會員的請求依序處理，避免同時重送各新增一筆
+        // 4. 防重複：同一位會員的請求依序處理，避免同時重送各新增一筆。
+        //    舊捷徑與新 AutoPay 的識別碼不同，所以另外用「同金額＋正規化商家＋短時間」對上已入帳的自動記帳。
+        //    手動記帳 source 不是 APPLE_PAY，不會被這個檢查擋下。
+        //    已知限制：2 分鐘內兩筆真的同金額、同商家的自動記帳也會被當成同一筆。
         db.queryForList("SELECT pg_advisory_xact_lock(?)", lockKey(userSeq, transactionId));
-        String id;
+        String id = "";
         if (!transactionId.isEmpty()) {
-            // 有交易識別碼：紀錄 ID 由識別碼決定（expense_record 的 user_seq + client_id 唯一），重送永遠對到同一筆
+            // 有交易識別碼或 idempotencyKey：紀錄 ID 由識別碼決定，重送永遠對到同一筆
             id = "applepay-" + QuickEntryService.hash(transactionId).substring(0, 20);
             List<Object[]> existing = db.query("""
                 SELECT amount_cents, coalesce(record_json->>'merchant', '') FROM expense_record
@@ -145,19 +149,12 @@ public class QuickEntryController {
                     throw new ResponseStatusException(HttpStatus.CONFLICT, "同一個交易識別碼送來不同的交易內容，未記帳");
                 return Map.of("ok", true, "duplicate", true, "id", id, "message", message);
             }
-        } else {
-            // 舊版捷徑沒有識別碼：同金額、同商家在 2 分鐘內再送來，回傳先前那筆。
-            // 已知限制：2 分鐘內兩筆真的同金額、同商家的消費也會被當成重送。
-            List<String> recent = db.query("""
-                SELECT client_id FROM expense_record
-                WHERE user_seq = ? AND amount_cents = ? AND record_json->>'source' = 'APPLE_PAY'
-                  AND coalesce(record_json->>'merchant', '') = ?
-                  AND create_time > now() - (? * interval '1 second')
-                ORDER BY create_time DESC LIMIT 1
-                """, (rs, row) -> rs.getString(1), userSeq, amountCents, merchant, DUPLICATE_WINDOW_SECONDS);
-            if (!recent.isEmpty()) return Map.of("ok", true, "duplicate", true, "id", recent.get(0), "message", message);
-            id = "applepay-" + UUID.randomUUID().toString().replace("-", "").substring(0, 20);
         }
+        db.queryForList("SELECT pg_advisory_xact_lock(?)",
+            lockKey(userSeq, MerchantCategoryRuleController.merchantKey(merchant) + "|" + amountCents));
+        String recent = QuickEntryService.findRecentAutoExpense(db, userSeq, amountCents, merchant, DUPLICATE_WINDOW_SECONDS);
+        if (recent != null) return Map.of("ok", true, "duplicate", true, "id", recent, "message", message);
+        if (id.isEmpty()) id = "applepay-" + UUID.randomUUID().toString().replace("-", "").substring(0, 20);
 
         // 5. 分類：使用者自己的商家規則 → 來源分類提示 → 商家關鍵字 → 其他
         var ruled = MerchantCategoryRuleController.lookup(db, userSeq, merchant);
@@ -184,7 +181,7 @@ public class QuickEntryController {
         record.put("createdAt", now);
         record.put("updatedAt", now);
         record.put("source", "APPLE_PAY");
-        record.put("paymentMethod", "APPLE_PAY");
+        record.put("paymentMethod", "CARD");
         record.put("currency", "AUD");
         record.put("categorySource", categorySource);
         // 正常交易直接入帳，不需要人工確認

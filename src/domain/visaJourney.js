@@ -125,6 +125,17 @@ export function daysBetweenInclusive(from, to) {
   return Math.round((b.getTime() - a.getTime()) / 86_400_000) + 1
 }
 
+/**
+ * 集簽卡片上的「班表工作日」：指定工作期間內所有有工時的班（含補登、含未標記）。
+ * 進階統計的「已標記工作日」只算 designatedWork，兩者故意分開。
+ * @param {{ actualDays?: number, historicalDays?: number, partialDays?: number } | null | undefined} counts
+ * @returns {number | null}
+ */
+export function countRosterWorkDays(counts) {
+  if (!counts) return null
+  return (counts.actualDays || 0) + (counts.historicalDays || 0) + (counts.partialDays || 0)
+}
+
 /** 全職每週 5 天換算：88 天 → 63 個工作天，179 天 → 128 個工作天 @param {number} minDays */
 export function getRequiredWorkDays(minDays) {
   return Math.ceil((minDays * FULL_TIME_DAYS_PER_WEEK) / 7)
@@ -284,6 +295,8 @@ function computeProgress(goal, { settings, records = [], payslips = [], profile 
     actualDays: 0,
     historicalDays: 0,
     partialDays: 0,
+    /** 同一期間裡，使用者標成指定工作（含補登）的天數。和班表工作日不是同一個數。 */
+    markedDays: 0,
     unpaidLeaveDays: 0,
     restDays: 0,
     missingDays: 0,
@@ -309,6 +322,7 @@ function computeProgress(goal, { settings, records = [], payslips = [], profile 
       continue
     }
     if (isWorkedRecord(record)) {
+      if (record.designatedWork === true) counts.markedDays += 1
       const historical = record.source === 'HISTORICAL_USER_CONFIRMED'
       if (historical) hasHistory = true
       const ratio = standardMinutes ? Number(record.paidMinutes) / standardMinutes : 1

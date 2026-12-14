@@ -25,6 +25,24 @@ const day = computed(() => getDayNumber(m.value.profile?.arrivalDate, m.value.da
 const city = computed(() => m.value.profile?.currentCity || '')
 const cityName = computed(() => city.value.split(',')[0])
 const showBasis = ref(false)
+const LOCATION_PROMPT_KEY = 'et.dismissed.locationPrompt'
+const locationPromptDismissed = ref(false)
+try {
+  locationPromptDismissed.value = localStorage.getItem(LOCATION_PROMPT_KEY) === '1'
+} catch {
+  /* 讀不到時這次仍顯示提示，不影響記帳 */
+}
+function dismissLocationPrompt() {
+  locationPromptDismissed.value = true
+  try {
+    localStorage.setItem(LOCATION_PROMPT_KEY, '1')
+  } catch {
+    /* 關閉只在這次開啟期間有效 */
+  }
+}
+const showLocationPrompt = computed(
+  () => props.view === 'dashboard' && !city.value && !locationPromptDismissed.value,
+)
 const dateText = (date, options = { month: 'short', day: 'numeric' }) =>
   new Intl.DateTimeFormat(locale.value, { ...options, timeZone: 'UTC' }).format(
     new Date(date + 'T12:00:00Z'),
@@ -75,8 +93,27 @@ const span = computed(() =>
     <header class="et-top">
       <div class="et-heading">
         <h1>{{ w(view) }}</h1>
-        <button class="et-pin" @click="act('profile')">
-          <Glyph name="pin" :size="16" />{{ city || w('noLocation') }}
+        <div v-if="showLocationPrompt" class="et-location-prompt">
+          <button type="button" class="et-pin" @click="act('profile')">
+            <Glyph name="pin" :size="16" />{{ w('noLocation') }}
+          </button>
+          <button
+            type="button"
+            class="et-square"
+            :aria-label="w('later')"
+            @click="dismissLocationPrompt"
+          >
+            <Glyph name="close" :size="16" />
+          </button>
+        </div>
+        <button
+          v-else
+          type="button"
+          class="et-pin"
+          :aria-label="city || w('noLocation')"
+          @click="act('profile')"
+        >
+          <Glyph name="pin" :size="16" /><template v-if="city">{{ city }}</template>
         </button>
       </div>
       <div class="et-head-tools">

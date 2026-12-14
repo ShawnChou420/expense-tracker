@@ -10,6 +10,8 @@ import { formatLocalDate, getWeekRange, parseLocalDate } from '../domain/date.js
 import {
   applyKeypadInput,
   CASH_QUICK_CATEGORIES,
+  FORM_PAYMENT_METHODS,
+  paymentMethodForForm,
   createCashExpense,
   createExpense,
   EXPENSE_FREQUENCIES,
@@ -271,7 +273,11 @@ function iconOf(expense) {
   )
 }
 function sourceLabelOf(expense) {
-  return t(`expenses.sourceKind.${getExpenseSourceKind(expense)}`)
+  const method = getPaymentMethod(expense)
+  if (method === 'UNKNOWN') return t(`expenses.sourceKind.${getExpenseSourceKind(expense)}`)
+  const methodLabel = t(`expenses.paymentMethods.${method}`)
+  if (expense.source === 'APPLE_PAY') return `${t('expenses.sourceKind.AUTO')} · ${methodLabel}`
+  return methodLabel
 }
 function dayLabel(/** @type {string} */ date) {
   void locale.value
@@ -300,6 +306,7 @@ function emptyForm() {
     endDate: '',
     paidDates: [],
     paidAt: formatLocalDate(new Date()),
+    paymentMethod: '',
   }
 }
 
@@ -337,6 +344,7 @@ function openEditor(expense, options = {}) {
         paidAt:
           source.payments?.find((payment) => payment.occurrenceDate === source.date)?.paidAt ||
           source.date,
+        paymentMethod: paymentMethodForForm(source),
       }
     : { ...emptyForm(), date: options.date || selectedDate.value }
   showAllCategories.value = false
@@ -660,7 +668,7 @@ const cashAllCategories = ref(false)
 const cashSaving = ref(false)
 /** 付款方式：一般記帳是現金；從收據帶入時改成辨識結果（CARD／UNKNOWN） */
 const cashPaymentMethod = ref('CASH')
-const cashQuickCategories = computed(() => getQuickCategories([], 6, CASH_QUICK_CATEGORIES))
+const cashQuickCategories = computed(() => getQuickCategories([], 7, CASH_QUICK_CATEGORIES))
 const cashSelectedGroup = computed(() => getExpenseGroup(cashGroup.value))
 const cashAmountCents = computed(() => dollarsToCents(cashText.value) || 0)
 const cashDisplay = computed(() => formatAud(cashAmountCents.value))
@@ -1254,6 +1262,32 @@ defineExpose({ openForm, openEditor })
               clearable
             />
           </van-cell-group>
+          <p class="field-label">
+            {{ t('expenses.detailPaymentMethod') }}
+            <span class="field-optional">{{ t('common.optional') }}</span>
+          </p>
+          <div
+            class="frequency-picker"
+            role="group"
+            :aria-label="t('expenses.detailPaymentMethod')"
+          >
+            <button
+              type="button"
+              :class="{ selected: !form.paymentMethod }"
+              @click="form.paymentMethod = ''"
+            >
+              {{ t('expenses.paymentMethodNone') }}
+            </button>
+            <button
+              v-for="method in FORM_PAYMENT_METHODS"
+              :key="method"
+              type="button"
+              :class="{ selected: form.paymentMethod === method }"
+              @click="form.paymentMethod = method"
+            >
+              {{ t(`expenses.paymentMethods.${method}`) }}
+            </button>
+          </div>
           <button
             type="button"
             class="more-options"
@@ -1911,6 +1945,11 @@ defineExpose({ openForm, openEditor })
   margin: 18px 4px 10px;
   font-size: 13px;
   font-weight: 800;
+}
+.field-optional {
+  margin-left: 6px;
+  color: var(--color-muted);
+  font-weight: 600;
 }
 .amount-hero {
   display: flex;

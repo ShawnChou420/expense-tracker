@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   addDays,
+  countRosterWorkDays,
   getRequiredWorkDays,
   getVisaJourneyProgress,
   normalizeVisaJourney,
@@ -103,6 +104,23 @@ describe('getVisaJourneyProgress', () => {
     // 依最近 4 週推算，且不早於 88 個日曆天的最低期間
     expect(result.estimate.basis).toBe('RECENT_RATE')
     expect(result.estimate.date >= addDays('2026-08-03', 87)).toBe(true)
+  })
+
+  it('roster days and marked specified-work days stay separate', () => {
+    const result = progress({
+      settings: settings({ goal: 'THIRD', stage: 'SECOND' }),
+      records: [
+        work('2026-08-03', { designatedWork: true, source: 'HISTORICAL_USER_CONFIRMED' }),
+        work('2026-08-04', { designatedWork: true, source: 'HISTORICAL_USER_CONFIRMED' }),
+        work('2026-08-05'),
+      ],
+      profile,
+      today: '2026-08-07',
+    })
+    expect(countRosterWorkDays(result.counts)).toBe(3)
+    expect(result.counts.markedDays).toBe(2)
+    expect(result.counts.historicalDays).toBe(2)
+    expect(result.counts.actualDays).toBe(1)
   })
 
   it('third visa needs 179 calendar days and 128 work days', () => {

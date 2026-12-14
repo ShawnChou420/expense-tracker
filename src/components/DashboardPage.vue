@@ -681,9 +681,7 @@ const hasShiftToday = computed(() =>
 )
 const displayIds = computed(() => getDisplayOrder(visibleModuleIds.value, { hasShiftToday: hasShiftToday.value }))
 // 以 10 為間隔，留位置給固定的提示卡（薪資單入口、下一步）：放在一般模組之後、進階統計之前
-const orderStyle = (/** @type {string} */ id) => ({
-  order: id === 'advanced' ? -10 : displayIds.value.indexOf(id) * 10,
-})
+const orderStyle = (/** @type {string} */ id) => ({ order: displayIds.value.indexOf(id) * 10 })
 const visaRosterDays = computed(() => countRosterWorkDays(props.visaProgress?.counts))
 const promptOrder = computed(() => getPromptOrder(displayIds.value))
 const todayParts = computed(() => {
@@ -713,6 +711,8 @@ onMounted(() => {
   refreshDashboardData().catch((error) => showToast(error.message))
   loadLifeSummary()
   document.addEventListener('visibilitychange', onVisibilityChange)
+  // 從「報表與工具」進來時，直接看到進階統計；之後仍依自訂首頁的順序排
+  nextTick(() => document.getElementById('advanced-title')?.scrollIntoView({ block: 'start' }))
 })
 // 回到首頁時重讀最近生活紀錄（日記可能在別處更新）
 watch(

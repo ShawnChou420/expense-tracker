@@ -48,7 +48,15 @@ async function payrollView(page, name) {
   const view = page.getByRole('tab', { name, exact: true })
   if (await view.count()) await view.click()
 }
+async function enterAppIfLanding(page) {
+  const explore = page.getByRole('button', { name: '先體驗 App' })
+  if (await explore.count()) {
+    await explore.first().click()
+    await page.locator('[data-nav=dashboard], .van-tabbar-item').first().waitFor({ timeout: 20000 })
+  }
+}
 async function tab(page, name) {
+  await enterAppIfLanding(page)
   if (!await page.locator('[data-nav=more]').count()) {
     return page.locator('.van-tabbar-item', { hasText: name }).click()
   }
@@ -124,8 +132,12 @@ for (const target of targets) {
     if (target.name === 'after' && is390) {
       try {
         await tab(page, '首頁')
-        await page.getByRole('button', { name: /進階統計/ }).click()
-        await page.waitForTimeout(1200)
+        const advancedToggle = page.getByRole('button', { name: /進階統計/ })
+        await advancedToggle.scrollIntoViewIfNeeded()
+        if ((await advancedToggle.getAttribute('aria-expanded')) !== 'true') {
+          await advancedToggle.click()
+          await page.waitForTimeout(1200)
+        }
         checks.advancedOpened = await page.locator('#advanced-panel').isVisible()
         await page.evaluate(() => window.scrollTo(0, 0))
         await page.getByRole('button', { name: '新增支出' }).click()

@@ -1,4 +1,20 @@
 {
+  "home": {
+    "edit": "編輯首頁",
+    "device": "只套用在這台裝置",
+    "temporary": "無法儲存在裝置上，這次開啟期間仍可使用。",
+    "empty": "今天還沒有紀錄",
+    "records": "共 {count} 筆",
+    "all": "查看全部 {count} 筆",
+    "less": "收回",
+    "setGoal": "設定存款目標",
+    "tasks": "待辦與心情",
+    "unfinished": "未完成 {count} 件",
+    "tools": "更多工具",
+    "work": "工作與薪資",
+    "life": "生活與交通",
+    "money": "財務與簽證"
+  },
   "common": {
     "appName": "澳打生活記帳",
     "save": "儲存",
@@ -812,6 +828,13 @@
     "logExpense": "記成一筆支出"
   },
   "fuel": {
+    "current": "目前油價",
+    "device": "沿用這台裝置的油種和位置偏好，僅提供 NSW 油價。",
+    "setup": "輸入郵遞區號查油價",
+    "unsupported": "目前只支援 NSW，請換個郵遞區號。",
+    "lowest": "最低 {price} ¢/L",
+    "old": "上次資料",
+    "noResults": "查無油價",
     "title": "附近油價",
     "subtitle": "選油種和位置，看最便宜的加油站",
     "fuelType": "油種",

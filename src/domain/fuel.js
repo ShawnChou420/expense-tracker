@@ -94,3 +94,22 @@ export function describeFuelFreshness(fetchedAt, now) {
   if (minutes < 60) return `${minutes} 分鐘前更新`
   return `${Math.round(minutes / 60)} 小時前更新`
 }
+
+// NSW geographic postcodes. Border localities can share a postcode with the ACT.
+export function supportedPostcode(postcode) {
+  if (!isValidPostcode(postcode)) return false
+  const value = Number(postcode)
+  return (
+    (value >= 2000 && value <= 2599) ||
+    (value >= 2619 && value <= 2899) ||
+    (value >= 2921 && value <= 2999)
+  )
+}
+
+// The privacy switch masks the difference as well as each price. Never convert to display currency.
+export function fuelFigures(stations, hidden) {
+  return {
+    prices: stations.map((station) => (hidden ? '••••' : formatFuelPrice(station.priceTenths))),
+    gap: hidden ? null : getCheapestGap(stations),
+  }
+}

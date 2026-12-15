@@ -1,4 +1,20 @@
 {
+  "home": {
+    "edit": "홈 편집",
+    "device": "이 기기에만 적용됩니다",
+    "temporary": "기기에 저장할 수 없습니다. 앱을 닫기 전까지 변경 사항이 유지됩니다.",
+    "empty": "오늘 기록이 없습니다",
+    "records": "총 {count}건",
+    "all": "{count}건 모두 보기",
+    "less": "접기",
+    "setGoal": "저축 목표 설정",
+    "tasks": "할 일과 기분",
+    "unfinished": "남은 할 일 {count}개",
+    "tools": "더 많은 도구",
+    "work": "근무 및 급여",
+    "life": "생활 및 교통",
+    "money": "재정 및 비자"
+  },
   "common": {
     "appName": "워킹홀리데이 생활 관리",
     "save": "저장",
@@ -812,6 +828,13 @@
     "logExpense": "지출로 기록"
   },
   "fuel": {
+    "current": "현재 유가",
+    "device": "기기에 설정한 유종과 위치를 사용합니다. NSW 지역만 지원합니다.",
+    "setup": "우편번호로 유가 검색",
+    "unsupported": "NSW 지역만 지원합니다. 다른 우편번호를 입력해 주세요.",
+    "lowest": "최저 {price} ¢/L",
+    "old": "이전 가격",
+    "noResults": "가격 정보 없음",
     "title": "주변 주유 가격",
     "subtitle": "연료 종류와 위치를 선택해 저렴한 주유소를 찾아보세요.",
     "fuelType": "연료 종류",

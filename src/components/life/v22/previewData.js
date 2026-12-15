@@ -54,6 +54,7 @@ export function previewData() {
     profile: { currentCity: 'Griffith, NSW', arrivalDate: '2026-03-01' },
     date,
     today: date,
+    now: new Date('2026-12-09T09:00:00+11:00'),
     currency: { code: 'AUD', rate: 1 },
     week: weeklyPosition(source, date, {}),
     currentWeek: true,

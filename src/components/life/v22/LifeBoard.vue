@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { getDayNumber } from '../../../domain/lifeJourney.js'
 import { formatCentsIn } from '../../../domain/displayCurrency.js'
@@ -10,6 +10,11 @@ import Glyph from './Glyph.vue'
 import CashChart from './CashChart.vue'
 import JourneyCalendar from './JourneyCalendar.vue'
 import GoalLine from './GoalLine.vue'
+import HomeDisclosure from './HomeDisclosure.vue'
+import TodayCards from './TodayCards.vue'
+import { useTodayLayout } from '../../../composables/useTodayLayout.js'
+import { userSeq } from '../../../services/authSession.js'
+import { timelinePreview } from '../../../domain/todayLayout.js'
 
 const props = defineProps({
   model: { type: Object, required: true },
@@ -21,6 +26,19 @@ const emit = defineEmits(['action'])
 const { locale, t } = useI18n()
 const w = useWords()
 const m = computed(() => props.model)
+const layout = useTodayLayout(userSeq.value, undefined, props.preview)
+const allEvents = ref(false)
+const rowsId = useId()
+const basisId = useId()
+watch([() => props.view, () => props.model.date], () => {
+  allEvents.value = false
+})
+const rows = computed(() =>
+  props.view !== 'dashboard' || allEvents.value
+    ? m.value.events
+    : timelinePreview(m.value.events, m.value.upcoming),
+)
+const nextShift = computed(() => m.value.events.find((row) => row.shift && !row.done))
 const day = computed(() => getDayNumber(m.value.profile?.arrivalDate, m.value.date))
 const city = computed(() => m.value.profile?.currentCity || '')
 const cityName = computed(() => city.value.split(',')[0])
@@ -28,11 +46,13 @@ const showBasis = ref(false)
 const LOCATION_PROMPT_KEY = 'et.dismissed.locationPrompt'
 const locationPromptDismissed = ref(false)
 try {
-  locationPromptDismissed.value = localStorage.getItem(LOCATION_PROMPT_KEY) === '1'
+  if (!props.preview)
+    locationPromptDismissed.value = localStorage.getItem(LOCATION_PROMPT_KEY) === '1'
 } catch {
   /* 讀不到時這次仍顯示提示，不影響記帳 */
 }
 function dismissLocationPrompt() {
+  if (props.preview) return
   locationPromptDismissed.value = true
   try {
     localStorage.setItem(LOCATION_PROMPT_KEY, '1')
@@ -191,13 +211,18 @@ const span = computed(() =>
           </button>
           <template v-if="view === 'dashboard'">
             <div class="et-balance">
-              <button class="et-basis" @click="showBasis = !showBasis" :aria-expanded="showBasis">
+              <button
+                class="et-basis"
+                @click="showBasis = !showBasis"
+                :aria-expanded="showBasis"
+                :aria-controls="basisId"
+              >
                 {{ w(m.currentWeek ? 'net' : 'netOther') }} <van-icon name="info-o" />
               </button>
               <strong class="et-amount" data-testid="weekly-balance"
                 >{{ money(m.week.net) }} <small>{{ m.currency?.code || 'AUD' }}</small></strong
               >
-              <p v-if="showBasis" class="et-note">{{ w('balanceNote') }}</p>
+              <p :id="basisId" v-show="showBasis" class="et-note">{{ w('balanceNote') }}</p>
             </div>
             <div class="et-pair">
               <button @click="act('payroll')">
@@ -291,17 +316,31 @@ const span = computed(() =>
         <slot name="primary" />
       </section>
       <section class="et-side-col">
-        <section v-if="view !== 'finances'" class="et-section et-timeline">
-          <div class="et-section-head">
-            <h2>
-              {{
-                view === 'dashboard'
-                  ? w('timeline')
-                  : dateText(m.date, { month: 'long', day: 'numeric', weekday: 'short' })
-              }}
-            </h2>
-            <button @click="act('diary')"><Glyph name="diary" :size="18" />{{ w('diary') }}</button>
-          </div>
+        <HomeDisclosure
+          v-if="view !== 'finances'"
+          class="et-timeline"
+          :data-today="view === 'dashboard' ? 'timeline' : undefined"
+          :fixed="view !== 'dashboard'"
+          :expanded="layout.expanded('timeline')"
+          @toggle="layout.toggle('timeline')"
+          :title="
+            view === 'dashboard'
+              ? w('timeline')
+              : dateText(m.date, { month: 'long', day: 'numeric', weekday: 'short' })
+          "
+        >
+          <template #action>
+            <button type="button" class="et-link" @click="act('diary')">
+              <Glyph name="diary" :size="18" />{{ w('diary') }}
+            </button>
+          </template>
+          <template #summary>
+            <template v-if="nextShift"
+              >{{ w(nextShift.label) }} · {{ nextShift.shift.startTime }} –
+              {{ nextShift.shift.endTime }}</template
+            >
+            <template v-else>{{ t('home.records', { count: m.events.length }) }}</template>
+          </template>
           <div class="et-empty" v-if="!m.events.length && !m.journal && !m.featured">
             <Glyph
               :name="
@@ -315,53 +354,57 @@ const span = computed(() =>
               "
               :size="30"
             />
-            <b>{{ w('emptyDay') }}</b><span>{{ w('first') }}</span>
+            <b>{{ view === 'dashboard' && m.date === m.today ? t('home.empty') : w('emptyDay') }}</b
+            ><span>{{ w('first') }}</span>
             <div class="et-actions">
               <button class="et-primary" @click="act('shift')">{{ w('shift') }}</button
               ><button class="et-secondary" @click="act('expense')">{{ w('expense') }}</button>
             </div>
           </div>
-          <div
-            v-for="row in m.events"
-            :key="row.key"
-            class="et-event"
-            :class="{ 'is-done': row.done }"
-          >
-            <time>{{ row.time || '—' }}</time><i class="et-dot"></i>
-            <button v-if="row.shift" class="et-event-action" @click="act('shift', row.shift)">
-              <span class="et-token"><Glyph :name="row.icon" :size="20" /></span>
-              <span class="et-event-body"
-                ><b
-                  >{{ w(row.label)
-                  }}<template v-if="row.shift.jobName"> · {{ row.shift.jobName }}</template></b
-                >
-                <small
-                  >{{ row.shift.startTime }} – {{ row.shift.endTime }} ·
-                  {{ row.confirmed ? w('verifiedShift') : w('awaitHours') }}</small
-                >
-              </span>
-              <Glyph :name="row.confirmed ? 'check' : 'right'" :size="18" />
-            </button>
-            <button v-else class="et-event-action" @click="act('item', row.item)">
-              <span class="et-token"><Glyph :name="row.icon" :size="20" /></span>
-              <span class="et-event-body"
-                ><b>{{ title(row.item) }}</b
-                ><small v-if="!row.done">{{
-                  w(row.item.kind === 'EXPENSE' ? 'due' : 'pending')
-                }}</small></span
-              >
-              <strong :class="{ 'et-out': row.item.kind === 'EXPENSE' }">{{
-                formatItem(row.item)
-              }}</strong>
-            </button>
-            <button
-              v-if="row.shift && row.done && !row.confirmed"
-              class="et-confirm et-secondary"
-              @click="act('confirm', row.shift)"
+          <div :id="rowsId">
+            <div
+              v-for="row in rows"
+              :key="row.key"
+              class="et-event"
+              :class="{ 'is-done': row.done }"
             >
-              {{ w('confirmHours') }} <Glyph name="check" :size="17" />
-            </button>
+              <time>{{ row.time || '—' }}</time><i class="et-dot"></i>
+              <button v-if="row.shift" class="et-event-action" @click="act('shift', row.shift)">
+                <span class="et-token"><Glyph :name="row.icon" :size="20" /></span>
+                <span class="et-event-body"
+                  ><b
+                    >{{ w(row.label)
+                    }}<template v-if="row.shift.jobName"> · {{ row.shift.jobName }}</template></b
+                  >
+                  <small
+                    >{{ row.shift.startTime }} – {{ row.shift.endTime }} ·
+                    {{ row.confirmed ? w('verifiedShift') : w('awaitHours') }}</small
+                  >
+                </span>
+                <Glyph :name="row.confirmed ? 'check' : 'right'" :size="18" />
+              </button>
+              <button v-else class="et-event-action" @click="act('item', row.item)">
+                <span class="et-token"><Glyph :name="row.icon" :size="20" /></span>
+                <span class="et-event-body"
+                  ><b>{{ title(row.item) }}</b
+                  ><small v-if="!row.done">{{
+                    w(row.item.kind === 'EXPENSE' ? 'due' : 'pending')
+                  }}</small></span
+                >
+                <strong :class="{ 'et-out': row.item.kind === 'EXPENSE' }">{{
+                  formatItem(row.item)
+                }}</strong>
+              </button>
+              <button
+                v-if="row.shift && row.done && !row.confirmed"
+                class="et-confirm et-secondary"
+                @click="act('confirm', row.shift)"
+              >
+                {{ w('confirmHours') }} <Glyph name="check" :size="17" />
+              </button>
+            </div>
           </div>
+
           <button v-if="m.journal || m.featured" class="et-memory" @click="act('diary')">
             <span v-if="m.featured && !m.hidden" class="et-photo"
               ><img :src="m.featured.thumbnailUrl" alt=""
@@ -384,7 +427,7 @@ const span = computed(() =>
             <span><Glyph name="clock" />{{ w('nextShift') }}</span
             ><b>{{ dateText(m.upcoming.workDate) }} · {{ m.upcoming.startTime }}</b>
           </button>
-        </section>
+        </HomeDisclosure>
         <template v-else>
           <section class="et-section">
             <div class="et-section-head">
@@ -429,15 +472,40 @@ const span = computed(() =>
             </div>
           </section>
         </template>
-        <GoalLine
+        <TodayCards
           v-if="view === 'dashboard'"
-          :goal="m.goal"
+          :layout="layout"
+          :model="m"
           :money="money"
-          :hidden="m.hidden"
-          @open="act('goals')"
-        />
+          :preview="preview"
+          @action="act"
+        >
+          <button
+            v-if="layout.expanded('timeline') && m.events.length > 3"
+            class="et-link expand-events"
+            type="button"
+            :aria-expanded="allEvents"
+            :aria-controls="rowsId"
+            @click="allEvents = !allEvents"
+          >
+            {{ allEvents ? t('home.less') : t('home.all', { count: m.events.length }) }}
+            <Glyph
+              name="right"
+              :size="16"
+              :style="{ transform: allEvents ? 'rotate(-90deg)' : 'rotate(90deg)' }"
+            />
+          </button>
+        </TodayCards>
         <slot />
       </section>
     </div>
   </div>
 </template>
+<style scoped>
+.expand-events {
+  min-width: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+</style>

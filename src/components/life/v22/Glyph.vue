@@ -2,6 +2,10 @@
 import { computed } from 'vue'
 const props = defineProps({ name: String, size: { type: Number, default: 23 } })
 const shapes = {
+  fuel: 'M3 21h12M5 21V4a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v17M5 10h9M14 13h1a2 2 0 0 1 2 2v2a2 2 0 0 0 4 0V9l-4-5M18 5v4h3',
+  tools: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 17h6m-3-3v6',
+  tasks: 'M9 4h12M9 12h12M9 20h12M2 4l1.5 1.5L6 2M2 12l1.5 1.5L6 10M2 20l1.5 1.5L6 18',
+  editHome: 'M3 7h4m4 0h10M3 17h10m4 0h4M9 4v6M15 14v6',
   dashboard: 'M3 11 12 3l9 8M5.5 10v10.5h5v-6h3v6h5V10',
   finances:
     'M4 7V5.5C4 4.7 4.6 4 5.6 4H18v3M4 7h15a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6.5M21 11h-4a2.5 2.5 0 0 0 0 5h4M17 13.5h.1',

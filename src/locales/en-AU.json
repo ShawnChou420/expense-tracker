@@ -1,4 +1,20 @@
 {
+  "home": {
+    "edit": "Edit home",
+    "device": "Applies only to this device",
+    "temporary": "Couldn’t save on this device. Changes will last until you leave the app.",
+    "empty": "Nothing recorded today",
+    "records": "{count} entries",
+    "all": "Show all {count} entries",
+    "less": "Show less",
+    "setGoal": "Set a savings goal",
+    "tasks": "Tasks & mood",
+    "unfinished": "{count} left to do",
+    "tools": "More tools",
+    "work": "Work & pay",
+    "life": "Life & transport",
+    "money": "Money & visa"
+  },
   "common": {
     "appName": "Working Holiday Life",
     "save": "Save",
@@ -812,6 +828,13 @@
     "logExpense": "Log as an expense"
   },
   "fuel": {
+    "current": "Current fuel prices",
+    "device": "Uses this device’s fuel and location preferences. NSW prices only.",
+    "setup": "Enter a postcode to check prices",
+    "unsupported": "NSW only. Try a different postcode.",
+    "lowest": "From {price} ¢/L",
+    "old": "Last known prices",
+    "noResults": "No prices found",
     "title": "Nearby fuel prices",
     "subtitle": "Choose a fuel type and location to find cheaper stations.",
     "fuelType": "Fuel type",

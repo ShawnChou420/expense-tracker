@@ -1,20 +1,31 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import HomeDisclosure from './HomeDisclosure.vue'
+import { ref, onMounted, computed, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { todayRepository } from '../../../repositories/todayRepository.js'
 import { amountsHidden } from '../../../services/amountPrivacy.js'
 import { MOODS } from '../../../domain/today.js'
 import { useWords } from './words.js'
 import Glyph from './Glyph.vue'
-const props = defineProps({ date: String, mood: String })
-const emit = defineEmits(['open', 'changed'])
+const props = defineProps({
+  date: String,
+  mood: String,
+  preview: Boolean,
+  home: Boolean,
+  expanded: Boolean,
+})
+const emit = defineEmits(['open', 'changed', 'toggle'])
 const { t } = useI18n(),
   w = useWords()
-const tasks = ref([]),
+const tasks = ref(props.preview ? [{ id: 1 }, { id: 2 }] : []),
+  ready = ref(props.preview),
+  adding = ref(false),
+  draft = ref(''),
+  input = ref(null),
   busy = ref(false),
   error = ref(false)
 async function run(fn) {
-  if (busy.value) return
+  if (busy.value || props.preview) return
   busy.value = true
   error.value = false
   try {
@@ -28,6 +39,7 @@ async function run(fn) {
 function load() {
   return run(async () => {
     tasks.value = await todayRepository.tasksFor(props.date)
+    ready.value = true
   })
 }
 function toggle(task) {
@@ -43,25 +55,79 @@ function select(mood) {
     emit('changed')
   })
 }
-onMounted(load)
+const summary = computed(() =>
+  error.value
+    ? w('loadFailed')
+    : ready.value
+      ? t('home.unfinished', { count: tasks.value.filter((row) => !row.completed).length })
+      : w('loading'),
+)
+async function startAdd() {
+  if (!props.home) return emit('open')
+  if (!props.expanded) emit('toggle')
+  adding.value = true
+  await nextTick()
+  input.value?.focus()
+}
+async function add() {
+  const title = draft.value.trim()
+  if (!title || !ready.value) return
+  await run(async () => {
+    const row = await todayRepository.createTask({
+      title,
+      taskDate: props.date,
+      repeatType: 'NONE',
+    })
+    tasks.value.push(row)
+    draft.value = ''
+  })
+  await nextTick()
+  input.value?.focus()
+}
+onMounted(() => {
+  if (!props.preview) load()
+})
 </script>
 <template>
-  <section class="et-section">
-    <div class="et-section-head">
-      <h2>
-        {{ w('task') }}
-        <small v-if="tasks.length"
-          >{{ tasks.filter((row) => row.completed).length }} / {{ tasks.length }}</small
-        >
-      </h2>
-      <button @click="emit('open')"><Glyph name="add" :size="17" />{{ w('add') }}</button>
-    </div>
+  <HomeDisclosure
+    :fixed="!home"
+    :expanded="expanded"
+    :title="home ? t('home.tasks') : w('task')"
+    icon="tasks"
+    @toggle="emit('toggle')"
+  >
+    <template #summary>{{ summary }}</template>
+    <template #action>
+      <button type="button" class="et-link" :aria-label="t('today.addTask')" @click="startAdd">
+        <Glyph name="add" :size="17" />{{ w('add') }}
+      </button>
+    </template>
+    <small v-if="ready && tasks.length">{{
+      t('today.doneOfTotal', {
+        done: tasks.filter((row) => row.completed).length,
+        total: tasks.length,
+      })
+    }}</small>
+    <form v-if="adding" @submit.prevent="add">
+      <input
+        ref="input"
+        v-model="draft"
+        maxlength="80"
+        :disabled="busy && ready"
+        enterkeyhint="done"
+        :placeholder="t('dayLife.addTaskPlaceholder')"
+        :aria-label="t('dayLife.addTaskPlaceholder')"
+      />
+      <button type="submit" class="et-primary" :disabled="busy || !ready || !draft.trim()">
+        {{ w('add') }}
+      </button>
+    </form>
     <p v-if="error" role="alert" class="et-error">
       {{ w('loadFailed') }} <button class="et-link" @click="load">{{ w('retry') }}</button>
     </p>
-    <p v-else-if="!tasks.length" class="et-note">{{ t('dayLife.noTasks') }}</p>
+    <p v-else-if="ready && !tasks.length" class="et-note">{{ t('dayLife.noTasks') }}</p>
     <button
-      v-for="task in tasks.slice(0, 4)"
+      v-for="task in home ? tasks : tasks.slice(0, 4)"
       :key="task.id"
       role="checkbox"
       :aria-checked="task.completed"
@@ -75,7 +141,7 @@ onMounted(load)
         }}</span
       >
     </button>
-    <button v-if="tasks.length > 4" class="et-link" @click="emit('open')">
+    <button v-if="!home && tasks.length > 4" class="et-link" @click="emit('open')">
       {{ w('details') }}
     </button>
     <h3>{{ t('today.mood') }}</h3>
@@ -114,9 +180,25 @@ onMounted(load)
       </button>
     </div>
     <small v-if="mood">{{ t('today.moods.' + mood) }}</small>
-  </section>
+  </HomeDisclosure>
 </template>
 <style scoped>
+form {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0;
+}
+form input {
+  flex: 1;
+  min-height: 44px;
+  border: 1px solid var(--et-line);
+  border-radius: var(--et-button);
+  padding-inline: 10px;
+  background: var(--et-bg);
+}
+form button {
+  flex: none;
+}
 h3 {
   margin-top: 15px !important;
 }

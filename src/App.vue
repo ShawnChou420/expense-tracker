@@ -322,6 +322,7 @@ function openPayslipFromSetup() {
 }
 
 const legal = ref('')
+const reportSection = ref('')
 async function navigate(target, payload, date = today.value){
   if(target==='add'){hub.value?.action('add');return}
   if(target==='privacy'||target==='terms')legal.value=target
@@ -365,6 +366,7 @@ async function navigate(target, payload, date = today.value){
       loadSelectedDate()
       payrollView.value='schedule'
     }
+    if(target==='stats')reportSection.value=typeof payload==='string'?payload:''
     activeTab.value=target
   }
 }
@@ -550,6 +552,7 @@ function resetViews(){
   pendingSync.value=false
   ledgerFailed.value=false
   memberSettings.value=null
+  reportSection.value=''
   accountNickname.value=''
   sessionKey.value++
 }
@@ -1623,8 +1626,8 @@ async function saveHistoryRecords(newRecords) {
 
 function viewVisaProgress() {
   historyWizardOpen.value = false
+  reportSection.value = 'visa-progress'
   activeTab.value = 'stats'
-  nextTick(() => document.querySelector('.visa-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' }))
 }
 
 // --- 請假（單日或批次） ---
@@ -1865,7 +1868,7 @@ const markDesignatedWorkDate = ({ date, marked }) => {
     <div v-if="['trips','expenses','shopping','ledger','stats','payroll'].includes(activeTab)" class="et-subhead">
       <button @click="navigate(tabbarActive)"><van-icon name="arrow-left" /> {{w(tabbarActive)}}</button>
     </div>
-    <LifeHub ref="hub" :key="userSeq" :view="activeTab" :source="lifeSource" :rates="{ppeAllowance, withholdingTaxRate}"
+    <LifeHub :has-visa="visaJourney?.goal !== 'NONE'" :has-payslip="Boolean(workSetup.latestPayslip.value)" ref="hub" :key="userSeq" :view="activeTab" :source="lifeSource" :rates="{ppeAllowance, withholdingTaxRate}"
       :base-rate="baseRate" :setup="setupState" :currency="dashboardCurrency" :settings="memberSettings" :nickname="accountNickname"
       :pending-sync="pendingSync" :ledger-failed="ledgerFailed" :ready="ledger.loaded.value"
       :build-shift="buildWorkRecordFromInputs" :replace-records="replaceRecords" :planned-shift="plannedShiftFor"
@@ -1892,7 +1895,7 @@ const markDesignatedWorkDate = ({ date, marked }) => {
       :submit="saveHistoryRecords"
       @view-progress="viewVisaProgress"
     />
-    <DashboardPage v-if="activeTab === 'stats'"
+    <DashboardPage v-if="activeTab === 'stats'" :focus-module="reportSection"
       :work-records="records"
       :active="true"
       :payroll-rates="{ ppeAllowance, withholdingTaxRate }"

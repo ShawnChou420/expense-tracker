@@ -1,4 +1,20 @@
 {
+  "home": {
+    "edit": "ホームを編集",
+    "device": "この端末にのみ適用されます",
+    "temporary": "端末に保存できません。アプリを閉じるまで変更は有効です。",
+    "empty": "今日の記録はまだありません",
+    "records": "全{count}件",
+    "all": "全{count}件を見る",
+    "less": "折りたたむ",
+    "setGoal": "貯金目標を設定",
+    "tasks": "タスクと気分",
+    "unfinished": "残り{count}件",
+    "tools": "その他のツール",
+    "work": "仕事と給与",
+    "life": "暮らしと交通",
+    "money": "お金とビザ"
+  },
   "common": {
     "appName": "ワーホリ生活管理",
     "save": "保存",
@@ -812,6 +828,13 @@
     "logExpense": "支出として記録"
   },
   "fuel": {
+    "current": "現在の燃料価格",
+    "device": "この端末の油種と位置設定を使用します。NSW州のみ対応。",
+    "setup": "郵便番号で燃料価格を検索",
+    "unsupported": "NSW州のみ対応。別の郵便番号をお試しください。",
+    "lowest": "最安 {price} ¢/L",
+    "old": "前回の価格",
+    "noResults": "価格なし",
     "title": "近くのガソリン価格",
     "subtitle": "燃料の種類と場所を選んで安いスタンドを探しましょう。",
     "fuelType": "燃料の種類",

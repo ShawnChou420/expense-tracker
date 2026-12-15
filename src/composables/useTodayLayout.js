@@ -3,11 +3,18 @@ import { normalizeTodayLayout, OPTIONAL_CARDS } from '../domain/todayLayout.js'
 import { browserStorage, createJsonStore } from '../services/safeStorage.js'
 
 let localStore
+const deviceStore = () => (localStore ??= createJsonStore(browserStorage()))
+const keyFor = (userSeq) => 'et.today.v1.' + (userSeq || 'guest')
+
+// A normal sign-out retains preferences. An explicit deletion removes the selected owner's copy.
+export function forgetTodayLayout(userSeq, store = deviceStore()) {
+  store.remove(keyFor(userSeq))
+}
 
 // LifeHub mounts after session restoration, keyed by owner. Never read member data in a preview.
 export function useTodayLayout(userSeq, store, preview = false) {
-  if (!preview && !store) store = localStore ??= createJsonStore(browserStorage())
-  const key = 'et.today.v1.' + (userSeq || 'guest')
+  if (!preview && !store) store = deviceStore()
+  const key = keyFor(userSeq)
   const layout = ref(normalizeTodayLayout(preview ? null : store.read(key)))
   const optional = (rows) => rows.filter((card) => OPTIONAL_CARDS.includes(card.id))
   const cards = computed(() => optional(layout.value).filter((card) => card.visible))

@@ -12,6 +12,7 @@ import LifeHub from './components/life/v22/LifeHub.vue'
 import BottomNav from './components/life/v22/BottomNav.vue'
 import { useWords } from './components/life/v22/words.js'
 import { clearGuestData } from './services/guestData.js'
+import { forgetTodayLayout } from './composables/useTodayLayout.js'
 import { loadPreferences, timeZone, today, now } from './services/lifePreferences.js'
 import { confirmedWork, intervalFor, overlaps } from './domain/shiftClock.js'
 const AdminPage = defineAsyncComponent(() => import('./components/AdminPage.vue'))
@@ -279,6 +280,10 @@ const historyWizardOpen = ref(false)
 const batchLeaveOpen = ref(false)
 const authPanelOpen = ref(false)
 const accountSheetOpen = ref(false)
+const guideGoogleLink = ref(false)
+watch(accountSheetOpen, (open) => {
+  if (!open) guideGoogleLink.value = false
+})
 const accountNickname = ref('')
 const payslipImportOpen = ref(false)
 const payslipDeposits = ref(null)
@@ -535,6 +540,7 @@ function resetLocalDraft() {
 }
 async function clearGuestLocalData(){
   if(authToken.value)return
+  forgetTodayLayout(0)
   resetLocalDraft()
   await enterGuest()
   showToast(t('life.guest.cleared'))
@@ -576,7 +582,7 @@ async function enterGuest(){
     bootFailed.value=false
   }finally{switchingAccount=false}
 }
-async function handleSignedIn(){
+async function handleSignedIn({ linkGoogle = false } = {}){
   const token=authToken.value
   if(!token)return
   const endPhase=startPerfPhase('登入後載入資料')
@@ -610,6 +616,12 @@ async function handleSignedIn(){
     signup.handoff.value=null
     appReady.value=true
     if(handoff)returnToHandoff(handoff)
+    if (linkGoogle) {
+      await nextTick()
+      if (token !== authToken.value) return
+      guideGoogleLink.value = true
+      openAccount()
+    }
     accountRepository.get().then((account)=>{
       if(token===authToken.value)accountNickname.value=account.nickname||''
     }).catch(()=>{})
@@ -638,6 +650,7 @@ async function handleSignOut() {
 }
 
 function handleAccountDeleted() {
+  if (userSeq.value) forgetTodayLayout(userSeq.value)
   clearSession()
   showToast(t('app.accountDeleted'))
 }
@@ -1968,6 +1981,7 @@ const markDesignatedWorkDate = ({ date, marked }) => {
     <AccountPage
       v-if="authToken && accountSheetOpen"
       v-model:show="accountSheetOpen"
+      :focus-google="guideGoogleLink"
       @sign-out="handleSignOut"
       @account-deleted="handleAccountDeleted"
       @open-privacy="legal = 'privacy'"

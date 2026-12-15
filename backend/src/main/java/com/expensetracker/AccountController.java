@@ -28,13 +28,21 @@ public class AccountController {
         this.auth = auth;
     }
 
-    record AccountResponse(String email, String nickname, Instant createdAt) {}
+    record AccountResponse(String email, String nickname, Instant createdAt, boolean hasPassword, boolean googleLinked) {
+        @Override public String toString() { return "AccountResponse[redacted]"; }
+    }
     record ProfileRequest(String nickname) {}
-    record PasswordChangeRequest(String currentPassword, String newPassword) {}
-    record DeleteAccountRequest(String password) {}
+    record PasswordChangeRequest(String currentPassword, String newPassword) {
+        @Override public String toString() { return "PasswordChangeRequest[redacted]"; }
+    }
+    record DeleteAccountRequest(String password, String googleIdToken) {
+        DeleteAccountRequest(String password) { this(password, null); }
+        @Override public String toString() { return "DeleteAccountRequest[redacted]"; }
+    }
 
     @ExceptionHandler(ResponseStatusException.class)
     ResponseEntity<Map<String, String>> safeError(ResponseStatusException exception) {
+        if (exception instanceof GoogleAuthError error) return ResponseEntity.status(error.getStatusCode()).body(error.body());
         return ResponseEntity.status(exception.getStatusCode())
             .body(Map.of("detail", exception.getReason() == null ? "請檢查輸入資料" : exception.getReason()));
     }
@@ -42,7 +50,7 @@ public class AccountController {
     @GetMapping
     AccountResponse get(Authentication authentication) {
         var info = auth.accountFor(owner(authentication));
-        return new AccountResponse(info.email(), info.nickname(), info.createdAt());
+        return new AccountResponse(info.email(), info.nickname(), info.createdAt(), info.hasPassword(), info.googleLinked());
     }
 
     @PutMapping("/profile")
@@ -66,10 +74,21 @@ public class AccountController {
             request.currentPassword(), request.newPassword());
     }
 
-    /** 刪除帳號（Google Play 要求）；需再次輸入密碼。用 POST 避免 DELETE 帶 body 被代理丟棄。 */
+    /** A linked password account still has to provide its password. */
     @PostMapping("/delete")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void deleteAccount(Authentication authentication, @RequestBody DeleteAccountRequest request) {
+    void deleteAccount(Authentication authentication, @RequestHeader("Authorization") String header,
+                       @RequestBody DeleteAccountRequest request) {
+        long owner = owner(authentication);
+        if (auth.accountFor(owner).hasPassword()) {
+            deleteAccount(authentication, request);
+        } else {
+            // The final transaction also checks that the account still has no password.
+            auth.deleteGoogleAccount(owner, header.substring(7), request == null ? null : request.googleIdToken());
+        }
+    }
+
+    void deleteAccount(Authentication authentication, DeleteAccountRequest request) {
         if (request == null || request.password() == null || request.password().isEmpty()
             || request.password().length() > 128)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "請輸入密碼");

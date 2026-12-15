@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { effectScope, ref } from 'vue'
 import { createJsonStore } from '../src/services/safeStorage.js'
-import { useTodayLayout } from '../src/composables/useTodayLayout.js'
+import { forgetTodayLayout, useTodayLayout } from '../src/composables/useTodayLayout.js'
 import { useFuelPrices } from '../src/composables/useFuelPrices.js'
 import { fuelFigures } from '../src/domain/fuel.js'
 
@@ -38,6 +38,17 @@ describe('today editor', () => {
     expect(again.expanded('fuel')).toBe(false)
     expect(again.cards.value.map((c) => c.id)).toEqual(['fuel', 'savings', 'tasks'])
   })
+  it('forgets only the deleted owner, including the in-memory copy', () => {
+    const store = createJsonStore(null)
+    for (const owner of [0, 21, 22]) useTodayLayout(owner, store).toggle('fuel')
+    forgetTodayLayout(21, store)
+    expect(useTodayLayout(21, store).expanded('fuel')).toBe(false)
+    expect(useTodayLayout(22, store).expanded('fuel')).toBe(true)
+    expect(useTodayLayout(0, store).expanded('fuel')).toBe(true)
+    forgetTodayLayout(0, store)
+    expect(useTodayLayout(0, store).expanded('fuel')).toBe(false)
+  })
+
   it('never reads or writes in preview and keeps fixed tools accessible after hiding everything', () => {
     const store = { read: vi.fn(), write: vi.fn(() => true) }
     const demo = useTodayLayout(0, store, true)

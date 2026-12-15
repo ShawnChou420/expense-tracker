@@ -21,6 +21,8 @@ server:
     session:
       tracking-modes: cookie
 app:
+  google:
+    client-id: ${GOOGLE_CLIENT_ID:}
   # P0 效能排查：回傳 Server-Timing 標頭（預設關閉，量測期間暫時設 SERVER_TIMING_ENABLED=true）
   server-timing:
     enabled: ${SERVER_TIMING_ENABLED:false}

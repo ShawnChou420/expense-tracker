@@ -24,6 +24,22 @@ describe('會員資料 repository', () => {
     expect(auth.request).not.toHaveBeenCalled()
   })
 
+  it('純 Google 刪帳只傳本次憑證，密碼帳號仍只傳密碼', async () => {
+    await expect(accountRepository.deleteAccount('', 'fresh')).rejects.toThrow('請先登入')
+    expect(auth.request).not.toHaveBeenCalled()
+    auth.token.value = 'test-token'
+    await accountRepository.deleteAccount('', 'fresh')
+    expect(auth.request).toHaveBeenLastCalledWith('/account/delete', {
+      method: 'POST',
+      body: { googleIdToken: 'fresh' },
+    })
+    await accountRepository.deleteAccount('password', 'ignored')
+    expect(auth.request).toHaveBeenLastCalledWith('/account/delete', {
+      method: 'POST',
+      body: { password: 'password' },
+    })
+  })
+
   it('請求不帶 user ID，顯示名稱先去除空白', async () => {
     auth.token.value = 'test-token'
     auth.request.mockResolvedValue({})

@@ -147,7 +147,7 @@ onMounted(() => {
             <span class="fuel-card__station">
               <strong>{{ station.name }}</strong>
               <small>
-                <template v-if="station.distanceKm !== null"
+                <template v-if="Number.isFinite(station.distanceKm) && station.distanceKm >= 0"
                   >{{ station.distanceKm }} km ·
                 </template>
                 {{ station.address }}

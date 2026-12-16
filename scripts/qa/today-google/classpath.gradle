@@ -1,0 +1,9 @@
+// For loopback QA only. Write the actual Gradle classpath to the caller's private temp file.
+allprojects {
+    tasks.register('localQaClasspath') {
+        dependsOn 'classes'
+        doLast {
+            file(project.property('qaOutput')).text = sourceSets.main.runtimeClasspath.asPath
+        }
+    }
+}

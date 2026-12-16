@@ -1,4 +1,20 @@
 {
+  "home": {
+    "edit": "Edit home",
+    "device": "Applies only to this device",
+    "temporary": "Couldn’t save on this device. Changes will last until you leave the app.",
+    "empty": "Nothing recorded today",
+    "records": "{count} entries",
+    "all": "Show all {count} entries",
+    "less": "Show less",
+    "setGoal": "Set a savings goal",
+    "tasks": "Tasks & mood",
+    "unfinished": "{count} left to do",
+    "tools": "More tools",
+    "work": "Work & pay",
+    "life": "Life & transport",
+    "money": "Money & visa"
+  },
   "common": {
     "appName": "Working Holiday Life",
     "save": "Save",
@@ -812,6 +828,13 @@
     "logExpense": "Log as an expense"
   },
   "fuel": {
+    "current": "Current fuel prices",
+    "device": "Uses this device’s fuel and location preferences. NSW prices only.",
+    "setup": "Enter a postcode to check prices",
+    "unsupported": "NSW only. Try a different postcode.",
+    "lowest": "From {price} ¢/L",
+    "old": "Last known prices",
+    "noResults": "No prices found",
     "title": "Nearby fuel prices",
     "subtitle": "Choose a fuel type and location to find cheaper stations.",
     "fuelType": "Fuel type",
@@ -866,6 +889,16 @@
     "feedbackDescription": "Found a problem or have an idea? Tell us"
   },
   "account": {
+    "linkGoogle": "Link a Google Account",
+    "googleLinkHint": "Choose your own Google Account. You can then sign in either way and keep your existing records.",
+    "googleLinked": "Google Account linked",
+    "googleOnly": "You sign in with Google. This account has no password to change. Email changes are currently unavailable.",
+    "differentEmail": "The email addresses differ",
+    "confirmDifferentEmail": "You selected {google}. Linking lets you sign in to this account with it. Your email {email} and its verification status will stay the same.",
+    "confirmLink": "Link account",
+    "googleDelete": "Choose the linked Google Account again to verify your identity. You’ll then be asked to confirm permanent deletion.",
+    "googleRecovery": "Sign in on the web and verify your identity in Account. If Google is unavailable there, contact the service administrator for recovery or deletion. Never share passwords or codes.",
+    "openWeb": "Open web app",
     "login": "Sign in",
     "signUp": "Sign up",
     "logout": "Sign out",
@@ -1349,6 +1382,20 @@
     "holidayLoading": "Public holiday loading"
   },
   "errors": {
+    "googleDisabled": "Google sign-in is disabled.",
+    "googleInvalid": "Google verification failed. Please try again.",
+    "googleReconfirm": "Please verify your identity with Google again.",
+    "googleUnverified": "Your Google Account email has not been verified.",
+    "googleLoginRequired": "An account already uses this email. Sign in with your password first, then link Google in Account settings.",
+    "googleMismatch": "This email is linked to a different Google Account.",
+    "googleAlreadyLinked": "This Google Account is already linked to another account.",
+    "googleAlreadyHere": "A Google Account is already linked.",
+    "googleDifferentEmail": "Check the Google email. It differs from this account’s email.",
+    "googlePassword": "This account uses Google sign-in and has no password to change.",
+    "googleEmail": "You can’t change the email of a Google-only account yet.",
+    "manualReview": "Contact support to verify this email manually.",
+    "accountChanged": "Your account status changed. Please sign in again.",
+    "accountUnavailable": "This account is unavailable.",
     "invalidEmail": "Enter a valid email address",
     "passwordRule": "Passwords need at least 8 characters, with upper- and lower-case letters, a number and a symbol",
     "passwordTooLong": "Passwords can be at most {max} characters",
@@ -1411,6 +1458,11 @@
     "symbol": "A symbol"
   },
   "auth": {
+    "googleNotice": "Your first Google sign-in may create an account.",
+    "or": "or",
+    "googleUnavailable": "Google sign-in couldn’t load.",
+    "usePassword": "Sign in with a password",
+    "googleSignedIn": "Signed in with Google",
     "titleLogin": "Log in",
     "titleRegister": "Create account",
     "titleForgot": "Reset password",
@@ -2281,12 +2333,14 @@
     "title": "Privacy",
     "updated": "Last updated {date} · closed beta",
     "saved": {
+      "fuel": "Home layouts are saved on this device per account. Fuel type and postcode are shared device preferences. Searches send a postcode or, with your permission, rounded coordinates to the server. GPS coordinates aren’t saved in preferences.",
+      "google": "Showing the sign-in or link button connects your browser to Google. If you choose Google, we check your email and account ID, store the ID and may use your name as your display name. We don’t keep Google ID tokens or profile photos.",
       "title": "What we store",
-      "email": "Your email and an encrypted password (the server never stores your password in plain text).",
+      "email": "We store your account email. If you use a password, we store only a hash of it.",
       "ownData": "The roster, pay setup, pay deposits, expenses, ride fares, shopping lists, leave blackouts and savings goals you enter.",
       "payslip": "When you import a payslip, only the figures you confirm (dates, amounts, rates) are saved. The PDF and its password are read on your device and never uploaded.",
       "guest": "When you’re not logged in (guest mode), your roster, income and spending, ride fares, pay setup, estimates, savings goal, journey, shopping list, blackouts and visa settings are saved only in this device’s browser and never sent to the server. Clearing browser data or switching devices removes them.",
-      "guestMemory": "A guest’s to-dos and mood notes for today last only while the app is open and disappear on refresh."
+      "guestMemory": "Guest tasks, journals and moods stay on your device. A refresh may erase them if browser storage is unavailable."
     },
     "where": {
       "title": "Where it’s stored and who can see it",
@@ -2304,7 +2358,7 @@
     },
     "delete": {
       "title": "Deleting your data",
-      "account": "Open “Account”, choose “Delete account” at the bottom and enter your password. Your account and all data are deleted immediately and permanently.",
+      "account": "Choose Delete account under Account & security. Enter your password or, for Google-only accounts, verify again on the web with the linked Google Account. Permanent deletion cannot be undone.",
       "backup": "Backups the developer exported manually may still hold data from before deletion; backups are rotated and deleted regularly.",
       "guest": "Guest data can be removed with “Clear guest data on this device” on the home screen. After you log in and import it, the guest copy on this device is cleared too."
     },

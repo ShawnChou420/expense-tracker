@@ -40,8 +40,9 @@ export function passwordChangeError({
   return ''
 }
 
-/** 刪除帳號前的檢查：必須再次輸入密碼。 */
-export function deleteAccountError(password = '') {
+/** 依帳號的驗證方式檢查本次刪除操作。雙重登入方式仍須輸入密碼。 */
+export function deleteAccountError(password = '', { hasPassword = true, googleIdToken = '' } = {}) {
+  if (!hasPassword) return googleIdToken.trim() ? '' : '請重新使用 Google 確認身分'
   return password ? '' : '請輸入密碼以確認刪除'
 }
 

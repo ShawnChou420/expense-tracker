@@ -1651,6 +1651,64 @@ body {
     font-size: 13px;
   }
 }
+/* On phones keep the fuel summary close to the three most useful rows.
+   Only trim white space. A longer label may always wrap to another line. */
+@media (max-width: 767px) {
+  .is-dashboard .et-top {
+    margin-bottom: 6px;
+  }
+  .is-dashboard .et-overview {
+    padding-bottom: 10px;
+  }
+  .is-dashboard .et-balance {
+    margin-bottom: 6px;
+  }
+  .is-dashboard .et-pair {
+    padding-top: 6px;
+  }
+  .is-dashboard .et-forecast:not(.van-button) {
+    margin-top: 0;
+  }
+  .is-dashboard .et-timeline.today-card {
+    padding-block: 5px;
+  }
+  .is-dashboard .et-timeline .card-panel {
+    margin-top: 0;
+  }
+  .is-dashboard .et-event-action:not(.van-button) {
+    padding-block: 5px;
+    min-height: 48px;
+  }
+  .is-dashboard .et-event-body {
+    gap: 1px;
+  }
+  .is-dashboard .et-scene:not(.et-mini) {
+    max-height: clamp(88px, 11.5vh, 145px);
+  }
+  .is-dashboard .et-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 10px;
+  }
+  .is-dashboard .et-heading .et-pin {
+    margin-bottom: 0;
+  }
+  .is-dashboard .et-top {
+    min-height: 48px;
+  }
+  .is-dashboard .et-board-columns {
+    gap: min(12px, var(--et-gap));
+  }
+}
+.is-dashboard .et-timeline .card-copy {
+  flex: 0 1 auto;
+}
+.is-dashboard .et-basis:not(.van-button),
+.is-dashboard .et-pin:not(.van-button),
+.is-dashboard .et-day:not(.van-button) {
+  min-height: 44px !important;
+}
 @media (hover: hover) {
   .et-nav button:hover,
   .et-row:hover,

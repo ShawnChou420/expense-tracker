@@ -29,8 +29,9 @@ export const fuelRepository = {
   savePrefs(/** @type {unknown} */ prefs) {
     try {
       localStorage.setItem(PREFS_KEY, JSON.stringify(prefs))
+      return true
     } catch {
-      // 無法儲存時只影響下次開啟要重新設定
+      return false
     }
   },
 }

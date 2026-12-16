@@ -5,6 +5,8 @@ import jakarta.mail.internet.InternetAddress;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
 import java.util.Map;
+import java.util.function.Function;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -28,8 +31,13 @@ public class AuthController {
     private final EmailRateLimit rate;
 
     private final ThemeService themes;
+    private final GoogleIdTokenService google;
+    private final GoogleAuthRateLimit googleRate;
 
-    AuthController(AuthService auth, EmailCodeService codes, MailService mail, EmailVerificationService links, EmailRateLimit rate, ThemeService themes) {
+    AuthController(AuthService auth, EmailCodeService codes, MailService mail, EmailVerificationService links,
+                   EmailRateLimit rate, ThemeService themes, GoogleIdTokenService google, GoogleAuthRateLimit googleRate) {
+        this.google = google;
+        this.googleRate = googleRate;
         this.themes = themes;
         this.auth = auth;
         this.codes = codes;
@@ -48,18 +56,24 @@ public class AuthController {
         @Override public String toString() { return "CodeRequest[redacted]"; }
     }
     record TokenResponse(String token, Instant expiresAt, String email, java.util.List<String> roles,
-                         long userSeq, boolean emailVerified, boolean emailVerificationAvailable) {
+                         long userSeq, boolean emailVerified, boolean emailVerificationAvailable,
+                         boolean hasPassword, boolean googleLinked, boolean newAccount) {
         @Override public String toString() { return "TokenResponse[redacted]"; }
     }
 
     private TokenResponse response(AuthService.IssuedToken result) {
+        return response(result, false);
+    }
+
+    private TokenResponse response(AuthService.IssuedToken result, boolean newAccount) {
         var member = auth.sessionProfile(result.userSeq());
         return new TokenResponse(result.token(), result.expiresAt(), member.email(), member.roles(),
-            member.userSeq(), member.verified(), mail.linksEnabled());
+            member.userSeq(), member.verified(), mail.linksEnabled(), member.hasPassword(), member.googleLinked(), newAccount);
     }
 
     @ExceptionHandler(ResponseStatusException.class)
     ResponseEntity<Map<String, String>> safeAuthError(ResponseStatusException exception) {
+        if (exception instanceof GoogleAuthError error) return ResponseEntity.status(error.getStatusCode()).body(error.body());
         return ResponseEntity.status(exception.getStatusCode())
             .body(Map.of("detail", exception.getReason() == null ? "請檢查輸入資料" : exception.getReason()));
     }
@@ -116,7 +130,54 @@ public class AuthController {
     Map<String, Object> config() {
         return Map.of("emailVerification", mail.registrationCodeRequired(),
             "emailVerificationAvailable", mail.linksEnabled(), "passwordResetAvailable", mail.enabled(),
-            "themes", themes.catalog(false));
+            "themes", themes.catalog(false), "googleClientId", google.clientId());
+    }
+
+    record GoogleRequest(String idToken, String locale, Boolean confirmDifferentEmail) {
+        @Override public String toString() { return "GoogleRequest[redacted]"; }
+    }
+
+    @PostMapping("/google")
+    TokenResponse google(@RequestBody GoogleRequest request, HttpServletRequest source) {
+        return withGoogle(request, source, null, identity -> {
+            var result = auth.googleSignIn(identity);
+            return response(result.token(), result.newAccount());
+        });
+    }
+
+    @PostMapping("/google/link")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void linkGoogle(Authentication authentication, @RequestBody GoogleRequest request, HttpServletRequest source) {
+        Long owner = (Long) authentication.getPrincipal();
+        withGoogle(request, source, owner, identity -> {
+            auth.linkGoogle(owner, identity, Boolean.TRUE.equals(request.confirmDifferentEmail()));
+            return null;
+        });
+    }
+
+    private <T> T withGoogle(GoogleRequest request, HttpServletRequest source, Long owner,
+                             Function<GoogleIdentity, T> operation) {
+        if (!google.enabled()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Google 登入尚未啟用");
+        try {
+            googleRate.check(source.getRemoteAddr());
+            GoogleIdentity identity = google.verify(request.idToken());
+            // The controller is intentionally not transactional. The first service call must
+            // roll back completely before we re-read a concurrent winner in a NEW transaction.
+            try {
+                return operation.apply(identity);
+            } catch (DuplicateKeyException conflict) {
+                try {
+                    return operation.apply(identity);
+                } catch (DuplicateKeyException repeated) {
+                    throw new GoogleAuthError(HttpStatus.CONFLICT, "GOOGLE_ALREADY_LINKED",
+                        "這個 Google 帳號已綁定另一個帳號");
+                }
+            }
+        } catch (ResponseStatusException failure) {
+            String code = failure instanceof GoogleAuthError error ? error.code() : "INVALID_TOKEN";
+            if (!"GOOGLE_EMAIL_CONFIRMATION_REQUIRED".equals(code)) auth.googleFailed(owner, code);
+            throw failure;
+        }
     }
 
     @PostMapping("/email-code")
@@ -185,6 +246,7 @@ public class AuthController {
     Map<String, Object> me(Authentication authentication) {
         var member = auth.sessionProfile((Long) authentication.getPrincipal());
         return Map.of("email", member.email(), "roles", member.roles(), "userSeq", member.userSeq(),
-            "emailVerified", member.verified(), "emailVerificationAvailable", mail.linksEnabled());
+            "emailVerified", member.verified(), "emailVerificationAvailable", mail.linksEnabled(),
+            "hasPassword", member.hasPassword(), "googleLinked", member.googleLinked());
     }
 }

@@ -11,6 +11,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -24,18 +25,27 @@ public class AuthService {
     private static final SecureRandom RANDOM = new SecureRandom();
     /** 沒有主動登出就保持登入；使用中會自動延長，30 天完全沒用才需要重新登入 */
     static final int SESSION_DAYS = 30;
+    static final String GOOGLE_EMAIL_CHANGE_DISABLED = "此帳號使用 Google 登入，暫不支援更改 Email";
     private final JdbcTemplate db;
     private final PasswordEncoder passwords;
     private final Map<String, Attempt> attempts = new ConcurrentHashMap<>();
     /** 活動事件紀錄；單元測試可以不提供 */
     private final ActivityLog activity;
+    private final GoogleIdTokenService google;
+    private final GoogleAccountStore googleAccounts;
 
     AuthService(JdbcTemplate db, PasswordEncoder passwords) {
         this(db, passwords, null);
     }
 
-    @org.springframework.beans.factory.annotation.Autowired
     AuthService(JdbcTemplate db, PasswordEncoder passwords, ActivityLog activity) {
+        this(db, passwords, activity, null);
+    }
+
+    @Autowired
+    AuthService(JdbcTemplate db, PasswordEncoder passwords, ActivityLog activity, GoogleIdTokenService google) {
+        this.google = google;
+        this.googleAccounts = new GoogleAccountStore(db);
         this.db = db;
         this.passwords = passwords;
         this.activity = activity;
@@ -66,16 +76,21 @@ public class AuthService {
     record IssuedToken(String token, Instant expiresAt, String email, long userSeq) {
         @Override public String toString() { return "IssuedToken[redacted]"; }
     }
-    record SessionProfile(long userSeq, String email, boolean verified, java.util.List<String> roles) {}
+    record SessionProfile(long userSeq, String email, boolean verified, java.util.List<String> roles,
+                          boolean hasPassword, boolean googleLinked) {
+        @Override public String toString() { return "SessionProfile[redacted]"; }
+    }
 
     SessionProfile sessionProfile(long userSeq) {
         return db.queryForObject("""
             SELECT email_normalized, email_verified_at IS NOT NULL AS verified,
+                   password_hash IS NOT NULL AS has_password, google_sub IS NOT NULL AS google_linked,
                    ARRAY(SELECT role FROM user_role WHERE user_seq = u.seq ORDER BY role) AS roles
             FROM user_info u WHERE seq = ?
             """, (rs, row) -> new SessionProfile(userSeq,
                 java.util.Objects.requireNonNullElse(rs.getString("email_normalized"), ""),
-                rs.getBoolean("verified"), java.util.List.of((String[]) rs.getArray("roles").getArray())), userSeq);
+                rs.getBoolean("verified"), java.util.List.of((String[]) rs.getArray("roles").getArray()),
+                rs.getBoolean("has_password"), rs.getBoolean("google_linked")), userSeq);
     }
 
     static String normalizeEmail(String email) {
@@ -137,7 +152,7 @@ public class AuthService {
             normalized);
         // Email 不存在時也跑一次相同成本的密碼比對，讓回應時間不會透露帳號是否存在
         boolean valid;
-        if (users.size() == 1) {
+        if (users.size() == 1 && users.get(0)[1] != null) {
             valid = passwords.matches(password, (String) users.get(0)[1]);
         } else {
             passwords.matches(password, dummyHash());
@@ -160,6 +175,85 @@ public class AuthService {
         AuditLog.event("LOGIN", (Long) users.get(0)[0], null);
         event((Long) users.get(0)[0], "LOGIN_SUCCESS", true, null);
         return issue((Long) users.get(0)[0], normalized);
+    }
+
+    record GoogleResult(IssuedToken token, boolean newAccount) {}
+
+    @Transactional
+    GoogleResult googleSignIn(GoogleIdentity identity) {
+        String email = verifiedAddress(identity);
+        googleAccounts.lock(email, identity.sub());
+        var member = googleAccounts.bySubject(identity.sub());
+        if (member != null) {
+            member.requireActive();
+            return googleSession(member.seq(), member.email(), false);
+        }
+
+        member = googleAccounts.byEmail(email);
+        if (member != null) {
+            member.requireActive();
+            if (member.sub() != null)
+                throw new GoogleAuthError(HttpStatus.CONFLICT, "GOOGLE_ACCOUNT_MISMATCH", "這個 Email 已綁定另一個 Google 帳號");
+            // A password account may have been pre-registered by someone who never controlled
+            // this address. Auto-linking would leave that person's password in control of the ledger.
+            if (!member.verified() || !identity.authoritative())
+                throw new GoogleAuthError(HttpStatus.CONFLICT, "ACCOUNT_EXISTS_LOGIN_REQUIRED",
+                    "這個信箱已有帳號。請先用密碼登入，再到帳號設定綁定 Google。");
+            claimGoogle(member, identity, email);
+            return googleSession(member.seq(), member.email(), false);
+        }
+        if (legacyAddressInUse(email, 0))
+            throw new GoogleAuthError(HttpStatus.CONFLICT, "LEGACY_ADDRESS", "此信箱需要人工核對，請聯絡客服");
+        return googleSession(googleAccounts.create(email, identity), email, true);
+    }
+
+    private static String verifiedAddress(GoogleIdentity identity) {
+        if (!identity.emailVerified())
+            throw new GoogleAuthError(HttpStatus.BAD_REQUEST, "EMAIL_UNVERIFIED", "Google 帳號的 Email 尚未驗證");
+        return normalizeEmail(identity.email());
+    }
+
+    private GoogleResult googleSession(long owner, String email, boolean created) {
+        var token = issue(owner, email);
+        if (created) googleEvent(owner, "GOOGLE_REGISTER", email);
+        googleEvent(owner, "GOOGLE_LOGIN", email);
+        return new GoogleResult(token, created);
+    }
+
+    @Transactional
+    void linkGoogle(long userSeq, GoogleIdentity identity) {
+        linkGoogle(userSeq, identity, false);
+    }
+
+    @Transactional
+    void linkGoogle(long userSeq, GoogleIdentity identity, boolean confirmDifferentEmail) {
+        String email = verifiedAddress(identity);
+        googleAccounts.lock(email, identity.sub());
+        var member = googleAccounts.owner(userSeq);
+        member.requireActive();
+        if (member.sub() != null)
+            throw new GoogleAuthError(HttpStatus.CONFLICT, "GOOGLE_ACCOUNT_MISMATCH", "已綁定 Google 帳號");
+        if (googleAccounts.linked(identity.sub()))
+            throw new GoogleAuthError(HttpStatus.CONFLICT, "GOOGLE_ALREADY_LINKED", "這個 Google 帳號已綁定另一個帳號");
+        if (!email.equals(member.email()) && !confirmDifferentEmail)
+            throw new GoogleAuthError(HttpStatus.CONFLICT, "GOOGLE_EMAIL_CONFIRMATION_REQUIRED",
+                "Google 信箱與目前帳號不同，請先確認", EmailVerificationService.mask(email));
+        claimGoogle(member, identity, email);
+    }
+
+    private void claimGoogle(GoogleAccountStore.Member member, GoogleIdentity identity, String email) {
+        googleAccounts.claim(member.seq(), identity.sub(), email);
+        googleEvent(member.seq(), "GOOGLE_LINK", member.email());
+    }
+
+    private void googleEvent(long owner, String type, String email) {
+        AuditLog.event(type, owner, email);
+        event(owner, type, true, null);
+    }
+
+    void googleFailed(Long owner, String code) {
+        AuditLog.event("GOOGLE_LOGIN_FAILED", owner, null);
+        event(owner, "GOOGLE_LOGIN_FAILED", false, code);
     }
 
     private IssuedToken issue(Long userSeq, String email) {
@@ -215,16 +309,22 @@ public class AuthService {
         event(userSeq, "LOGOUT", true, null);
     }
 
-    record AccountInfo(String email, String nickname, Instant createdAt) {}
+    record AccountInfo(String email, String nickname, Instant createdAt, boolean hasPassword, boolean googleLinked) {
+        AccountInfo(String email, String nickname, Instant createdAt) {
+            this(email, nickname, createdAt, true, false);
+        }
+        @Override public String toString() { return "AccountInfo[redacted]"; }
+    }
 
     /** 會員資料只依驗證身分查詢；create_time 為註冊時間。 */
     AccountInfo accountFor(Long userSeq) {
         return db.queryForObject(
-            "SELECT email_normalized, nickname, create_time FROM user_info WHERE seq = ?",
+            "SELECT email_normalized, nickname, create_time, password_hash IS NOT NULL AS has_password, "
+                + "google_sub IS NOT NULL AS google_linked FROM user_info WHERE seq = ?",
             (rs, row) -> {
                 var created = rs.getTimestamp("create_time");
                 return new AccountInfo(rs.getString("email_normalized"), rs.getString("nickname"),
-                    created == null ? null : created.toInstant());
+                    created == null ? null : created.toInstant(), rs.getBoolean("has_password"), rs.getBoolean("google_linked"));
             }, userSeq);
     }
 
@@ -307,6 +407,30 @@ public class AuthService {
     @Transactional
     void deleteAccount(Long userSeq, String password) {
         verifyCurrentPassword("account-delete:" + userSeq, userSeq, password);
+        finishDeletion(userSeq);
+    }
+
+    @Transactional
+    void deleteGoogleAccount(long userSeq, String session, String idToken) {
+        String key = "account-delete:" + userSeq;
+        checkAttempts(key);
+        try {
+            GoogleIdentity identity = google.verify(idToken);
+            Instant issued = identity.issuedAt();
+            Instant now = Instant.now();
+            if (!identity.emailVerified() || issued == null || issued.isAfter(now) || issued.isBefore(now.minusSeconds(300))
+                    || !googleAccounts.canDelete(userSeq, identity.sub(), hash(session), issued))
+                throw new GoogleAuthError(HttpStatus.BAD_REQUEST, "GOOGLE_RECONFIRM", "請重新使用 Google 確認身分");
+        } catch (ResponseStatusException failure) {
+            recordAttempt(key);
+            googleFailed(userSeq, "RECONFIRM_FAILED");
+            throw failure;
+        }
+        attempts.remove(key);
+        finishDeletion(userSeq);
+    }
+
+    private void finishDeletion(Long userSeq) {
         if (isLastSuperAdmin(userSeq))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "你是最後一位管理員，請先授權其他管理員再刪除帳號");
         deleteAccountData(userSeq);
@@ -319,17 +443,30 @@ public class AuthService {
         AuditLog.event("ACCOUNT_DELETE", userSeq, null);
     }
 
-    /** 驗證目前密碼並套用 15 分鐘 5 次的嘗試限制；錯誤回 400（不是 401），回傳目前雜湊。 */
-    private String verifyCurrentPassword(String key, Long userSeq, String password) {
+    private void checkAttempts(String key) {
         Attempt state = attempts.get(key);
-        if (state != null && state.count >= 5 && state.until.isAfter(Instant.now())) {
+        if (state != null && state.count >= 5 && state.until.isAfter(Instant.now()))
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "請稍後再試");
-        }
+    }
+
+    private void recordAttempt(String key) {
+        attempts.compute(key, (ignored, old) ->
+            new Attempt(old == null || old.until.isBefore(Instant.now()) ? 1 : old.count + 1,
+                Instant.now().plus(15, ChronoUnit.MINUTES)));
+    }
+
+    /** A wrong password is not a session expiration. */
+    private String verifyCurrentPassword(String key, Long userSeq, String password) {
+        checkAttempts(key);
         String hash = db.queryForObject("SELECT password_hash FROM user_info WHERE seq = ?", String.class, userSeq);
+        if (hash == null && key.startsWith("password-change:"))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "此帳號使用 Google 登入，沒有密碼可修改");
+        if (hash == null && key.startsWith("email-change:"))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, GOOGLE_EMAIL_CHANGE_DISABLED);
+        if (key.startsWith("email-change:") && (password == null || password.isBlank() || password.length() > 128))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "請輸入目前密碼");
         if (hash == null || !passwords.matches(password, hash)) {
-            attempts.compute(key, (ignored, old) ->
-                new Attempt(old == null || old.until.isBefore(Instant.now()) ? 1 : old.count + 1,
-                    Instant.now().plus(15, ChronoUnit.MINUTES)));
+            recordAttempt(key);
             AuditLog.event(key.startsWith("account-delete") ? "DELETE_PASSWORD_FAILED" : "PASSWORD_CHECK_FAILED", userSeq, null);
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "目前密碼不正確");
         }
@@ -344,8 +481,6 @@ public class AuthService {
     }
 
     void reauthenticateEmail(long owner, String password) {
-        if (password == null || password.isBlank() || password.length() > 128)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "請輸入目前密碼");
         verifyCurrentPassword("email-change:" + owner, owner, password);
     }
 

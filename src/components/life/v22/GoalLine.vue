@@ -1,12 +1,12 @@
 <script setup>
 import { useWords } from './words.js'
 import Glyph from './Glyph.vue'
-defineProps({ goal: Object, money: Function, hidden: Boolean })
+defineProps({ goal: Object, money: Function, hidden: Boolean, embedded: Boolean })
 defineEmits(['open'])
 const w = useWords()
 </script>
 <template>
-  <button class="et-section et-goal" @click="$emit('open')">
+  <button class="et-section et-goal" :class="{ embedded: embedded }" @click="$emit('open')">
     <svg
       class="et-summit"
       viewBox="0 0 170 80"
@@ -30,10 +30,10 @@ const w = useWords()
         opacity=".5"
       />
     </svg>
-    <span class="et-goal-title"
+    <span v-if="!embedded" class="et-goal-title"
       ><Glyph name="goal" :size="21" />{{ w('goal') }} <Glyph name="right" :size="17"
     /></span>
-    <b>{{ goal.name || w('newGoal') }}</b>
+    <b>{{ hidden && goal.name ? w('private') : goal.name || w('newGoal') }}</b>
     <span class="et-goal-figures"
       >{{ w('savings') }} · {{ money(goal.balance) }}
       <small v-if="goal.target">/ {{ money(goal.target) }}</small></span
@@ -43,5 +43,21 @@ const w = useWords()
         ><i :style="{ width: (hidden ? 0 : Math.min(100, goal.percent || 0)) + '%' }" /></span
       ><b>{{ hidden ? '••' : (goal.percent ?? 0) + '%' }}</b></span
     >
+    <span v-if="embedded" class="et-link manage"
+      >{{ w('goals') }}<Glyph name="right" :size="16"
+    /></span>
   </button>
 </template>
+<style scoped>
+.et-goal.embedded.et-section:not(.van-button) {
+  padding: 4px 0;
+  box-shadow: none;
+  border: none;
+  background: none;
+}
+.manage {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+</style>

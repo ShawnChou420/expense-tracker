@@ -489,10 +489,10 @@ export const words = {
     '방문자 계산, 근무, 거래, 일기 및 설정은 브라우저에 저장됩니다. 저장소를 지우거나 기기를 바꾸면 사라질 수 있습니다. 로그인해도 자동으로 가져오지 않으며 비교를 요청할 때 서버에 전송합니다.',
   ],
   memberDisclosure: [
-    '會員資料由後端和資料庫保存，包括信箱、密碼雜湊及你儲存的紀錄。城市與日期由你選填，無需 GPS。薪資單 PDF 和密碼留在裝置，只傳送確認的資料。收據辨識在裝置上執行。',
-    'Our server and database store your email, password hash and saved records. City and travel dates are optional. GPS is unnecessary. Payslip PDFs and their passwords stay on your device. Only confirmed data is submitted. Receipt recognition runs on your device.',
-    'メールアドレス、パスワードのハッシュ、記録をサーバーとデータベースに保存します。都市と旅行日は任意で、GPSは不要です。給与明細のPDFとパスワードは端末に残り、確認済みの項目のみ送信します。レシート認識は端末上で行います。',
-    '이메일, 비밀번호 해시와 기록은 서버 및 데이터베이스에 저장됩니다. 도시와 여행 날짜는 선택 사항이며 GPS는 사용하지 않습니다. 급여명세서 PDF와 암호는 기기에 남고 확인한 항목만 전송합니다. 영수증 인식은 기기에서 처리합니다.',
+    '後端和資料庫保存會員信箱、你儲存的紀錄，以及適用時的密碼雜湊。城市與日期由你選填，無需 GPS。薪資單 PDF 和密碼留在裝置，只傳送確認的資料。收據辨識在裝置上執行。',
+    'Our server and database store your email, saved records and a password hash if you use a password. City and travel dates are optional. GPS is unnecessary. Payslip PDFs and their passwords stay on your device. Only confirmed data is submitted. Receipt recognition runs on your device.',
+    'メールアドレス、記録、パスワードを使用する場合はそのハッシュ値をサーバーとデータベースに保存します。都市と旅行日は任意で、GPSは不要です。給与明細のPDFとパスワードは端末に残り、確認済みの項目のみ送信します。レシート認識は端末上で行います。',
+    '서버와 데이터베이스에는 이메일, 기록과 비밀번호를 사용하는 경우 해당 해시가 저장됩니다. 도시와 여행 날짜는 선택 사항이며 GPS는 사용하지 않습니다. 급여명세서 PDF와 암호는 기기에 남고 확인한 항목만 전송합니다. 영수증 인식은 기기에서 처리합니다.',
   ],
   vendorDisclosure: [
     '正式服務可使用 Render、Neon、Resend 與 Cloudflare R2 處理主機、資料、郵件和私人影音。檔案以短效連結上傳及讀取，勿分享連結。非澳幣顯示可能連至 open.er-api.com 讀取匯率。服務商可能取得連線 IP。',

@@ -1,7 +1,7 @@
 <script setup>
 // 首頁「本週生活費」：每週預算、已花、剩餘與本週納入預算的明細。
 // 一律以 AUD 計算與顯示（不跟著首頁顯示幣別換算），計算口徑見 domain/weeklyBudget.js。
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatDateRange, formatMonthDay } from '../i18n/format.js'
 import { WEEKLY_BUDGET } from '../domain/weeklyBudget.js'
@@ -47,6 +47,7 @@ const amountText = ref('')
 const amountError = ref(false)
 const saving = ref(false)
 const detailsOpen = ref(false)
+const detailsId = useId()
 
 function startEdit() {
   amountText.value = ((props.budgetCents ?? WEEKLY_BUDGET.suggestedCents) / 100).toFixed(2)
@@ -194,7 +195,7 @@ const periodLabel = computed(() => (props.range ? formatDateRange(props.range) :
           type="button"
           class="budget-card__link"
           :aria-expanded="detailsOpen"
-          aria-controls="weekly-budget-lines"
+          :aria-controls="detailsId"
           @click="detailsOpen = !detailsOpen"
         >
           {{ detailsOpen ? t('weeklyBudget.hideDetails') : t('weeklyBudget.viewDetails') }}
@@ -202,22 +203,24 @@ const periodLabel = computed(() => (props.range ? formatDateRange(props.range) :
         <button type="button" class="budget-card__link" @click="startEdit">{{ t('weeklyBudget.edit') }}</button>
       </div>
 
-      <div v-if="detailsOpen" id="weekly-budget-lines" class="budget-card__lines">
-        <p v-if="!lines.length" class="budget-card__muted">{{ t('weeklyBudget.noLines') }}</p>
-        <ul v-else>
-          <li v-for="line in lines" :key="line.key">
-            <button type="button" @click="emit('open-line', line)">
-              <span class="budget-card__line-date">{{ formatMonthDay(line.date) }}</span>
-              <span class="budget-card__line-title">
-                {{ line.title || t(`expenseCategories.${line.category}`) }}
-                <small v-if="line.needsReview" class="budget-card__review">{{ t('weeklyBudget.needsReview') }}</small>
-                <small v-if="line.currency">{{ line.currency }}</small>
-              </span>
-              <span class="budget-card__line-amount">−{{ money(line.amountCents) }}</span>
-            </button>
-          </li>
-        </ul>
-        <p class="budget-card__muted budget-card__small">{{ t('weeklyBudget.excludedDetail') }}</p>
+      <div v-show="detailsOpen" :id="detailsId" class="budget-card__lines">
+        <template v-if="detailsOpen">
+          <p v-if="!lines.length" class="budget-card__muted">{{ t('weeklyBudget.noLines') }}</p>
+          <ul v-else>
+            <li v-for="line in lines" :key="line.key">
+              <button type="button" @click="emit('open-line', line)">
+                <span class="budget-card__line-date">{{ formatMonthDay(line.date) }}</span>
+                <span class="budget-card__line-title">
+                  {{ line.title || t(`expenseCategories.${line.category}`) }}
+                  <small v-if="line.needsReview" class="budget-card__review">{{ t('weeklyBudget.needsReview') }}</small>
+                  <small v-if="line.currency">{{ line.currency }}</small>
+                </span>
+                <span class="budget-card__line-amount">−{{ money(line.amountCents) }}</span>
+              </button>
+            </li>
+          </ul>
+          <p class="budget-card__muted budget-card__small">{{ t('weeklyBudget.excludedDetail') }}</p>
+        </template>
       </div>
     </template>
   </section>

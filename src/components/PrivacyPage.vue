@@ -9,7 +9,7 @@ const emit = defineEmits(['update:show'])
 const { t } = useI18n()
 
 const SECTIONS = [
-  { id: 'saved', items: ['email', 'ownData', 'payslip', 'guest', 'guestMemory'] },
+  { id: 'saved', items: ['email', 'google', 'fuel', 'ownData', 'payslip', 'guest', 'guestMemory'] },
   { id: 'where', items: ['hosting', 'ownOnly', 'developer', 'noSell', 'fx'] },
   { id: 'session', items: ['remember', 'shared', 'password'] },
   { id: 'delete', items: ['account', 'backup', 'guest'] },

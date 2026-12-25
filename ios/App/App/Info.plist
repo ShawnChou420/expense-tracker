@@ -24,6 +24,12 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>拍攝收據或日記照片、影片時使用相機。 The camera is used to photograph receipts and to take photos or videos for your diary.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>查詢附近油價時使用目前位置，位置不會儲存。 Your location is used to find nearby fuel prices and is not stored.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>錄製日記影片時使用麥克風收音。 The microphone is used to record sound for your diary videos.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
@@ -51,7 +57,7 @@
 	<string>Main</string>
 	<key>UIRequiredDeviceCapabilities</key>
 	<array>
-		<string>armv7</string>
+		<string>arm64</string>
 	</array>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>

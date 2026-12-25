@@ -13,3 +13,4 @@ export const personalTheme = preferences.personalTheme as Readonly<Ref<string | 
 export const themeId = preferences.themeId as Readonly<Ref<string>>
 export const journey = preferences.journey as Readonly<Ref<Journey | null>>
 export const today = preferences.today as Readonly<Ref<string>>
+export const timeZone = preferences.timeZone as Readonly<Ref<string>>

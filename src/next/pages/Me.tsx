@@ -43,13 +43,14 @@ export function Me() {
   const admin = useShared(isSuperAdmin)
   const theme = useShared(themeId)
   const hidden = useShared(amountsHidden)
-  const [leaving, setLeaving] = useState(false)
+  const [leaving, setLeaving] = useState<'' | 'busy' | 'ask'>('')
 
-  async function signOut() {
-    if (leaving) return
-    setLeaving(true)
-    const confirmed = await leave()
-    showToast(confirmed ? w('signedOut') : t('app.signOutFailed'))
+  async function signOut(force = false) {
+    if (leaving === 'busy') return
+    setLeaving('busy')
+    const result = await leave({ force })
+    if (result === 'pending') return setLeaving('ask')
+    showToast(result === 'done' ? w('signedOut') : t('app.signOutFailed'))
   }
   const linked = (names: string[]) =>
     names.map((name) => (
@@ -100,12 +101,23 @@ export function Me() {
         <Row name="privacy" label={w('privacy')} onClick={() => openSheet('privacy')} />
         <Row name="terms" label={w('terms')} onClick={() => openSheet('terms')} />
         <Row name="current" label={w('openCurrent')} onClick={() => openCurrent('more')} />
-        {member && (
+        {leaving === 'ask' && (
+          <div className="et-alert" role="alert">
+            {w('leavePending')}
+            <button type="button" className="et-link" onClick={() => setLeaving('')}>
+              {w('cancel')}
+            </button>
+            <button type="button" className="et-link" onClick={() => void signOut(true)}>
+              {w('signOut')}
+            </button>
+          </div>
+        )}
+        {member && leaving !== 'ask' && (
           <button
             type="button"
             className="et-row"
             data-open="sign-out"
-            disabled={leaving}
+            disabled={leaving === 'busy'}
             onClick={() => void signOut()}
           >
             <span>{w('signOut')}</span>

@@ -19,3 +19,10 @@ export function useI18n() {
     w: (key: string) => translateWord(key, locale),
   }
 }
+
+/** date 是使用者時區的 YYYY-MM-DD；固定用 UTC 中午格式化，不受裝置時區影響。 */
+export function formatDay(date: string, locale: string, options: Intl.DateTimeFormatOptions) {
+  return new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(
+    new Date(`${date}T12:00:00Z`),
+  )
+}

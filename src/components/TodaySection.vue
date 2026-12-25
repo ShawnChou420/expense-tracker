@@ -323,7 +323,7 @@ defineExpose({ reload: load })
       v-if="parts.tasks?.visible"
       class="today-card app-page__card"
       :style="partStyle('tasks')"
-      aria-labelledby="today-tasks-title"
+      data-report="today-tasks" aria-labelledby="today-tasks-title"
     >
       <div class="today-card__head">
         <h2 id="today-tasks-title">{{ t('today.tasks') }}</h2>
@@ -407,7 +407,7 @@ defineExpose({ reload: load })
       v-if="parts.quote?.visible"
       class="today-quote app-page__card"
       :style="partStyle('quote')"
-      aria-labelledby="today-quote-title"
+      data-report="daily-quote" aria-labelledby="today-quote-title"
     >
       <div class="today-card__head">
         <h2 id="today-quote-title">{{ t('today.quote') }}</h2>
@@ -441,7 +441,7 @@ defineExpose({ reload: load })
       v-if="parts.mood?.visible"
       class="today-card app-page__card"
       :style="partStyle('mood')"
-      aria-labelledby="today-mood-title"
+      data-report="mood-journal" aria-labelledby="today-mood-title"
     >
       <div class="today-card__head">
         <h2 id="today-mood-title">{{ isJournalToday ? t('today.moodQuestion') : t('today.dayRecord', { date: formatDateLabel(journalDate) }) }}</h2>

@@ -1,4 +1,20 @@
 {
+  "home": {
+    "edit": "編輯首頁",
+    "device": "只套用在這台裝置",
+    "temporary": "無法儲存在裝置上，這次開啟期間仍可使用。",
+    "empty": "今天還沒有紀錄",
+    "records": "共 {count} 筆",
+    "all": "查看全部 {count} 筆",
+    "less": "收回",
+    "setGoal": "設定存款目標",
+    "tasks": "待辦與心情",
+    "unfinished": "未完成 {count} 件",
+    "tools": "更多工具",
+    "work": "工作與薪資",
+    "life": "生活與交通",
+    "money": "財務與簽證"
+  },
   "common": {
     "appName": "澳打生活記帳",
     "save": "儲存",
@@ -812,6 +828,13 @@
     "logExpense": "記成一筆支出"
   },
   "fuel": {
+    "current": "目前油價",
+    "device": "沿用這台裝置的油種和位置偏好，僅提供 NSW 油價。",
+    "setup": "輸入郵遞區號查油價",
+    "unsupported": "目前只支援 NSW，請換個郵遞區號。",
+    "lowest": "最低 {price} ¢/L",
+    "old": "上次資料",
+    "noResults": "查無油價",
     "title": "附近油價",
     "subtitle": "選油種和位置，看最便宜的加油站",
     "fuelType": "油種",
@@ -866,6 +889,16 @@
     "feedbackDescription": "遇到問題或有想法，告訴我們"
   },
   "account": {
+    "linkGoogle": "綁定 Google 帳號",
+    "googleLinkHint": "請選擇自己的 Google 帳號。綁定後，兩種方式都能登入，原本的資料會保留。",
+    "googleLinked": "已綁定 Google",
+    "googleOnly": "此帳號使用 Google 登入，沒有密碼可修改，目前也無法更改信箱。",
+    "differentEmail": "兩個信箱不同",
+    "confirmDifferentEmail": "你選擇的 Google 信箱是 {google}。綁定後可用它登入目前的帳號。原本的信箱 {email} 和驗證狀態都會保留。",
+    "confirmLink": "確認綁定",
+    "googleDelete": "請重新選擇已綁定的 Google 帳號確認身分，接著再確認永久刪除。",
+    "googleRecovery": "請在網頁版登入後，到帳號頁重新確認身分。若網頁版也無法使用 Google，請聯絡服務管理員協助恢復登入或辦理刪除，請勿提供密碼或驗證碼。",
+    "openWeb": "開啟網頁版",
     "login": "登入",
     "signUp": "註冊",
     "logout": "登出",
@@ -1353,6 +1386,20 @@
     "holidayLoading": "國定假日加給"
   },
   "errors": {
+    "googleDisabled": "Google 登入尚未啟用",
+    "googleInvalid": "Google 登入驗證失敗，請再試一次",
+    "googleReconfirm": "請重新使用 Google 確認身分",
+    "googleUnverified": "Google 帳號的 Email 尚未驗證",
+    "googleLoginRequired": "這個信箱已有帳號。請先用密碼登入，再到帳號設定綁定 Google。",
+    "googleMismatch": "這個 Email 已綁定另一個 Google 帳號",
+    "googleAlreadyLinked": "這個 Google 帳號已綁定另一個帳號",
+    "googleAlreadyHere": "已綁定 Google 帳號",
+    "googleDifferentEmail": "Google 信箱與目前帳號不同，請先確認",
+    "googlePassword": "此帳號使用 Google 登入，沒有密碼可修改",
+    "googleEmail": "此帳號使用 Google 登入，暫不支援更改 Email",
+    "manualReview": "此信箱需要人工核對，請聯絡客服",
+    "accountChanged": "帳號狀態已變更，請重新登入",
+    "accountUnavailable": "無法使用這個帳號",
     "invalidEmail": "請輸入有效的 Email",
     "passwordRule": "密碼須為 8 個字元以上，且包含大寫字母、小寫字母、數字與特殊符號",
     "passwordTooLong": "密碼最多 {max} 個字元",
@@ -1415,6 +1462,11 @@
     "symbol": "特殊符號"
   },
   "auth": {
+    "googleNotice": "首次使用 Google 可能會建立帳號。",
+    "or": "或",
+    "googleUnavailable": "目前無法載入 Google 登入。",
+    "usePassword": "改用密碼登入",
+    "googleSignedIn": "已使用 Google 登入",
     "titleLogin": "登入帳號",
     "titleRegister": "建立帳號",
     "titleForgot": "重設密碼",
@@ -2286,12 +2338,14 @@
     "title": "隱私說明",
     "updated": "最後更新 {date}，封閉測試版",
     "saved": {
+      "fuel": "首頁排列依帳號儲存在本機。油種與郵遞區號由這台裝置共用。查詢時會將郵遞區號，或經你同意取得的概略座標送到後端。GPS 座標不寫入裝置偏好。",
+      "google": "顯示登入或綁定按鈕時，瀏覽器會連線到 Google。選用 Google 登入時，我們會驗證信箱與帳號識別碼，保存識別碼，並可能用姓名建立顯示名稱。服務不保存 Google ID 權杖或頭像。",
       "title": "保存哪些資料",
-      "email": "Email，以及加密後的密碼（伺服器不保存密碼原文）。",
+      "email": "會員帳號會保存信箱。使用密碼時，伺服器只保存密碼雜湊。",
       "ownData": "你自己輸入的班表、薪資設定、薪資入帳、支出、車資、採買清單、禁休與存款目標。",
       "payslip": "匯入薪資單時，只保存你確認過的數字（日期、金額、費率）。PDF 檔與 PDF 密碼只在你的裝置上讀取，不會上傳。",
       "guest": "沒有登入（訪客模式）時，班表、收支、車資、薪資設定、試算、存款目標、旅程、採買清單、禁休與集簽設定只保存在這台裝置的瀏覽器，不會送到伺服器。清除瀏覽器資料或換裝置就會不見。",
-      "guestMemory": "訪客的今日待辦與心情備註只在本次開啟期間保留，重新整理就會消失。"
+      "guestMemory": "訪客的待辦、日記與心情保留在裝置上。若瀏覽器無法儲存，重新整理後可能遺失。"
     },
     "where": {
       "title": "存在哪裡、誰看得到",
@@ -2309,7 +2363,7 @@
     },
     "delete": {
       "title": "刪除資料",
-      "account": "登入後打開「帳號」，在最下面的「刪除帳號」輸入密碼，就會立即永久刪除帳號和所有資料，無法復原。",
+      "account": "在「帳號與安全」選擇「刪除帳號」。有密碼的帳號請輸入密碼，純 Google 帳號請在網頁版用原 Google 帳號重新確認身分。確認永久刪除後無法復原。",
       "backup": "開發者手動匯出的備份檔可能還有刪除前的資料，備份檔會定期輪替刪除。",
       "guest": "訪客資料可以在首頁按「清除這台裝置的訪客資料」刪除；登入並完成匯入後，這台裝置上的訪客副本也會清除。"
     },

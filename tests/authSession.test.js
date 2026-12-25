@@ -6,10 +6,18 @@ import {
   authToken,
   clearSession,
   getAuthConfig,
+  googleLinked,
+  hasPassword,
+  emailVerified,
+  linkGoogle,
+  refreshIdentity,
+  restoreUnavailable,
+  signInWithGoogle,
   restoreSavedSession,
   serverSlow,
   sessionExpired,
   waitForBackendReady,
+  webGoogleClientId,
   wakeServer,
 } from '../src/services/authSession.js'
 
@@ -213,6 +221,171 @@ describe('restoreSavedSession', () => {
     expect(await restoreSavedSession()).toBe(false)
     expect(store.has('expense-tracker.session')).toBe(true)
     expect(sessionExpired.value).toBe(false)
+  })
+})
+
+describe('Google sessions', () => {
+  const session = {
+    token: 'opaque-token',
+    email: 'example@example.test',
+    userSeq: 7,
+    expiresAt: '2030-02-01',
+    emailVerified: true,
+    googleLinked: true,
+    hasPassword: false,
+    newAccount: true,
+  }
+  const saved = new Map()
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', {
+      getItem: (key) => saved.get(key) ?? null,
+      setItem: (key, value) => saved.set(key, value),
+      removeItem: (key) => saved.delete(key),
+    })
+    clearSession()
+  })
+  afterEach(() => {
+    clearSession()
+    vi.unstubAllGlobals()
+  })
+
+  it('only enables GIS on the web with a configured client', async () => {
+    const { Capacitor } = await import('@capacitor/core')
+    const platform = vi.spyOn(Capacitor, 'isNativePlatform')
+    try {
+      platform.mockReturnValue(false)
+      expect(webGoogleClientId(null)).toBe('')
+      expect(webGoogleClientId({})).toBe('')
+      expect(webGoogleClientId({ googleClientId: '  ' })).toBe('')
+      expect(webGoogleClientId({ googleClientId: ' client ' })).toBe('client')
+      platform.mockReturnValue(true)
+      expect(webGoogleClientId({ googleClientId: 'client' })).toBe('')
+    } finally {
+      platform.mockRestore()
+    }
+  })
+
+  it('sends only the credential and locale, saving just the normal opaque session', async () => {
+    const fetch = vi.fn(async () => json(session))
+    vi.stubGlobal('fetch', fetch)
+    vi.stubGlobal('document', { documentElement: { lang: 'ko' } })
+    sessionExpired.value = restoreUnavailable.value = true
+    expect(await signInWithGoogle('one-time')).toEqual(session)
+    expect(fetch.mock.calls[0][0]).toMatch(/\/auth\/google$/)
+    const req = fetch.mock.calls[0][1]
+    expect(req.headers.Authorization).toBeUndefined()
+    expect(req.method).toBe('POST')
+    expect(JSON.parse(req.body)).toEqual({ idToken: 'one-time', locale: 'ko' })
+    expect(authToken.value).toBe(session.token)
+    expect(googleLinked.value).toBe(true)
+    expect(emailVerified.value).toBe(true)
+    expect(hasPassword.value).toBe(false)
+    expect(sessionExpired.value || restoreUnavailable.value).toBe(false)
+    expect([...saved.keys()]).toEqual(['expense-tracker.session'])
+    expect(JSON.parse(saved.get('expense-tracker.session'))).toEqual({
+      token: session.token,
+      email: session.email,
+      expiresAt: session.expiresAt,
+    })
+    clearSession()
+    expect(googleLinked.value).toBe(false)
+    expect(hasPassword.value).toBe(true)
+  })
+
+  it('uses /me after restore and refresh and accepts a pre-upgrade password profile', async () => {
+    saved.set('expense-tracker.session', JSON.stringify({ token: session.token }))
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(json(session))
+        .mockResolvedValueOnce(json({ email: session.email })),
+    )
+    expect(await restoreSavedSession()).toBe(true)
+    expect(hasPassword.value).toBe(false)
+    expect(googleLinked.value).toBe(true)
+    expect(await refreshIdentity()).toBe(true)
+    expect(hasPassword.value).toBe(true)
+    expect(googleLinked.value).toBe(false)
+  })
+
+  it.each([
+    [409, 'ACCOUNT_EXISTS_LOGIN_REQUIRED'],
+    [401, 'GOOGLE_INVALID_TOKEN'],
+  ])(
+    'keeps identity unchanged on a %s failure and preserves the error code',
+    async (status, code) => {
+      authToken.value = 'unchanged'
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => json({ detail: 'message', code }, status)),
+      )
+      await expect(signInWithGoogle('unused')).rejects.toMatchObject({
+        code,
+        status,
+        message: 'message',
+      })
+      expect(authToken.value).toBe('unchanged')
+      expect(saved.size).toBe(0)
+    },
+  )
+
+  it('links only the logged-in user and explicitly confirms a different email before refreshing /me', async () => {
+    authToken.value = 'current'
+    const prompt = { code: 'GOOGLE_EMAIL_CONFIRMATION_REQUIRED', googleEmail: 'a***@example.test' }
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(json(prompt, 409))
+      .mockResolvedValueOnce(json(null, 204))
+      .mockResolvedValueOnce(json({ ...session, hasPassword: true }))
+    vi.stubGlobal('fetch', fetch)
+    await expect(linkGoogle('another')).rejects.toMatchObject(prompt)
+    expect(googleLinked.value).toBe(false)
+    await linkGoogle('another', true)
+    const [attempt, consent, profile] = fetch.mock.calls
+    expect(attempt[0]).toMatch(/\/auth\/google\/link$/)
+    expect(attempt[1].headers.Authorization).toBe('Bearer current')
+    expect(JSON.parse(attempt[1].body)).toEqual({ idToken: 'another' })
+    expect(JSON.parse(consent[1].body)).toEqual({ idToken: 'another', confirmDifferentEmail: true })
+    expect(profile[0]).toMatch(/\/auth\/me$/)
+    expect(googleLinked.value).toBe(true)
+    expect(hasPassword.value).toBe(true)
+    expect(saved.size).toBe(0)
+  })
+
+  it.each(['/auth/google/link', '/account/delete'])(
+    'does not discard a valid session after invalid GIS reauth on %s',
+    async (path) => {
+      authToken.value = 'current'
+      vi.stubGlobal(
+        'fetch',
+        vi
+          .fn()
+          .mockResolvedValueOnce(json({ code: 'GOOGLE_INVALID_TOKEN' }, 401))
+          .mockResolvedValueOnce(json({}, 401)),
+      )
+      await expect(apiRequest(path, { method: 'POST' })).rejects.toMatchObject({
+        code: 'GOOGLE_INVALID_TOKEN',
+      })
+      expect(authToken.value).toBe('current')
+      await expect(apiRequest(path, { method: 'POST' })).rejects.toMatchObject({
+        code: 'SESSION_EXPIRED',
+      })
+      expect(authToken.value).toBeNull()
+    },
+  )
+
+  it('ignores a link completion after the account changes', async () => {
+    authToken.value = 'first'
+    const pending = deferredFetch()
+    const fetch = vi.fn(() => pending.promise)
+    vi.stubGlobal('fetch', fetch)
+    const linking = linkGoogle('once')
+    authToken.value = 'second'
+    pending.resolve(json(null, 204))
+    expect(await linking).toBe(false)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(googleLinked.value).toBe(false)
   })
 })
 

@@ -71,6 +71,8 @@ const props = defineProps({
   plannedShift: Function,
   ready: Boolean,
   ledgerFailed: Boolean,
+  hasVisa: Boolean,
+  hasPayslip: Boolean,
   pendingSync: Boolean,
 })
 const emit = defineEmits(['navigate', 'changed'])
@@ -105,6 +107,10 @@ const guestCount = computed(() => (authToken.value ? guestItems().length : 0))
 const board = computed(() => ['dashboard', 'journey', 'finances'].includes(props.view))
 const model = computed(() => ({
   profile: journey.value,
+  now: new Date(now.value),
+  hasVisa: props.hasVisa,
+  hasPayslip: props.hasPayslip,
+  refreshTasks: refreshTasks.value,
   date: date.value,
   today: today.value,
   hidden: amountsHidden.value,
@@ -314,6 +320,7 @@ async function undo() {
 }
 async function action(key, payload) {
   if (!key || busy.value) return
+  if (key === 'refresh-month') return loadMonth()
   if (key === 'hide') {
     toggleAmountsHidden()
     return
@@ -425,6 +432,15 @@ defineExpose({ action })
             }}<button class="et-link" :disabled="busy" @click="undo">{{ w('undo') }}</button>
           </div>
           <template v-if="view === 'dashboard'">
+            <div class="et-alert" v-if="authToken && !emailVerified && !hiddenEmail">
+              <button class="et-link" @click="action('email')">
+                <van-icon name="envelop-o" /> {{ w('email') }}
+              </button>
+              <button class="et-link" @click="action('account')">{{ w('account') }}</button>
+              <button class="et-square" :aria-label="w('later')" @click="hiddenEmail = true">
+                <Glyph name="close" :size="18" />
+              </button>
+            </div>
             <AutoPayInbox
               v-if="authToken && emailVerified"
               compact
@@ -495,18 +511,8 @@ defineExpose({ action })
           </section>
         </template>
         <template v-if="view !== 'finances'">
-          <div
-            class="et-alert"
-            v-if="view === 'dashboard' && authToken && !emailVerified && !hiddenEmail"
-          >
-            <button class="et-link" @click="action('email')">
-              <van-icon name="envelop-o" /> {{ w('email') }}
-            </button>
-            <button class="et-square" :aria-label="w('later')" @click="hiddenEmail = true">
-              <Glyph name="close" :size="18" />
-            </button>
-          </div>
           <TodayTasks
+            v-if="view === 'journey'"
             :key="date + '-' + refreshTasks"
             :date="date"
             :today="today"

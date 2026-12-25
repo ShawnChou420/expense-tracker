@@ -10,21 +10,28 @@ export const authToken = ref(null)
 export const authEmail = ref('')
 export const userSeq = ref(0)
 export const emailVerified = ref(false)
+export const hasPassword = ref(true)
+export const googleLinked = ref(false)
 export const emailVerificationAvailable = ref(false)
 export const restoreUnavailable = ref(false)
 function updateIdentity(profile) {
   authEmail.value = profile.email || ''
   userSeq.value = Number(profile.userSeq) || 0
   emailVerified.value = profile.emailVerified === true
+  // Profiles issued before Google support all used password sign-in.
+  hasPassword.value = profile.hasPassword !== false
+  googleLinked.value = profile.googleLinked === true
   emailVerificationAvailable.value = profile.emailVerificationAvailable === true
   authRoles.value = Array.isArray(profile.roles) ? profile.roles : []
 }
 
-export async function refreshIdentity() {
+let refreshVersion = 0
+export async function refreshIdentity(force = false) {
   const token = authToken.value
   if (!token) return false
-  const profile = await apiRequest('/auth/me')
-  if (authToken.value !== token) return false
+  const version = ++refreshVersion
+  const profile = force ? await send('/auth/me', 'GET', undefined, token) : await apiRequest('/auth/me')
+  if (authToken.value !== token || version !== refreshVersion) return false
   updateIdentity(profile)
   return true
 }
@@ -69,6 +76,13 @@ function forgetSession() {
 
 const configuredBase = import.meta.env?.VITE_API_BASE_URL?.replace(/\/$/, '') || ''
 export const isApiAvailable = !Capacitor.isNativePlatform() || configuredBase.startsWith('https://')
+
+/** GIS popup 只用於網頁，原生 WebView 繼續使用既有密碼流程。 */
+export function webGoogleClientId(config) {
+  return isApiAvailable && !Capacitor.isNativePlatform() && typeof config?.googleClientId === 'string'
+    ? config.googleClientId.trim()
+    : ''
+}
 
 function endpoint(path) {
   if (!isApiAvailable) throw new Error('原生 App 必須設定 HTTPS 的 VITE_API_BASE_URL')
@@ -232,17 +246,22 @@ async function send(path, method, body, token = authToken.value) {
       throw new Error('無法連線到後端，請檢查網路與 API 設定')
     }
     trace(response.status)
-    if (response.status === 401 && token) {
-      // 只有「目前這個登入」被拒絕才登出；舊憑證的請求晚回來時不重複登出、也不顯示「操作失敗（401）」
-      if (token === authToken.value) clearSession()
-      const expired = new Error('登入已失效，請重新登入')
-      Object.assign(expired, { status: 401, code: 'SESSION_EXPIRED' })
-      throw expired
-    }
     if (!response.ok) {
-      const error = await response.json().catch(() => ({}))
+      const error = (await response.json().catch(() => null)) || {}
+      // Google 重新確認失敗只代表此次 Google 憑證無效，原本的登入仍然有效。
+      const googleRejected = error.code === 'GOOGLE_INVALID_TOKEN' &&
+        (path === '/auth/google/link' || path === '/account/delete')
+      if (response.status === 401 && token && !googleRejected) {
+        // 舊請求晚回來時，保留目前的登入。
+        if (token === authToken.value) clearSession()
+        const expired = new Error('登入已失效，請重新登入')
+        Object.assign(expired, { status: 401, code: 'SESSION_EXPIRED' })
+        throw expired
+      }
       const failure = new Error(error.detail || error.message || `操作失敗（${response.status}）`)
       Object.assign(failure, { status: response.status, requestId: response.headers?.get?.('X-Request-Id') || requestId })
+      if (typeof error.code === 'string') Object.assign(failure, { code: error.code })
+      if (typeof error.googleEmail === 'string') Object.assign(failure, { googleEmail: error.googleEmail })
       throw failure
     }
     return response.status === 204 ? null : await response.json()
@@ -266,6 +285,31 @@ export async function signIn(mode, email, password, code) {
     method: 'POST',
     body: { email, password, ...(code ? {code} : {}), ...(mode === 'login' ? {} : {locale: language()}) },
   })
+  return startSession(result)
+}
+
+export async function signInWithGoogle(idToken) {
+  const token = authToken.value
+  const result = await send('/auth/google', 'POST', { idToken, locale: language() }, null)
+  if (authToken.value !== token) throw new Error('帳號狀態已變更，請重新登入')
+  return startSession(result)
+}
+
+export async function linkGoogle(idToken, confirmDifferentEmail = false) {
+  const token = authToken.value
+  if (!token) throw new Error('請先登入')
+  await apiRequest('/auth/google/link', {
+    method: 'POST',
+    body: { idToken, ...(confirmDifferentEmail ? { confirmDifferentEmail: true } : {}) },
+  })
+  if (authToken.value !== token) return false
+  // 204 已確定綁定成功。即使讀取最新驗證狀態時離線，也不要讓使用者再送一次。
+  googleLinked.value = true
+  await refreshIdentity(true).catch(() => false)
+  return authToken.value === token
+}
+
+function startSession(result) {
   updateIdentity(result)
   authToken.value = result.token
   sessionExpired.value = false
@@ -327,7 +371,7 @@ export async function restoreSavedSession() {
 /**
  * 後端是否啟用 Email 驗證（沒有設定寄信服務時，註冊不需要驗證碼、也不提供忘記密碼）。
  * 連不上後端時回傳 null。
- * @returns {Promise<{ emailVerification: boolean, passwordResetAvailable?: boolean, emailVerificationAvailable?: boolean, themes?: any } | null>}
+ * @returns {Promise<{ emailVerification: boolean, passwordResetAvailable?: boolean, emailVerificationAvailable?: boolean, googleClientId?: string, themes?: any } | null>}
  */
 export async function getAuthConfig() {
   try {

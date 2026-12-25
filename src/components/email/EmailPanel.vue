@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { apiRequest, authEmail, authToken } from '../../services/authSession.js'
+import { apiRequest, authEmail, authToken, hasPassword } from '../../services/authSession.js'
 import { emailMessages } from './emailMessages.js'
 
 const props = defineProps({ compact: Boolean })
@@ -50,6 +50,7 @@ function stopEditing() {
 }
 
 function startEditing() {
+  if (!hasPassword.value) return
   stopEditing()
   editing.value = true
   nextTick(() => firstInput.value?.focus())
@@ -206,7 +207,7 @@ defineExpose({ refresh })
           </button>
           <button v-if="waiting" type="button" :disabled="busy || loading" @click="refresh(true)">{{ t('check') }}</button>
           <button v-if="status.pendingChange" type="button" :disabled="busy || loading" @click="submit('cancel')">{{ t('cancelChange') }}</button>
-          <button type="button" :disabled="busy" :class="{ 'email-panel__primary': !status.maskedEmail }" @click="startEditing">
+          <button v-if="hasPassword" type="button" :disabled="busy" :class="{ 'email-panel__primary': !status.maskedEmail }" @click="startEditing">
             {{ t(status.maskedEmail ? 'change' : 'add') }}
           </button>
         </div>

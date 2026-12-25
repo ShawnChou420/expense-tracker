@@ -1,10 +1,13 @@
 <script setup>
 // 登入／註冊／忘記密碼。後端有設定寄信服務時，註冊與重設密碼都需要 Email 驗證碼。
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { showToast } from 'vant'
 import { useI18n } from 'vue-i18n'
 import { localizeMessage } from '../i18n/messages.js'
-import { getAuthConfig, isApiAvailable, requestEmailCode, signIn } from '../services/authSession.js'
+import {
+  getAuthConfig, isApiAvailable, requestEmailCode, signIn, signInWithGoogle, webGoogleClientId,
+} from '../services/authSession.js'
+import GoogleSignInButton from './GoogleSignInButton.vue'
 import { passwordChecks, passwordPolicyError } from '../domain/password.js'
 
 const props = defineProps({
@@ -27,6 +30,10 @@ const showPassword = ref(false)
 const busy = ref(false)
 const error = ref('')
 const errorAction = ref(null) // { label, run }
+const emailField = ref(null)
+const passwordField = ref(null)
+const googleClientId = ref('')
+const guideToGoogle = ref(false)
 const emailVerification = ref(false)
 const passwordReset = ref(false)
 // 是否已從後端確認過 Email 驗證設定；連不上時為 false，註冊前會再試一次
@@ -44,6 +51,8 @@ watch(
       showPassword.value = false
       step.value = 'form'
       configLoaded.value = false
+      googleClientId.value = ''
+      guideToGoogle.value = false
       return
     }
     error.value = ''
@@ -56,7 +65,8 @@ onBeforeUnmount(() => clearInterval(timer))
 
 async function loadConfig() {
   const config = await getAuthConfig()
-  if (config) {
+  if (config && props.show) {
+    googleClientId.value = webGoogleClientId(config)
     emailVerification.value = Boolean(config.emailVerification)
     passwordReset.value = config.passwordResetAvailable ?? emailVerification.value
     configLoaded.value = true
@@ -74,6 +84,7 @@ const checks = computed(() => passwordChecks(password.value))
 const showChecks = computed(() => mode.value !== 'login' && Boolean(password.value))
 
 function switchMode(next) {
+  guideToGoogle.value = false
   mode.value = next
   step.value = 'form'
   code.value = ''
@@ -95,6 +106,35 @@ function fail(message, action = null) {
   // domain／後端的繁中訊息轉成目前語系；不認得的原樣顯示
   error.value = localizeMessage(message)
   errorAction.value = action
+}
+
+async function googleLogin(credential) {
+  if (!props.show || busy.value || !googleClientId.value || step.value !== 'form' || mode.value === 'forgot') return
+  busy.value = true
+  error.value = ''
+  errorAction.value = null
+  try {
+    const result = await signInWithGoogle(credential)
+    showToast(t(result.newAccount ? 'auth.registerDone' : 'auth.googleSignedIn'))
+    emit('update:show', false)
+    emit('signed-in', { kind: result.newAccount ? 'register' : 'login' })
+  } catch (err) {
+    if (err.code === 'ACCOUNT_EXISTS_LOGIN_REQUIRED') {
+      switchMode('login')
+      guideToGoogle.value = true
+      fail(err.message, {
+        label: t('auth.usePassword'),
+        run() {
+          errorAction.value = null
+          nextTick(() => (emailValid.value ? passwordField : emailField).value?.focus())
+        },
+      })
+    } else {
+      fail(err.message || t('errors.operationFailed'))
+    }
+  } finally {
+    busy.value = false
+  }
 }
 
 async function sendCode() {
@@ -147,7 +187,7 @@ async function submit() {
     step.value = 'form'
     mode.value = 'login'
     emit('update:show', false)
-    emit('signed-in', { kind })
+    emit('signed-in', { kind, linkGoogle: guideToGoogle.value })
   } catch (err) {
     const message = err.message || t('errors.operationFailed')
     if (mode.value === 'login' && message.includes('不正確')) {
@@ -184,6 +224,8 @@ const primaryLabel = computed(() => {
     position="bottom"
     round
     safe-area-inset-bottom
+    :close-on-click-overlay="!busy"
+    :close-on-popstate="!busy"
     @update:show="emit('update:show', $event)"
   >
     <form class="auth-sheet" novalidate @submit.prevent="submit">
@@ -192,19 +234,24 @@ const primaryLabel = computed(() => {
           v-if="mode !== 'login'"
           type="button"
           class="auth-sheet__back"
+          :disabled="busy"
           :aria-label="t('auth.backToLogin')"
           @click="step === 'code' ? (step = 'form') : switchMode('login')"
         >
           <van-icon name="arrow-left" />
         </button>
         <h2>{{ title }}</h2>
-        <button type="button" :aria-label="t('common.close')" @click="emit('update:show', false)">
+        <button type="button" :disabled="busy" :aria-label="t('common.close')" @click="emit('update:show', false)">
           <van-icon name="cross" />
         </button>
       </div>
 
       <p v-if="guestNote" class="auth-sheet__guest-note">{{ t('signup.temporaryNote') }}</p>
-      <p v-if="mode === 'login'">{{ t('auth.loginIntro') }}</p>
+      <p v-if="mode === 'login' && googleClientId" class="auth-sheet__consent">
+        {{ t('auth.googleNotice') }}
+        <button type="button" class="auth-sheet__link" :disabled="busy" @click="emit('open-privacy')">{{ t('more.privacy') }}</button>
+      </p>
+      <p v-else-if="mode === 'login'">{{ t('auth.loginIntro') }}</p>
       <p v-else-if="mode === 'register' && step === 'form'">
         {{ emailVerification ? t('auth.registerIntroCode') : t('auth.registerIntro') }}
       </p>
@@ -212,7 +259,17 @@ const primaryLabel = computed(() => {
       <p v-if="!isApiAvailable" class="auth-sheet__warning">{{ t('auth.apiMissing') }}</p>
 
       <template v-if="step === 'form'">
+        <template v-if="show && googleClientId && mode !== 'forgot'">
+          <GoogleSignInButton
+            :key="mode"
+            :client-id="googleClientId"
+            :disabled="busy"
+            @credential="googleLogin"
+          />
+          <div class="auth-sheet__divider">{{ t('auth.or') }}</div>
+        </template>
         <van-field
+          ref="emailField"
           v-model="email"
           label="Email"
           type="email"
@@ -223,6 +280,7 @@ const primaryLabel = computed(() => {
         />
         <van-field
           v-if="mode !== 'forgot'"
+          ref="passwordField"
           v-model="password"
           :label="t('account.password')"
           :type="showPassword ? 'text' : 'password'"
@@ -283,13 +341,13 @@ const primaryLabel = computed(() => {
         <van-icon name="warning-o" aria-hidden="true" />
         <span>
           {{ error }}
-          <button v-if="errorAction" type="button" @click="errorAction.run()">{{ errorAction.label }}</button>
+          <button v-if="errorAction" :disabled="busy" type="button" @click="errorAction.run()">{{ errorAction.label }}</button>
         </span>
       </div>
 
       <p v-if="mode === 'register'" class="auth-sheet__consent">
         {{ t('auth.agreePrefix') }}
-        <button type="button" class="auth-sheet__link" @click="emit('open-privacy')">{{ t('more.privacy') }}</button>
+        <button type="button" class="auth-sheet__link" :disabled="busy" @click="emit('open-privacy')">{{ t('more.privacy') }}</button>
       </p>
       <van-button block type="primary" native-type="submit" :disabled="!isApiAvailable || busy" :loading="busy">
         {{ primaryLabel }}
@@ -297,10 +355,10 @@ const primaryLabel = computed(() => {
 
       <div class="auth-sheet__links">
         <template v-if="mode === 'login'">
-          <button type="button" class="auth-sheet__switch" @click="switchMode('register')">{{ t('auth.noAccount') }}</button>
-          <button v-if="passwordReset" type="button" class="auth-sheet__link" @click="switchMode('forgot')">{{ t('account.forgotPassword') }}</button>
+          <button type="button" class="auth-sheet__switch" :disabled="busy" @click="switchMode('register')">{{ t('auth.noAccount') }}</button>
+          <button v-if="passwordReset" type="button" class="auth-sheet__link" :disabled="busy" @click="switchMode('forgot')">{{ t('account.forgotPassword') }}</button>
         </template>
-        <button v-else type="button" class="auth-sheet__switch" @click="switchMode('login')">{{ t('auth.haveAccount') }}</button>
+        <button v-else type="button" class="auth-sheet__switch" :disabled="busy" @click="switchMode('login')">{{ t('auth.haveAccount') }}</button>
       </div>
     </form>
   </van-popup>
@@ -310,10 +368,11 @@ const primaryLabel = computed(() => {
 .auth-sheet {
   display: grid;
   gap: 12px;
-  max-height: min(86dvh, 720px);
+  grid-template-columns: minmax(0, 1fr);
+  max-height: min(90dvh, 740px);
   overflow-y: auto;
   padding: 20px var(--page-horizontal-padding, 18px) calc(24px + env(safe-area-inset-bottom));
-  background: #fff;
+  background: var(--et-surface);
 }
 .auth-sheet__header {
   display: flex;
@@ -321,51 +380,66 @@ const primaryLabel = computed(() => {
   gap: 4px;
 }
 .auth-sheet__header h2 {
+  font-family: var(--et-title);
   flex: 1;
   margin: 0;
-  color: #1b2a3b;
+  color: var(--et-text);
   font-size: 20px;
 }
 .auth-sheet__header button {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border: 0;
   background: transparent;
-  color: #657588;
+  color: var(--et-muted);
   font-size: 18px;
 }
 .auth-sheet__header .auth-sheet__back {
   margin-left: -10px;
-  color: #1b2a3b;
+  color: var(--et-text);
 }
 .auth-sheet p,
 .auth-sheet small {
   margin: 0;
-  color: #657588;
+  color: var(--et-muted);
   font-size: 13px;
   line-height: 1.5;
 }
 .auth-sheet .auth-sheet__warning {
-  color: #b45309;
+  color: var(--et-accent);
 }
 .auth-sheet :deep(.van-button) {
   min-height: 44px;
-  border-radius: 12px;
+  border-radius: var(--et-button);
+}
+.auth-sheet__divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--et-muted);
+  font-size: 13px;
+}
+.auth-sheet__divider::before,
+.auth-sheet__divider::after {
+  flex: 1;
+  height: 1px;
+  background: var(--color-border, #d6dee8);
+  content: '';
 }
 .auth-sheet__sent {
   display: flex;
   gap: 10px;
   padding: 12px 14px;
-  border-radius: 12px;
-  background: #eef5fe;
-  color: #1b2a3b;
+  border-radius: var(--et-button);
+  background: var(--et-soft);
+  color: var(--et-text);
   font-size: 14px;
   line-height: 1.5;
 }
 .auth-sheet__sent .van-icon {
   flex: none;
   margin-top: 2px;
-  color: #1268da;
+  color: var(--et-primary);
   font-size: 20px;
 }
 .auth-sheet__sent strong {
@@ -377,7 +451,7 @@ const primaryLabel = computed(() => {
 .auth-sheet__code {
   display: grid;
   gap: 6px;
-  color: #1b2a3b;
+  color: var(--et-text);
   font-size: 14px;
   font-weight: 700;
 }
@@ -385,9 +459,10 @@ const primaryLabel = computed(() => {
   width: 100%;
   min-height: 56px;
   box-sizing: border-box;
-  border: 1.5px solid #d6dee8;
-  border-radius: 12px;
-  color: #1b2a3b;
+  border: 1.5px solid var(--et-line);
+  background: var(--et-surface);
+  border-radius: var(--et-button);
+  color: var(--et-text);
   font: inherit;
   font-size: 28px;
   font-weight: 800;
@@ -396,30 +471,30 @@ const primaryLabel = computed(() => {
   text-align: center;
 }
 .auth-sheet__code input:focus {
-  border-color: #1268da;
+  border-color: var(--et-primary);
   outline: none;
 }
 .auth-sheet__resend {
   justify-self: start;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0;
   border: 0;
   background: none;
-  color: #1268da;
+  color: var(--et-primary);
   font: inherit;
   font-size: 14px;
   font-weight: 700;
 }
 .auth-sheet__resend:disabled {
-  color: #9aa7b6;
+  color: var(--et-muted);
 }
 .auth-sheet__error {
   display: flex;
   gap: 8px;
   padding: 10px 12px;
-  border-radius: 12px;
-  background: #fdecec;
-  color: #b42318;
+  border-radius: var(--et-button);
+  background: color-mix(in srgb, var(--et-danger) 8%, var(--et-surface));
+  color: var(--et-danger);
   font-size: 13px;
   line-height: 1.5;
 }
@@ -428,12 +503,12 @@ const primaryLabel = computed(() => {
   margin-top: 2px;
 }
 .auth-sheet__error button {
-  display: inline;
-  margin-left: 4px;
+  display: block;
+  min-height: 44px;
   padding: 0;
   border: 0;
   background: none;
-  color: #1268da;
+  color: var(--et-primary);
   font: inherit;
   font-weight: 700;
   text-decoration: underline;
@@ -441,30 +516,31 @@ const primaryLabel = computed(() => {
 .auth-sheet__links {
   display: flex;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
 }
 .auth-sheet__consent {
   margin: 0;
-  color: #657588;
+  color: var(--et-muted);
   font-size: 13px;
 }
 .auth-sheet__consent .auth-sheet__link {
-  min-height: 32px;
+  min-height: 44px;
   padding: 0 2px;
   font-size: 13px;
 }
 .auth-sheet__switch,
 .auth-sheet__link {
-  min-height: 40px;
+  min-height: 44px;
   border: 0;
   background: transparent;
-  color: #166dd1;
+  color: var(--et-primary);
   font: inherit;
   font-size: 14px;
   font-weight: 700;
 }
 .auth-sheet__link {
-  color: #657588;
+  color: var(--et-muted);
 }
 .auth-sheet__rules {
   display: flex;
@@ -473,7 +549,7 @@ const primaryLabel = computed(() => {
   margin: 0;
   padding: 0;
   list-style: none;
-  color: #8a97a6;
+  color: var(--et-muted);
   font-size: 13px;
 }
 .auth-sheet__rules li {
@@ -482,6 +558,6 @@ const primaryLabel = computed(() => {
   gap: 4px;
 }
 .auth-sheet__rules li.is-ok {
-  color: #15803d;
+  color: var(--et-positive);
 }
 </style>

@@ -7,7 +7,7 @@ function requireMember() {
 }
 
 export const accountRepository = {
-  /** @returns {Promise<{ email: string, nickname: string | null, createdAt: string | null }>} */
+  /** @returns {Promise<{ email: string, nickname: string | null, createdAt: string | null, hasPassword?: boolean, googleLinked?: boolean }>} */
   async get() {
     requireMember()
     return apiRequest('/account')
@@ -29,9 +29,10 @@ export const accountRepository = {
     })
   },
   /** 刪除帳號與所有私人資料；成功後後端已刪除所有 session，前端需自行清除登入狀態。 */
-  async deleteAccount(password) {
+  async deleteAccount(password, googleIdToken = '') {
     requireMember()
-    return apiRequest('/account/delete', { method: 'POST', body: { password } })
+    const body = !password && googleIdToken ? { googleIdToken } : { password }
+    return apiRequest('/account/delete', { method: 'POST', body })
   },
   /** Apple Pay 自動記帳：目前金鑰狀態（不含金鑰本身） */
   async quickEntryStatus() {

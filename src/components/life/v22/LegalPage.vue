@@ -1,10 +1,12 @@
 <script setup>
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { CONTACT_EMAIL, PRIVACY_UPDATED } from '../../../config/beta.js'
 import LanguageSwitcher from '../../LanguageSwitcher.vue'
 import Glyph from './Glyph.vue'
 import { useWords } from './words.js'
 const w = useWords()
+const { t } = useI18n()
 const props = defineProps({ page: String, modal: Boolean })
 const emit = defineEmits(['close'])
 const sections = computed(() =>
@@ -36,6 +38,11 @@ const sections = computed(() =>
     <section v-for="[heading, body] in sections" :key="heading">
       <h3>{{ w(heading) }}</h3>
       <p>{{ w(body) }}</p>
+      <template v-if="body === 'memberDisclosure'">
+        <p>{{ t('privacy.saved.google') }}</p>
+        <p>{{ t('privacy.saved.fuel') }}</p>
+      </template>
+      <p v-if="body === 'deleteDisclosure'">{{ t('privacy.delete.account') }}</p>
     </section>
     <a v-if="CONTACT_EMAIL" :href="'mailto:' + CONTACT_EMAIL">{{ CONTACT_EMAIL }}</a>
   </article>

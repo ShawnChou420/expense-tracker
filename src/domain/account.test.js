@@ -60,6 +60,15 @@ describe('刪除帳號', () => {
     expect(deleteAccountError('')).toBe('請輸入密碼以確認刪除')
     expect(deleteAccountError('any-old-password')).toBe('')
   })
+
+  it('純 Google 刪除需重新確認，不能用另一種方式代替', () => {
+    expect(deleteAccountError('ignored', { hasPassword: false })).toBe('請重新使用 Google 確認身分')
+    expect(deleteAccountError('', { hasPassword: false, googleIdToken: '   ' })).not.toBe('')
+    expect(deleteAccountError('', { hasPassword: false, googleIdToken: 'fresh' })).toBe('')
+    expect(deleteAccountError('', { hasPassword: true, googleIdToken: 'fresh' })).toBe(
+      '請輸入密碼以確認刪除',
+    )
+  })
 })
 
 describe('註冊日期', () => {

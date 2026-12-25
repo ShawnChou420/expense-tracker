@@ -1,8 +1,11 @@
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { showConfirmDialog, showToast } from 'vant'
 import { useI18n } from 'vue-i18n'
 import { localizeMessage } from '../i18n/messages.js'
+import { Capacitor } from '@capacitor/core'
+import { authToken, getAuthConfig, linkGoogle, webGoogleClientId } from '../services/authSession.js'
+import GoogleSignInButton from './GoogleSignInButton.vue'
 import LanguageSwitcher from './LanguageSwitcher.vue'
 import QuickEntrySetup from './QuickEntrySetup.vue'
 import { accountRepository } from '../repositories/accountRepository.js'
@@ -16,7 +19,7 @@ import {
   passwordChangeError,
 } from '../domain/account.js'
 
-const props = defineProps({ show: Boolean })
+const props = defineProps({ show: Boolean, focusGoogle: Boolean })
 const { t } = useI18n()
 const emit = defineEmits([
   'update:show',
@@ -35,6 +38,28 @@ const passwordForm = reactive({ currentPassword: '', newPassword: '', confirmPas
 const changingPassword = ref(false)
 const deletePassword = ref('')
 const deleting = ref(false)
+const native = Capacitor.isNativePlatform()
+const hasPassword = computed(() => account.value?.hasPassword !== false)
+const googleClientId = ref('')
+const googleBlock = ref(null)
+const googleError = ref('')
+const checkingGoogle = ref(false)
+const linking = ref(false)
+const confirmingDelete = ref(false)
+const busy = computed(
+  () => linking.value || deleting.value || changingPassword.value || savingNickname.value,
+)
+
+async function loadGoogle() {
+  const owner = authToken.value
+  checkingGoogle.value = true
+  const config = await getAuthConfig()
+  if (!props.show || owner !== authToken.value) return
+  googleClientId.value = webGoogleClientId(config)
+  checkingGoogle.value = false
+  if (!config && !native) googleError.value = t('auth.googleUnavailable')
+  else googleError.value = ''
+}
 const checks = computed(() => passwordChecks(passwordForm.newPassword))
 const nicknameChanged = computed(
   () => normalizeNickname(nickname.value) !== (account.value?.nickname || ''),
@@ -48,13 +73,22 @@ function resetPasswordForm() {
 }
 
 async function load() {
+  const owner = authToken.value
   loading.value = true
   loadError.value = ''
+  void loadGoogle()
   try {
-    account.value = await accountRepository.get()
-    nickname.value = account.value.nickname || ''
+    const data = await accountRepository.get()
+    if (!props.show || authToken.value !== owner) return
+    account.value = data
+    nickname.value = data.nickname || ''
+    if (props.focusGoogle) {
+      await nextTick()
+      googleBlock.value?.focus({ preventScroll: true })
+      googleBlock.value?.scrollIntoView({ block: 'center' })
+    }
   } catch (error) {
-    loadError.value = error.message
+    loadError.value = localizeMessage(error.message)
   } finally {
     loading.value = false
   }
@@ -65,7 +99,12 @@ watch(
   () => props.show,
   (open) => {
     if (open) load()
-    else resetPasswordForm()
+    else {
+      resetPasswordForm()
+      account.value = null
+      googleClientId.value = ''
+      confirmingDelete.value = false
+    }
   },
   { immediate: true },
 )
@@ -101,27 +140,75 @@ async function changePassword() {
   }
 }
 
-async function deleteAccount() {
-  const error = deleteAccountError(deletePassword.value)
-  if (error) return showToast(localizeMessage(error))
+async function bindGoogle(credential) {
+  if (busy.value || !props.show || !hasPassword.value || account.value?.googleLinked) return
+  const owner = authToken.value
+  linking.value = true
+  googleError.value = ''
   try {
-    await showConfirmDialog({
+    let linked
+    try {
+      linked = await linkGoogle(credential)
+    } catch (failure) {
+      if (failure.code !== 'GOOGLE_EMAIL_CONFIRMATION_REQUIRED') throw failure
+      if (!props.show || authToken.value !== owner) return
+      const confirmed = await showConfirmDialog({
+        title: t('account.differentEmail'),
+        message: t('account.confirmDifferentEmail', {
+          google: failure.googleEmail,
+          email: account.value.email,
+        }),
+        confirmButtonText: t('account.confirmLink'),
+        cancelButtonText: t('common.cancel'),
+      }).then(
+        () => true,
+        () => false,
+      )
+      if (!confirmed || !props.show || authToken.value !== owner) return
+      linked = await linkGoogle(credential, true)
+    }
+    if (linked && props.show && authToken.value === owner) {
+      account.value.googleLinked = true
+      showToast(t('account.googleLinked'))
+    }
+  } catch (error) {
+    if (authToken.value === owner) googleError.value = localizeMessage(error.message)
+  } finally {
+    linking.value = false
+  }
+}
+
+async function deleteAccount(googleIdToken = '') {
+  if (busy.value || !props.show || (!hasPassword.value && !confirmingDelete.value)) return
+  const owner = authToken.value
+  const error = deleteAccountError(deletePassword.value, {
+    hasPassword: hasPassword.value,
+    googleIdToken,
+  })
+  if (error) return showToast(localizeMessage(error))
+  deleting.value = true
+  try {
+    const confirmed = await showConfirmDialog({
       title: t('account.deleteConfirmTitle'),
       message: t('account.deleteConfirmMessage'),
       confirmButtonText: t('account.deleteForever'),
-      confirmButtonColor: '#ee0a24',
-    })
-  } catch {
-    return // 使用者取消
-  }
-  deleting.value = true
-  try {
-    await accountRepository.deleteAccount(deletePassword.value)
+      cancelButtonText: t('common.cancel'),
+      confirmButtonColor: 'var(--et-danger)',
+    }).then(
+      () => true,
+      () => false,
+    )
+    if (!confirmed || !props.show || owner !== authToken.value) return
+    await accountRepository.deleteAccount(
+      hasPassword.value ? deletePassword.value : '',
+      googleIdToken,
+    )
     deletePassword.value = ''
-    emit('account-deleted')
+    if (owner === authToken.value) emit('account-deleted')
   } catch (error) {
-    showToast(localizeMessage(error.message))
+    if (owner === authToken.value) showToast(localizeMessage(error.message))
   } finally {
+    confirmingDelete.value = false
     deleting.value = false
   }
 }
@@ -134,12 +221,19 @@ async function deleteAccount() {
     round
     safe-area-inset-bottom
     class="account-popup"
+    :close-on-click-overlay="!busy"
+    :close-on-popstate="!busy"
     @update:show="emit('update:show', $event)"
   >
     <div class="account-page">
       <div class="account-page__header">
         <h2>{{ t('account.profileTitle') }}</h2>
-        <button type="button" :aria-label="t('common.close')" @click="emit('update:show', false)">
+        <button
+          type="button"
+          :disabled="busy"
+          :aria-label="t('common.close')"
+          @click="emit('update:show', false)"
+        >
           <van-icon name="cross" />
         </button>
       </div>
@@ -178,14 +272,50 @@ async function deleteAccount() {
               plain
               type="primary"
               native-type="submit"
-              :disabled="!nicknameChanged || savingNickname"
+              :disabled="!nicknameChanged || busy"
               :loading="savingNickname"
               >{{ t('account.saveDisplayName') }}</van-button
             >
           </form>
         </section>
 
-        <section class="account-card-block" aria-labelledby="account-password-title">
+        <section
+          v-if="account.googleLinked || googleClientId || focusGoogle || googleError"
+          ref="googleBlock"
+          class="account-card-block account-google"
+          tabindex="-1"
+          aria-labelledby="account-google-title"
+        >
+          <h3 id="account-google-title">
+            {{ account.googleLinked ? t('account.googleLinked') : t('account.linkGoogle') }}
+          </h3>
+          <small v-if="!hasPassword">{{ t('account.googleOnly') }}</small>
+          <template v-else-if="!account.googleLinked">
+            <small>{{ t('account.googleLinkHint') }}</small>
+            <van-loading v-if="checkingGoogle || linking" size="20px">{{
+              t('common.loading')
+            }}</van-loading>
+            <GoogleSignInButton
+              v-if="show && googleClientId"
+              :client-id="googleClientId"
+              :disabled="busy"
+              @credential="bindGoogle"
+            />
+            <template v-else-if="!checkingGoogle">
+              <small v-if="!googleError">{{ t('errors.googleDisabled') }}</small>
+              <van-button plain block type="primary" @click="loadGoogle">{{
+                t('common.retry')
+              }}</van-button>
+            </template>
+            <p v-if="googleError" class="account-page__error" role="alert">{{ googleError }}</p>
+          </template>
+        </section>
+
+        <section
+          v-if="hasPassword"
+          class="account-card-block"
+          aria-labelledby="account-password-title"
+        >
           <h3 id="account-password-title">{{ t('account.changePassword') }}</h3>
           <form class="account-page__form" @submit.prevent="changePassword">
             <!-- 讓瀏覽器密碼管理員對應到正確帳號 -->
@@ -231,7 +361,7 @@ async function deleteAccount() {
               block
               type="primary"
               native-type="submit"
-              :disabled="changingPassword"
+              :disabled="busy"
               :loading="changingPassword"
               >{{ t('account.updatePassword') }}</van-button
             >
@@ -254,6 +384,7 @@ async function deleteAccount() {
         plain
         type="danger"
         class="account-page__signout"
+        :disabled="busy"
         @click="emit('sign-out')"
         >{{ t('account.logout') }}</van-button
       >
@@ -265,7 +396,7 @@ async function deleteAccount() {
       >
         <h3 id="account-delete-title">{{ t('account.deleteAccount') }}</h3>
         <small>{{ t('account.deleteWarning') }}</small>
-        <form class="account-page__form" @submit.prevent="deleteAccount">
+        <form v-if="hasPassword" class="account-page__form" @submit.prevent="deleteAccount()">
           <van-field
             v-model="deletePassword"
             :label="t('account.password')"
@@ -277,11 +408,55 @@ async function deleteAccount() {
             block
             type="danger"
             native-type="submit"
-            :disabled="deleting"
+            :disabled="busy"
             :loading="deleting"
             >{{ t('account.deleteAccountForever') }}</van-button
           >
         </form>
+        <van-loading v-else-if="checkingGoogle" size="20px">{{ t('common.loading') }}</van-loading>
+        <template v-else-if="googleClientId">
+          <van-button
+            v-if="!confirmingDelete"
+            block
+            type="danger"
+            :disabled="busy"
+            @click="confirmingDelete = true"
+          >
+            {{ t('account.deleteAccountForever') }}
+          </van-button>
+          <template v-else>
+            <small>{{ t('account.googleDelete') }}</small>
+            <GoogleSignInButton
+              v-if="show"
+              :client-id="googleClientId"
+              :disabled="busy"
+              @credential="deleteAccount"
+            />
+            <van-button
+              block
+              plain
+              :disabled="busy"
+              :loading="deleting"
+              @click="confirmingDelete = false"
+            >
+              {{ t('common.cancel') }}
+            </van-button>
+          </template>
+        </template>
+        <template v-else>
+          <small>{{ t('account.googleRecovery') }}</small>
+          <a
+            v-if="native"
+            class="account-page__web"
+            href="https://expense-tracker-web-pb1l.onrender.com/app"
+            target="_blank"
+            rel="noopener noreferrer"
+            >{{ t('account.openWeb') }}</a
+          >
+          <van-button v-else plain block type="primary" @click="loadGoogle">{{
+            t('common.retry')
+          }}</van-button>
+        </template>
       </section>
       <button type="button" class="account-page__privacy" @click="emit('open-privacy')">
         {{ t('more.privacy') }}
@@ -294,15 +469,16 @@ async function deleteAccount() {
 .account-page__language {
   margin: 4px 0 6px;
   overflow: hidden;
-  border-radius: 8px;
+  border-radius: var(--et-button);
 }
 .account-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   max-height: min(90dvh, 820px);
   overflow-y: auto;
   padding: 20px var(--page-horizontal-padding, 18px) calc(24px + env(safe-area-inset-bottom));
-  background: #f5f8fc;
+  background: var(--et-bg);
 }
 .account-page__header {
   display: flex;
@@ -310,39 +486,52 @@ async function deleteAccount() {
   justify-content: space-between;
 }
 .account-page__header h2 {
+  font-family: var(--et-title);
   margin: 0;
-  color: #1b2a3b;
+  color: var(--et-text);
   font-size: 20px;
 }
 .account-page__header button {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border: 0;
   background: transparent;
-  color: #657588;
+  color: var(--et-muted);
 }
 .account-page__loading {
   justify-content: center;
   padding: 24px 0;
 }
+.account-google:focus {
+  outline: 2px solid var(--et-primary);
+  outline-offset: 2px;
+}
+.account-page__web {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  color: var(--et-primary);
+}
 .account-card-block {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: 12px;
   padding: 16px;
   border: 1px solid var(--color-border, #e3ebf5);
-  border-radius: 16px;
-  background: #fff;
-  box-shadow: 0 6px 18px rgba(29, 66, 106, 0.05);
+  border-radius: var(--et-radius);
+  background: var(--et-surface);
+  box-shadow: var(--et-shadow);
 }
 .account-card-block--danger {
-  border-color: #fbd5d5;
+  border-color: color-mix(in srgb, var(--et-danger) 35%, var(--et-surface));
 }
 .account-card-block--danger h3 {
-  color: #c81e1e;
+  color: var(--et-danger);
 }
 .account-card-block h3 {
   margin: 0;
-  color: #1b2a3b;
+  color: var(--et-text);
   font-size: 16px;
   font-weight: 800;
 }
@@ -359,13 +548,13 @@ async function deleteAccount() {
 }
 .account-page__facts dt {
   flex: none;
-  color: #657588;
+  color: var(--et-muted);
   font-size: 13px;
 }
 .account-page__facts dd {
   overflow: hidden;
   margin: 0;
-  color: #1b2a3b;
+  color: var(--et-text);
   font-size: 14px;
   font-weight: 700;
   text-overflow: ellipsis;
@@ -376,8 +565,8 @@ async function deleteAccount() {
   gap: 10px;
 }
 .account-page__form :deep(.van-field) {
-  border-radius: 12px;
-  background: #f5f8fc;
+  border-radius: var(--et-button);
+  background: var(--et-bg);
 }
 .account-page__username {
   position: absolute;
@@ -394,7 +583,7 @@ async function deleteAccount() {
   margin: 0;
   padding: 0;
   list-style: none;
-  color: #8a97a6;
+  color: var(--et-muted);
   font-size: 13px;
 }
 .account-page__rules li {
@@ -403,28 +592,28 @@ async function deleteAccount() {
   gap: 4px;
 }
 .account-page__rules li.is-ok {
-  color: #15803d;
+  color: var(--et-positive);
 }
 .account-page small,
 .account-page__error {
   margin: 0;
-  color: #657588;
+  color: var(--et-muted);
   font-size: 13px;
   line-height: 1.5;
 }
 .account-page__error {
-  color: #b45309;
+  color: var(--et-accent);
 }
 .account-page :deep(.van-button) {
   min-height: 44px;
-  border-radius: 12px;
+  border-radius: var(--et-button);
 }
 .account-page__privacy {
   justify-self: center;
-  min-height: 40px;
+  min-height: 44px;
   border: 0;
   background: transparent;
-  color: #166dd1;
+  color: var(--et-primary);
   font: inherit;
   font-size: 14px;
   font-weight: 700;

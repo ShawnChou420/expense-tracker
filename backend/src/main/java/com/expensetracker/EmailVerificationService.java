@@ -75,7 +75,11 @@ public class EmailVerificationService {
     /** Serialize on the account and target before checking the rolling limits or superseding an older link. */
     @Transactional
     void request(long owner, String target, String password, String locale) {
-        if (!mail.linksEnabled()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "DISABLED");
+        if (!mail.linksEnabled()) {
+            if (target != null && !auth.accountFor(owner).hasPassword())
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, AuthService.GOOGLE_EMAIL_CHANGE_DISABLED);
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "DISABLED");
+        }
         var member = lock(owner);
         String address = target == null ? member.address() : target;
         AuthController.validateAddress(address);

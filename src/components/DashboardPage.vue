@@ -23,6 +23,8 @@ import {
 import { dashboardSettingsRepository } from '../repositories/inMemoryDashboardSettingsRepository.js'
 import { getNextOnboardingStep, getOnboardingSteps } from '../domain/onboarding.js'
 import {
+  DASHBOARD_MODULES,
+  isModuleAvailable,
   getDisplayOrder,
   getPromptOrder,
   getVisibleModuleIds,
@@ -82,6 +84,7 @@ const IncomeTrendChart = defineAsyncComponent(() => import('./IncomeTrendChart.v
 const ExpenseDonutChart = defineAsyncComponent(() => import('./ExpenseDonutChart.vue'))
 
 const props = defineProps({
+  focusModule: String,
   workRecords: { type: Array, required: true },
   active: Boolean,
   // 薪資頁的 PPE 與扣稅比率，用來算首頁的「本週預估實領」
@@ -669,23 +672,28 @@ function onVisibilityChange() {
   refreshDashboardData().catch(() => {})
 }
 
+// A Today shortcut reveals just this card for the current visit. Never save it into dashboardLayout.
+const shortcut = computed(() => {
+  const id = props.focusModule
+  return DASHBOARD_MODULES.some((row) => row.id === id) && isModuleAvailable(id, layoutContext.value) ? id : ''
+})
 const visibleModuleIds = computed(() => {
   if (guestWelcome.value) return [...(weeklyBudgetCents.value !== null ? ['weekly-budget'] : []), 'daily-quote']
   const ids = getVisibleModuleIds(layout.value, layoutContext.value)
   return homeState.value === 'C' ? ids.filter((id) => !NEW_MEMBER_HIDDEN.includes(id)) : ids
 })
-const show = (/** @type {string} */ id) => id === 'advanced' || visibleModuleIds.value.includes(id)
+const show = (/** @type {string} */ id) => id === 'advanced' || id === shortcut.value || visibleModuleIds.value.includes(id)
 // 今天有班（不含請假）時，今日班表排到最前面；只影響畫面順序，不改儲存的版面
 const hasShiftToday = computed(() =>
   props.workRecords.some((record) => record.workDate === liveToday.value && record.shiftType !== 'leave'),
 )
 const displayIds = computed(() => getDisplayOrder(visibleModuleIds.value, { hasShiftToday: hasShiftToday.value }))
 // 以 10 為間隔，留位置給固定的提示卡（薪資單入口、下一步）：放在一般模組之後、進階統計之前
-const orderStyle = (/** @type {string} */ id) => ({ order: displayIds.value.indexOf(id) * 10 })
+const orderStyle = (/** @type {string} */ id) => ({ order: id === shortcut.value ? -100 : displayIds.value.indexOf(id) * 10 })
 const visaRosterDays = computed(() => countRosterWorkDays(props.visaProgress?.counts))
 const promptOrder = computed(() => getPromptOrder(displayIds.value))
 const todayParts = computed(() => {
-  const part = (/** @type {string} */ id) => ({ visible: show(id), order: displayIds.value.indexOf(id) * 10 })
+  const part = (/** @type {string} */ id) => ({ visible: show(id), ...orderStyle(id) })
   return { tasks: part('today-tasks'), quote: part('daily-quote'), mood: part('mood-journal') }
 })
 async function updateLayout(/** @type {import('../domain/dashboardLayout.js').DashboardLayout} */ next) {
@@ -704,6 +712,16 @@ async function updateLayout(/** @type {import('../domain/dashboardLayout.js').Da
   }
 }
 
+function focusReport() {
+  const target = document.querySelector('[data-report="' + (shortcut.value || 'advanced') + '"]')
+  if (!target) return
+  if (shortcut.value) {
+    target.setAttribute('tabindex', '-1')
+    target.focus({ preventScroll: true })
+  }
+  target.scrollIntoView({ block: 'start' })
+}
+watch(shortcut, () => nextTick(focusReport))
 let unsubscribe = null
 onMounted(() => {
   clockTimer = setInterval(() => (now.value = new Date()), 60_000)
@@ -712,7 +730,7 @@ onMounted(() => {
   loadLifeSummary()
   document.addEventListener('visibilitychange', onVisibilityChange)
   // 從「報表與工具」進來時，直接看到進階統計；之後仍依自訂首頁的順序排
-  nextTick(() => document.getElementById('advanced-title')?.scrollIntoView({ block: 'start' }))
+  nextTick(focusReport)
 })
 // 回到首頁時重讀最近生活紀錄（日記可能在別處更新）
 watch(
@@ -847,7 +865,7 @@ async function saveTarget() {
       >
         <van-icon name="apps-o" aria-hidden="true" /><span class="home-header__customize-text">{{ t('dashboard.customize') }}</span>
       </button>
-      <LanguageSwitcher v-if="!authToken" class="home-header__language" />
+      <div v-if="!authToken" class="home-header__language"><LanguageSwitcher /></div>
       <button
         type="button"
         class="home-header__account"
@@ -962,7 +980,7 @@ async function saveTarget() {
       :action-label="t('dashboard.customize')"
       @action="customizeOpen = true"
     />
-    <div v-if="show('weekly-budget') && budgetCardEligible" class="home-module" :style="orderStyle('weekly-budget')">
+    <div v-if="show('weekly-budget') && (budgetCardEligible || shortcut === 'weekly-budget')" class="home-module" data-report="weekly-budget" :style="orderStyle('weekly-budget')">
       <WeeklyBudgetCard
         :budget-cents="weeklyBudgetCents"
         :loaded="budgetLoaded"
@@ -980,7 +998,7 @@ async function saveTarget() {
         @retry="retryBudget"
       />
     </div>
-    <div v-if="show('today-shift')" class="home-module" :style="orderStyle('today-shift')">
+    <div v-if="show('today-shift')" class="home-module" data-report="today-shift" :style="orderStyle('today-shift')">
       <TodayShiftCard
         :records="workRecords"
         :now="now"
@@ -998,13 +1016,13 @@ async function saveTarget() {
 
     </div>
 
-    <div v-if="show('fuel-prices')" class="home-module" :style="orderStyle('fuel-prices')">
-      <FuelPriceCard :now="now" />
+    <div v-if="show('fuel-prices')" class="home-module" data-report="fuel-prices" :style="orderStyle('fuel-prices')">
+      <FuelPriceCard :now="now" :hidden="amountsHidden" />
     </div>
 
     <TodaySection :today="liveToday" :parts="todayParts" />
 
-    <div v-if="show('weekly-pay')" class="home-module" :style="orderStyle('weekly-pay')">
+    <div v-if="show('weekly-pay')" class="home-module" data-report="weekly-pay" :style="orderStyle('weekly-pay')">
       <HeroCard
         :label="heroLabel"
         :amount="money(weeklyPay.netCents)"
@@ -1038,7 +1056,7 @@ async function saveTarget() {
       </HeroCard>
     </div>
 
-    <div v-if="show('latest-payslip') && latestPayslip" class="home-module" :style="orderStyle('latest-payslip')">
+    <div v-if="show('latest-payslip') && latestPayslip" class="home-module" data-report="latest-payslip" :style="orderStyle('latest-payslip')">
       <LatestPayslipCard
         :format="money"
         class="home-block"
@@ -1051,7 +1069,7 @@ async function saveTarget() {
       />
     </div>
 
-    <div v-if="show('weekly-balance')" class="home-module" :style="orderStyle('weekly-balance')">
+    <div v-if="show('weekly-balance')" class="home-module" data-report="weekly-balance" :style="orderStyle('weekly-balance')">
       <StatCard
         :label="t('dashboard.estimatedWeeklyBalance')"
         :badge="t('dashboard.estimate')"
@@ -1063,7 +1081,7 @@ async function saveTarget() {
       />
     </div>
 
-    <div v-if="show('pending-fares')" class="home-module" :style="orderStyle('pending-fares')">
+    <div v-if="show('pending-fares')" class="home-module" data-report="pending-fares" :style="orderStyle('pending-fares')">
       <StatCard
         :label="t('dashboard.pendingFares')"
         :value="money(pendingFares.pendingCents)"
@@ -1074,7 +1092,7 @@ async function saveTarget() {
       />
     </div>
 
-    <div v-if="show('quick-actions')" class="home-module" :style="orderStyle('quick-actions')">
+    <div v-if="show('quick-actions')" class="home-module" data-report="quick-actions" :style="orderStyle('quick-actions')">
       <QuickActions class="home-block" :actions="quickActions" @select="emit('quick-action', $event)" />
     </div>
 
@@ -1122,7 +1140,7 @@ async function saveTarget() {
       </div>
     </section>
 
-    <div v-if="show('savings-goal')" class="home-module" :style="orderStyle('savings-goal')">
+    <div v-if="show('savings-goal')" class="home-module" data-report="savings-goal" :style="orderStyle('savings-goal')">
       <!-- 還沒有目標：只佔一行入口，不放整張空卡 -->
       <button v-if="!savingGoal" type="button" class="home-row-cta" @click="openGoalEditor">
         <van-icon name="gold-coin-o" class="home-row-cta__icon" aria-hidden="true" />
@@ -1163,7 +1181,7 @@ async function saveTarget() {
     </div>
 
     <!-- 集簽：只有設定過集簽（且不是「目前不集簽」）才會出現；歷史班表照常保留 -->
-    <div v-if="show('visa-progress')" class="home-module" :style="orderStyle('visa-progress')">
+    <div v-if="show('visa-progress')" class="home-module" data-report="visa-progress" :style="orderStyle('visa-progress')">
       <VisaJourneyCard
         class="home-block"
         :settings="visaJourney"
@@ -1173,7 +1191,7 @@ async function saveTarget() {
       />
     </div>
 
-    <div v-if="show('tax-progress') && incomeYearProgress" class="home-module" :style="orderStyle('tax-progress')">
+    <div v-if="show('tax-progress') && incomeYearProgress" class="home-module" data-report="tax-progress" :style="orderStyle('tax-progress')">
       <ProgressCard
         class="home-block"
         :title="t('dashboard.taxTracker')"
@@ -1203,7 +1221,7 @@ async function saveTarget() {
       </ProgressCard>
     </div>
 
-    <div v-if="show('advanced')" class="home-module" :style="orderStyle('advanced')">
+    <div v-if="show('advanced')" class="home-module" data-report="advanced" :style="orderStyle('advanced')">
       <section class="advanced home-block" aria-labelledby="advanced-title">
         <button
           type="button"
@@ -1745,6 +1763,7 @@ async function saveTarget() {
 .home-modules > :deep(*) {
   margin-top: 0;
 }
+.home-modules :deep([data-report]) { scroll-margin-top: 60px; }
 .home-module {
   min-width: 0;
 }

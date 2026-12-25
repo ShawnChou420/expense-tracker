@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, ref } from '../src/lib/state.js'
 import { describe, expect, it } from 'vitest'
 import { useShiftCalculator } from '../src/composables/useShiftCalculator.js'
 

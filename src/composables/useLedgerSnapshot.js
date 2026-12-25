@@ -1,4 +1,4 @@
-import { ref, watch } from 'vue'
+import { ref, watch } from '../lib/state.js'
 import {
   expenseRepository,
   financialEntryRepository,
@@ -19,9 +19,9 @@ export function useLedgerSnapshot(onError = () => {}, onLoaded = () => {}) {
   const trips = ref([])
   const expenses = ref([])
   const passengers = ref([])
-  /** @type {import('vue').Ref<Array<any> | null>} */
+  /** @type {import('../lib/state.js').Ref<Array<any> | null>} */
   const salaryDeposits = ref(null)
-  /** @type {import('vue').Ref<Array<any>>} */
+  /** @type {import('../lib/state.js').Ref<Array<any>>} */
   const entries = ref([])
   const loaded = ref(false)
   let wanted = false

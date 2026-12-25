@@ -1,5 +1,5 @@
 import { migrateGuestLedger, migrateGuestExtras } from '../domain/guestLedger.js'
-import { ref } from 'vue'
+import { ref } from '../lib/state.js'
 import { browserStorage, createJsonStore } from './safeStorage.js'
 
 const KEY = 'et.guest-data.v2'

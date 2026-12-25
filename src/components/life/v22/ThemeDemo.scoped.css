@@ -1,0 +1,24 @@
+.demo-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.sample {
+  border: 1px solid var(--et-line);
+  background: var(--et-bg);
+  padding: 12px;
+  border-radius: var(--et-radius);
+  overflow: hidden;
+  margin: auto;
+  max-width: 440px;
+}
+.sample :deep(.et-actions) {
+  position: static;
+  background: none;
+}
+.sample :deep(.et-board) {
+  color: var(--et-text);
+}

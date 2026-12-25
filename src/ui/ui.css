@@ -1,0 +1,94 @@
+/* 基礎元件在 vant.css 之外需要的樣式 */
+.ui-fade-enter,
+.ui-center-enter {
+  animation: ui-fade 0.3s ease-out both;
+}
+.ui-fade-leave,
+.ui-center-leave {
+  animation: ui-fade 0.3s ease-in reverse both;
+  pointer-events: none;
+}
+.ui-bottom-enter {
+  animation: ui-slide 0.3s ease-out both;
+}
+.ui-bottom-leave {
+  animation: ui-slide-out 0.3s ease-in both;
+  pointer-events: none;
+}
+@keyframes ui-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ui-slide {
+  from {
+    translate: 0 100%;
+  }
+}
+@keyframes ui-slide-out {
+  to {
+    translate: 0 100%;
+  }
+}
+.ui-picker-column {
+  overflow: hidden auto;
+  height: 100%;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+.ui-picker-column::-webkit-scrollbar {
+  display: none;
+}
+.ui-picker-column .van-picker-column__wrapper {
+  padding-block: 110px;
+}
+.ui-picker-column li {
+  scroll-snap-align: center;
+}
+/* 按鈕外觀歸零，和其他圖示一致 */
+.ui-calendar-action {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+  color: inherit;
+}
+/* 除了第一列，每個收合區塊上方有分隔線 */
+.van-collapse-item + .van-collapse-item::after {
+  position: absolute;
+  box-sizing: border-box;
+  content: ' ';
+  pointer-events: none;
+  top: 0;
+  right: var(--van-padding-md);
+  left: var(--van-padding-md);
+  border-top: 1px solid var(--van-cell-border-color);
+  transform: scaleY(0.5);
+}
+.ui-calendar-note {
+  padding: 0 16px 6px;
+  text-align: center;
+  font-size: 13px;
+}
+.ui-calendar-popup {
+  height: auto;
+  max-height: 88%;
+}
+.van-tab--active .van-tab__text {
+  box-shadow: 0 9px 0 -6px var(--van-tabs-bottom-bar-color);
+}
+.van-tab__panel[hidden] {
+  display: none;
+}
+.van-popup:focus {
+  outline: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  [class*='ui-'][class*='-enter'],
+  [class*='ui-'][class*='-leave'],
+  .van-collapse-item__wrapper {
+    animation: none;
+    transition: none;
+  }
+}

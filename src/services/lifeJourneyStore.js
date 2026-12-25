@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { ref } from '../lib/state.js'
 import { browserStorage, createJsonStore } from './safeStorage.js'
 import { normalizeJourney } from '../domain/lifeJourney.js'
 

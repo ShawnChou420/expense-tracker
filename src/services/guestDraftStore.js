@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, ref } from '../lib/state.js'
 import { browserStorage, createJsonStore } from './safeStorage.js'
 import { createGuestDraft, isPersonalizedDraft, migrateDraft } from '../domain/guestDraft.js'
 

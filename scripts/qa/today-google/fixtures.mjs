@@ -37,7 +37,7 @@ export async function visit(
   page.setDefaultTimeout(7000)
   page.on('pageerror', (error) => problems.push(error.message))
   page.on('console', (msg) => {
-    if (msg.type() === 'warning' && msg.text().includes('[Vue warn]'))
+    if (msg.type() === 'error' && /React|act\(/.test(msg.text()))
       problems.push(msg.text().split('\n').slice(0, 2).join(' ').slice(0, 260))
   })
   await page.addInitScript(

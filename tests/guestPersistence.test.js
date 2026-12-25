@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { nextTick, ref } from 'vue'
+import { nextTick, ref } from '../src/lib/state.js'
 
 function memory() {
   const data = new Map()

@@ -82,7 +82,7 @@ export async function livePage(
   page.setDefaultTimeout(8500)
   page.on('pageerror', (e) => errors.push(e.name))
   page.on('console', (e) => {
-    if (e.text().includes('[Vue warn]')) errors.push(e.text().split('\n')[0].slice(0, 110))
+    if (e.type() === 'error' && e.text().includes('React')) errors.push(e.text().split('\n')[0].slice(0, 110))
   })
   page.on('response', async (res) => {
     const path = new URL(res.url()).pathname

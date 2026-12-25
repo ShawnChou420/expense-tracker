@@ -1,0 +1,17 @@
+.language-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border, #e5e7eb);
+  border-radius: 18px;
+  background: var(--color-surface, #fff);
+  color: var(--color-text, #1f2937);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.language-switcher .van-icon {
+  font-size: 16px;
+}

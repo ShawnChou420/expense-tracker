@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   frontend:
-    name: 前端（Vue）
+    name: 前端（React）
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

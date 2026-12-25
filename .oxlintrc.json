@@ -1,20 +1,32 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": [
-    "typescript",
-    "react",
-    "jsx-a11y"
-  ],
-  "categories": {
-    "correctness": "error"
-  },
-  "env": {
-    "browser": true
-  },
+  "plugins": ["typescript", "react", "jsx-a11y"],
+  "categories": { "correctness": "error" },
+  "env": { "browser": true },
   "rules": {
-    "react/rules-of-hooks": "error",
+    "eslint/no-undef": "error",
     "react/exhaustive-deps": "error",
+    // composables 的 useX() 在 component() 的 setup 裡呼叫，不是 React Hook；真正的 Hook 只在 src/ui 與 src/lib
+    "react/rules-of-hooks": "off",
+    // 刻意在繪製時讀寫的 ref（最新的 props、狀態追蹤）
+    "react/refs": "off",
+    "react/set-state-in-effect": "off",
+    "jsx-a11y/label-has-associated-control": ["error", { "assert": "either", "depth": 5, "controlComponents": ["Entry"] }],
+    // 彈窗背景與欄位圖示只是輔助點擊區，鍵盤另有 Esc、按鈕或輸入框可用
+    "jsx-a11y/click-events-have-key-events": "off",
+    "jsx-a11y/no-static-element-interactions": "off",
+    "jsx-a11y/no-noninteractive-element-interactions": "off",
+    "jsx-a11y/no-noninteractive-element-to-interactive-role": "off",
+    "jsx-a11y/no-noninteractive-tabindex": "off",
+    "jsx-a11y/no-autofocus": "off",
     "jsx-a11y/prefer-tag-over-role": "off",
-    "jsx-a11y/no-noninteractive-element-interactions": "off"
-  }
+    "jsx-a11y/control-has-associated-label": "off",
+    "jsx-a11y/heading-has-content": "off",
+    // 使用者自己的日記影片，沒有字幕檔
+    "jsx-a11y/media-has-caption": "off"
+  },
+  "overrides": [
+    { "files": ["src/ui/**", "src/lib/**"], "rules": { "react/rules-of-hooks": "error" } },
+    { "files": ["tests/**", "**/*.test.js"], "env": { "node": true } }
+  ]
 }

@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { ref } from '../lib/state.js'
 import { authToken } from '../services/authSession.js'
 
 // 訪客轉會員的邀請狀態，放在模組層級讓首頁與班表頁共用；只存在本次開啟的記憶體。

@@ -1,4 +1,4 @@
-import { useI18n } from 'vue-i18n'
+import { currentLocale } from '../../../i18n/index.js'
 export const words = {
   dashboard: ['今日', 'Today', '今日', '오늘'],
   finances: ['財務', 'Money', 'お金', '재정'],
@@ -525,8 +525,9 @@ export const words = {
     '업로드에는 데이터와 저장 공간이 필요합니다. AutoPay는 승인한 자동화가 보낸 거래 항목을 받습니다. 일부 거래는 누락되거나 확인이 필요합니다. 대기 항목을 확인하고 기기를 분실하면 연결을 해제하세요.',
   ],
 }
-export function useWords() {
-  const { locale } = useI18n({ useScope: 'global' })
-  return (key) =>
-    words[key]?.[{ 'zh-TW': 0, 'en-AU': 1, ja: 2, ko: 3 }[locale.value] ?? 1] ?? words.other[1]
+const ORDER = ['zh-TW', 'en-AU', 'ja', 'ko']
+/** 取目前語系的文字；沒有這個 key 時用 other @param {string} key */
+export function w(key) {
+  const index = ORDER.indexOf(currentLocale())
+  return words[key]?.[index < 0 ? 1 : index] ?? words.other[1]
 }

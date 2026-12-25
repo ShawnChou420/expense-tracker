@@ -9,7 +9,7 @@ let guestProfile = guestDraftStore.draft.value?.paySetup?.profile ?? null
 /** @type {any[]} */
 let guestPayslips = []
 
-// Vue 的 reactive proxy 不能用 structuredClone，設定都是純 JSON 資料
+// reactive 的 proxy 不能用 structuredClone，設定都是純 JSON 資料
 const clonePlain = (value) => JSON.parse(JSON.stringify(value))
 
 export const workProfileRepository = {

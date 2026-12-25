@@ -1,5 +1,5 @@
 import { readGuest, writeGuest, onGuestCleared } from '../services/guestData.js'
-import { nextTick, watch } from 'vue'
+import { nextTick, watch } from '../lib/state.js'
 import { apiRequest, authToken } from '../services/authSession.js'
 import { normalizeWorkRecord } from '../utils/workRecord.js'
 import { createWorkRecordSync } from './workRecordSync.js'

@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick, ref } from 'vue'
+import { nextTick, ref } from '../src/lib/state.js'
 
 const auth = vi.hoisted(() => ({
   token: /** @type {{ value: string | null }} */ ({ value: null }),
   request: vi.fn(),
 }))
 vi.mock('../src/services/authSession.js', async () => {
-  const { ref: vueRef } = await import('vue')
+  const { ref: vueRef } = await import('../src/lib/state.js')
   auth.token = vueRef(null)
   return { authToken: auth.token, apiRequest: auth.request }
 })

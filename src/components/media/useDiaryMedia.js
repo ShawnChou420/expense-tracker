@@ -1,5 +1,5 @@
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { showConfirmDialog } from 'vant'
+import { computed, onScopeDispose, ref, watch } from '../../lib/state.js'
+import { showConfirmDialog } from '../../ui/feedback.jsx'
 import { apiRequest, authToken } from '../../services/authSession.js'
 import { checkRoom, checkVideoDuration, inspectFile, uploadFile } from './mediaFiles.js'
 import { mediaError } from './mediaMessages.js'
@@ -346,7 +346,7 @@ export function useDiaryMedia(props, emit, t) {
   })
   window.addEventListener('online', resume)
   document.addEventListener('visibilitychange', resume)
-  onBeforeUnmount(() => {
+  onScopeDispose(() => {
     reset()
     window.removeEventListener('beforeunload', warn)
     window.removeEventListener('online', resume)

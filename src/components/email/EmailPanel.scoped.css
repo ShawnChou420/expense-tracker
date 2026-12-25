@@ -1,0 +1,120 @@
+.email-panel {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  background: var(--et-surface, #fff);
+  color: var(--et-text, #183d34);
+  border: 1px solid var(--et-line, #d7e1db);
+  border-radius: var(--et-radius, 14px);
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.email-panel__title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.email-panel__title .van-icon {
+  font-size: 22px;
+  color: var(--et-primary, #234c43);
+}
+.email-panel h3 {
+  margin: 0;
+  flex: 1;
+  font-size: 17px;
+  line-height: 1.35;
+}
+.email-panel p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--et-muted, #435850);
+}
+.email-panel .email-panel__address {
+  font-weight: 600;
+  color: var(--et-text, #183d34);
+}
+.email-panel .email-panel__later {
+  max-width: 38%;
+  margin-block: -8px;
+  color: var(--et-muted, #435850);
+}
+.email-panel__notice {
+  display: grid;
+  gap: 6px;
+  background: var(--et-soft, #edf5ef);
+  padding: 12px;
+  border-radius: var(--et-radius, 12px);
+}
+.email-panel .email-panel__problem,
+.email-panel .email-panel__problem p {
+  color: var(--et-danger, #a23324);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.email-panel form,
+.email-panel label {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.email-panel label {
+  font-weight: 600;
+  font-size: 15px;
+}
+.email-panel input {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 10px 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--et-line, #ccd6cf);
+  border-radius: var(--et-radius, 10px);
+  color: var(--et-text, #183d34);
+  background: var(--et-bg, #f8faf9);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  scroll-margin-block: 100px 32dvh;
+}
+.email-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+}
+.email-panel button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--et-primary, #234c43);
+  background: transparent;
+  border: 0;
+  min-height: 44px;
+  white-space: normal;
+  line-height: 1.4;
+  padding: 8px 6px;
+  border-radius: var(--et-radius, 10px);
+  cursor: pointer;
+}
+.email-panel button.email-panel__primary {
+  background: var(--et-primary, #234c43);
+  color: var(--et-on-primary, #fff);
+  padding-inline: 16px;
+}
+.email-panel button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+.email-panel :is(button, input):focus-visible {
+  outline: 2px solid var(--et-primary, #234c43);
+  outline-offset: 2px;
+}
+@container (max-width: 340px) {
+  .email-panel__actions .email-panel__primary {
+    width: 100%;
+  }
+}

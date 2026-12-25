@@ -1,0 +1,11 @@
+.time-text-field__hint {
+  margin: -4px 16px 8px;
+  text-align: right;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-primary);
+}
+.time-text-field__hint.is-error {
+  color: var(--color-expense);
+}

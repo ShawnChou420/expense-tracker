@@ -1,0 +1,203 @@
+.entry-sheet {
+  display: flex;
+  flex-direction: column;
+  max-height: min(88dvh, 760px);
+  background: var(--color-background-soft, #f5f7fa);
+}
+.entry-sheet__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  padding: 19px 20px 12px;
+}
+.entry-sheet__header h2 {
+  margin: 0;
+  font-size: 21px;
+}
+.entry-sheet__header button {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-primary-soft);
+  color: var(--color-heading);
+}
+.entry-sheet__scroll {
+  overflow: auto;
+  padding: 0 16px 22px;
+  overscroll-behavior: contain;
+}
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+.segmented--two {
+  grid-template-columns: 1fr 1fr;
+  margin-top: 14px;
+}
+.segmented button {
+  min-height: 40px;
+  min-width: 0;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+}
+.segmented button.selected {
+  background: var(--color-primary);
+  color: #fff;
+}
+.currency-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.currency-row button,
+.chips button {
+  min-height: var(--touch-target, 44px);
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-heading);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+}
+.currency-row button.selected,
+.chips button.selected {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+.amount-hero {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 4px 0 12px;
+  padding: 14px 16px;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-medium, 14px);
+  background: var(--color-surface);
+}
+.amount-hero:focus-within {
+  border-color: var(--color-primary);
+}
+.amount-hero__currency {
+  flex: none;
+  color: var(--color-muted);
+  font-size: 15px;
+  font-weight: 700;
+}
+.amount-hero__input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-heading);
+  font: inherit;
+  font-size: 34px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+.fx-box {
+  margin-bottom: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium, 14px);
+  background: var(--color-surface);
+}
+.fx-box__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.fx-box__label {
+  color: var(--color-heading);
+  font-size: 13px;
+  font-weight: 800;
+}
+.fx-box__auto {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+.fx-box__input {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--color-heading);
+  font: inherit;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.fx-box__input.invalid {
+  border-color: #d93c3c;
+}
+.fx-box__preview {
+  margin: 8px 0 0;
+  color: var(--color-primary);
+  font-size: 14px;
+  font-weight: 800;
+}
+.fx-box__hint,
+.form-hint {
+  margin: 8px 2px 0;
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.field-label {
+  margin: 16px 4px 10px;
+  font-size: 13px;
+  font-weight: 800;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.form-fields {
+  margin: 16px 0 0;
+}
+.entry-sheet__footer {
+  display: flex;
+  gap: 10px;
+  flex: none;
+  padding: 12px 16px 14px;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+.entry-sheet__footer .van-button {
+  height: 48px;
+  border-radius: 12px;
+  font-weight: 800;
+}
+.entry-sheet__footer .van-button--danger {
+  flex: none;
+  width: 96px;
+}

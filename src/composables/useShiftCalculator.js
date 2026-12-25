@@ -1,4 +1,4 @@
-import { computed } from 'vue'
+import { computed } from '../lib/state.js'
 import { roundTo } from '../utils/number.js'
 import { DEFAULT_ZONE, shiftClock } from '../domain/shiftClock.js'
 

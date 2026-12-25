@@ -1,0 +1,57 @@
+.media-lightbox {
+  width: min(100%, 920px);
+  max-height: 100dvh;
+  background: #101719;
+  color: #fbfbf8;
+  color-scheme: dark;
+}
+.lightbox-inner {
+  padding: max(8px, env(safe-area-inset-top)) 12px max(10px, env(safe-area-inset-bottom));
+}
+header,
+footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+header {
+  justify-content: space-between;
+  padding-left: 8px;
+}
+footer {
+  justify-content: center;
+  padding-top: 10px;
+}
+video,
+img {
+  display: block;
+  width: 100%;
+  height: min(64dvh, 700px);
+  object-fit: contain;
+  background: #0a0c0e;
+}
+.lightbox-status {
+  min-height: 200px;
+  display: grid;
+  align-content: center;
+  text-align: center;
+  gap: 12px;
+}
+.lightbox-inner :deep(button) {
+  background: transparent;
+  color: inherit;
+  border: 1px solid #667174;
+  border-radius: 8px;
+  padding: 8px 10px;
+  min-width: 44px;
+  min-height: 44px;
+  font: inherit;
+  cursor: pointer;
+}
+.lightbox-inner :deep(button:disabled) {
+  opacity: 0.4;
+}
+.lightbox-inner :deep(button:focus-visible) {
+  outline: 2px solid #fff;
+}

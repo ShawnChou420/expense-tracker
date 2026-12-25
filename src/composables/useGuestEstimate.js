@@ -1,4 +1,4 @@
-import { ref, watch } from 'vue'
+import { ref, watch } from '../lib/state.js'
 import { getMinimumWage } from '../domain/minimumWage.js'
 import { QUICK_HOURS, QUICK_LIVING, QUICK_LOADING, QUICK_RENT } from '../domain/quickEstimate.js'
 import { formatLocalDate } from '../domain/date.js'

@@ -1,6 +1,6 @@
 // 品牌設定集中在這裡：之後更換產品名稱、主色或圖示時只改這個檔案。
 // 這個檔案也會被 vite.config.js 在建置時讀取（產生 PWA manifest、深層連結頁），
-// 所以只能放純資料，不可 import Vue 或任何瀏覽器 API。
+// 所以只能放純資料，不可 import 畫面元件或任何瀏覽器 API。
 
 export const BRAND = Object.freeze({
   /** 正式產品名稱（瀏覽器分頁、PWA、首頁）。目前暫時保留 Expense Tracker */

@@ -1,0 +1,11 @@
+.et-goal.embedded.et-section:not(.van-button) {
+  padding: 4px 0;
+  box-shadow: none;
+  border: none;
+  background: none;
+}
+.manage {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}

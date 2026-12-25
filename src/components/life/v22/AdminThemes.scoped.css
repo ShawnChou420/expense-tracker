@@ -1,0 +1,33 @@
+fieldset {
+  border: none;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+}
+.admin-theme-row {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr auto;
+  gap: 12px;
+  align-items: center;
+  border-bottom: 1px solid var(--et-line);
+  padding-bottom: 12px;
+}
+.thumb {
+  font-size: 13px;
+  line-height: 1.5;
+  min-width: 0;
+}
+.thumb .et-scene {
+  border-radius: 9px;
+  margin-bottom: 6px;
+}
+.sort {
+  display: grid;
+}
+.wide {
+  grid-column: 1/-1;
+}
+summary {
+  min-height: 44px;
+  cursor: pointer;
+}

@@ -1,6 +1,6 @@
-import {authToken} from '../services/authSession.js'
-import { computed, ref } from 'vue'
-import { showToast } from 'vant'
+import { authToken } from '../services/authSession.js'
+import { computed, ref } from '../lib/state.js'
+import { showToast } from '../ui/feedback.jsx'
 import {
   LOADING_KEYS,
   PAY_STATUS,
@@ -13,7 +13,10 @@ import {
 } from '../domain/workProfile.js'
 import { getStoredRateOverrides } from '../domain/payslip/rates.js'
 import { getLatestPayslip } from '../domain/payslip/summary.js'
-import { payslipImportRepository, workProfileRepository } from '../repositories/workSetupRepositories.js'
+import {
+  payslipImportRepository,
+  workProfileRepository,
+} from '../repositories/workSetupRepositories.js'
 
 /**
  * 工作設定的狀態與流程：
@@ -22,7 +25,12 @@ import { payslipImportRepository, workProfileRepository } from '../repositories/
  *   設定完成後讓使用者一鍵回到原本的操作
  * - 會員的設定與薪資單保存在資料庫，訪客只存在記憶體
  */
-export function useWorkSetup({ baseRate, ppeAllowance, withholdingTaxRate, confirmedLoadingRates }) {
+export function useWorkSetup({
+  baseRate,
+  ppeAllowance,
+  withholdingTaxRate,
+  confirmedLoadingRates,
+}) {
   const profile = ref(createEmptyWorkProfile())
   const payslips = ref([])
   const setup = computed(() => getSetupCompleteness(profile.value, { baseRate: baseRate.value }))
@@ -34,13 +42,17 @@ export function useWorkSetup({ baseRate, ppeAllowance, withholdingTaxRate, confi
   const employerYtd = computed(() => {
     const latest = latestPayslip.value
     if (!latest || latest.ytd?.grossCents == null) return null
-    return { grossCents: latest.ytd.grossCents, taxCents: latest.ytd.taxCents ?? null, payDate: latest.payDate }
+    return {
+      grossCents: latest.ytd.grossCents,
+      taxCents: latest.ytd.taxCents ?? null,
+      payDate: latest.payDate,
+    }
   })
 
   // --- 設定閘門與精靈 ---
   const gate = ref({ show: false, needs: 'pay' })
   const wizard = ref({ show: false, step: 1 })
-  /** @type {import('vue').Ref<null | { type: 'FILL_MONTH' | 'FILL_WEEK' | 'ADD_SHIFT', label: string, payload?: any }>} */
+  /** @type {import('../lib/state.js').Ref<null | { type: 'FILL_MONTH' | 'FILL_WEEK' | 'ADD_SHIFT', label: string, payload?: any }>} */
   const pendingAction = ref(null)
 
   /**
@@ -72,7 +84,13 @@ export function useWorkSetup({ baseRate, ppeAllowance, withholdingTaxRate, confi
   }
 
   /** 套用使用者手動確認的費率（設定精靈 Step 1） */
-  async function applyManualPay({ baseRate: base, ppeAllowance: ppe, withholdingTaxRate: tax, confirmed, allowProvisional }) {
+  async function applyManualPay({
+    baseRate: base,
+    ppeAllowance: ppe,
+    withholdingTaxRate: tax,
+    confirmed,
+    allowProvisional,
+  }) {
     baseRate.value = base
     ppeAllowance.value = ppe
     withholdingTaxRate.value = tax
@@ -80,7 +98,12 @@ export function useWorkSetup({ baseRate, ppeAllowance, withholdingTaxRate, confi
     await saveProfile({
       ...profile.value,
       payStatus: PAY_STATUS.MANUAL_CONFIRMED,
-      confirmedRateKeys: ['baseRate', 'ppeAllowance', 'withholdingTaxRate', ...Object.keys(confirmed)],
+      confirmedRateKeys: [
+        'baseRate',
+        'ppeAllowance',
+        'withholdingTaxRate',
+        ...Object.keys(confirmed),
+      ],
       allowProvisionalRates: allowProvisional,
       taxRateSource: { type: 'MANUAL', payDate: null },
     })
@@ -101,14 +124,19 @@ export function useWorkSetup({ baseRate, ppeAllowance, withholdingTaxRate, confi
     if (ppe !== undefined) ppeAllowance.value = ppe
     if (tax !== undefined) withholdingTaxRate.value = tax
     const loadingEntries = Object.entries(loadings).filter(([key]) => LOADING_KEYS.includes(key))
-    confirmedLoadingRates.value = { ...confirmedLoadingRates.value, ...Object.fromEntries(loadingEntries) }
+    confirmedLoadingRates.value = {
+      ...confirmedLoadingRates.value,
+      ...Object.fromEntries(loadingEntries),
+    }
     const confirmedKeys = new Set([...profile.value.confirmedRateKeys, ...Object.keys(rates)])
     await saveProfile({
       ...profile.value,
       payStatus: PAY_STATUS.PAYSLIP_CONFIRMED,
       confirmedRateKeys: [...confirmedKeys],
       taxRateSource:
-        tax !== undefined ? { type: 'PAYSLIP_PERIOD', payDate: payslip.payDate } : profile.value.taxRateSource,
+        tax !== undefined
+          ? { type: 'PAYSLIP_PERIOD', payDate: payslip.payDate }
+          : profile.value.taxRateSource,
     })
     return true
   }
@@ -129,12 +157,12 @@ export function useWorkSetup({ baseRate, ppeAllowance, withholdingTaxRate, confi
    * @param {{ profile: unknown }} [preloaded] 登入流程剛讀到的工作設定，提供時不再重複請求
    */
   async function loadMember(storedRates, preloaded) {
-    const owner=authToken.value
+    const owner = authToken.value
     const [saved, list] = await Promise.all([
       preloaded ? Promise.resolve(preloaded.profile) : workProfileRepository.load(),
       payslipImportRepository.list().catch(() => []),
     ])
-    if(owner!==authToken.value)return
+    if (owner !== authToken.value) return
     payslips.value = list || []
     if (saved) {
       profile.value = normalizeWorkProfile(saved)

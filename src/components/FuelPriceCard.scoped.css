@@ -1,0 +1,219 @@
+.fuel-card {
+  display: grid;
+  /* 欄寬不被長店名或地址撐開 */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  --touch-target: 44px;
+}
+.fuel-card__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.fuel-card__titles {
+  flex: 1;
+  min-width: 0;
+}
+.fuel-card__titles p {
+  margin: 2px 0 0;
+  color: var(--color-muted);
+  font-size: var(--font-caption);
+}
+.fuel-card__fuels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.fuel-card__fuel {
+  flex: 1;
+  min-width: 44px;
+  min-height: var(--touch-target);
+  padding: 0 3px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-heading);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+}
+.fuel-card__fuel.is-active {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+.fuel-card__setup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fuel-card__setup input {
+  flex: 1 1 140px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--et-text);
+  background: var(--et-bg);
+}
+.fuel-card__error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: 13px;
+}
+.fuel-card__empty,
+.fuel-card__hint,
+.fuel-card__source {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.fuel-card__source {
+  font-size: var(--font-caption);
+}
+.fuel-card__list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fuel-card__list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.fuel-card__list li:last-child {
+  border-bottom: 0;
+}
+.fuel-card__rank {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--color-background);
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 800;
+}
+.fuel-card__rank.is-best {
+  background: var(--color-income-soft);
+  color: var(--color-income);
+}
+.fuel-card__station {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+.fuel-card__station strong {
+  color: var(--color-heading);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.fuel-card__station small {
+  color: var(--color-muted);
+  font-size: var(--font-caption);
+  overflow-wrap: anywhere;
+}
+.fuel-card__price {
+  display: grid;
+  flex: none;
+  justify-items: end;
+}
+.fuel-card__price strong {
+  color: var(--color-heading);
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.fuel-card__nav {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  margin-right: -6px;
+  border-radius: 12px;
+  color: var(--color-primary);
+  font-size: 22px;
+  text-decoration: none;
+}
+.fuel-card__nav:focus-visible {
+  outline: 3px solid rgba(18, 104, 218, 0.28);
+}
+.fuel-card__distance {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 6px;
+  min-height: var(--touch-target);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.fuel-card__price small {
+  color: var(--color-muted);
+  font-size: var(--font-caption);
+}
+.fuel-card__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+}
+.fuel-card__buttons button {
+  min-height: 44px;
+  min-width: 44px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.fuel-card__setup .van-button {
+  min-height: 44px;
+  border-radius: var(--et-button);
+}
+.fuel-card__nav {
+  color: var(--et-primary);
+  min-height: 44px;
+  min-width: 44px;
+}
+.fuel-summary {
+  font-variant-numeric: tabular-nums;
+}
+.fuel-card__price strong {
+  font-family: var(--et-nums);
+}
+.fuel-card__list li:first-child .fuel-card__price strong {
+  color: var(--et-positive);
+}
+.fuel-card__list li {
+  gap: 7px;
+}
+.fuel-section.app-page__card {
+  margin-top: 14px;
+}
+@media (max-width: 370px) {
+  .fuel-card__rank {
+    width: 21px;
+    height: 21px;
+    font-size: 12px;
+  }
+  .fuel-card__price strong {
+    font-size: 17px;
+  }
+  .fuel-card__list li {
+    gap: 5px;
+  }
+}

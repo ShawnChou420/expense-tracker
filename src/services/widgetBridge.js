@@ -1,4 +1,4 @@
-import { watch } from 'vue'
+import { watch } from '../lib/state.js'
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { buildWidgetSnapshot } from '../domain/widgetSnapshot.js'
 
@@ -25,7 +25,7 @@ export async function syncHomeWidget(records, now = new Date()) {
 
 /**
  * 班表有變動、或 App 回到前景時同步（登出後班表變空，小工具也會一起清空）。
- * @param {import('vue').Ref<any[]>} records
+ * @param {import('../lib/state.js').Ref<any[]>} records
  */
 export function useHomeWidgetSync(records) {
   if (!isWidgetSupported()) return

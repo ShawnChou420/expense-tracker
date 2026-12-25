@@ -1,0 +1,54 @@
+.period-switcher {
+  padding: 16px;
+}
+.period-switcher__modes {
+  display: flex;
+  gap: 7px;
+}
+.period-switcher__modes button {
+  min-height: var(--touch-target);
+  padding: 7px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 11px;
+  background: #fff;
+  color: #345474;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}
+.period-switcher__modes button.selected {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+.period-switcher__nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 9px;
+}
+.period-switcher__nav button {
+  flex: none;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  border: 1px solid var(--color-border);
+  border-radius: 11px;
+  background: #f8fafc;
+  color: #345474;
+}
+.period-switcher__nav strong {
+  text-align: center;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.period-switcher__reset {
+  margin-top: 5px;
+  padding: 7px 0;
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+}

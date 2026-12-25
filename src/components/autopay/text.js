@@ -1,4 +1,4 @@
-import { useI18n } from 'vue-i18n'
+import { currentLocale, fill, t as shared } from '../../i18n/index.js'
 
 // One row per label. Keep the four translations together, loaded only with AutoPay.
 export const translations = {
@@ -438,13 +438,9 @@ export const translations = {
     'Apple 단축어 사용 설명서',
   ],
 }
-const messages = Object.fromEntries(
-  ['zh-TW', 'en-AU', 'ja', 'ko'].map((locale, index) => [
-    locale,
-    Object.fromEntries(Object.entries(translations).map(([key, row]) => [key, row[index]])),
-  ]),
-)
-
-export function useAutoPayText() {
-  return useI18n({ useScope: 'local', messages, inheritLocale: true })
-}
+const ORDER = ['zh-TW', 'en-AU', 'ja', 'ko']
+/** Apple Pay 頁面的文字；這裡沒有的 key 用全站翻譯 @param {string} key @param {any} [params] */
+export const t = (key, params) =>
+  translations[key]
+    ? fill(translations[key][ORDER.indexOf(currentLocale())] ?? translations[key][1], params)
+    : shared(key, params)

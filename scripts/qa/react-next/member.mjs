@@ -4,7 +4,15 @@ import { randomBytes } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { storageFor } from '../react-parity/fixture.mjs'
+import {
+  RATES,
+  entries,
+  expenses,
+  storageFor,
+  trips,
+  work,
+} from '../react-parity/fixture.mjs'
+import { expected } from '../react-parity/expected.mjs'
 import { isolated } from '../today-google/isolated-app.mjs'
 import { createSuite, openApp, openPage } from './app.mjs'
 
@@ -168,6 +176,75 @@ await isolated(async (server) => {
         await google.click()
         await signedIn(page)
         await page.getByText('google@example.test').waitFor()
+        assert.deepEqual(issues, [])
+        await ctx.close()
+      }),
+      test('今日頁：會員金額和 Vue 版、計算結果相同，確認工時與待辦存進後端', async () => {
+        const email = 'today@example.test'
+        const password = newPassword()
+        const { token: session } = await call('auth/register', { email, password })
+        const put = (path, body) => call(path, body, 200, session, 'PUT')
+        await put('salary-rates', { ...RATES.confirmedLoadingRates, ...RATES, confirmedLoadingRates: undefined })
+        const { passengers } = JSON.parse(storageFor()['et.guest-data.v2'])
+        for (const row of passengers) await put('passengers/' + row.id, row)
+        for (const [path, rows] of Object.entries({ 'work-records': work, expenses, trips, 'financial-entries': entries }))
+          for (const row of rows) await put(`${path}/${row.id}`, row)
+        // 訪客資料是另一份：登入後不可混在一起
+        const { page, ctx, issues } = await open({ storage: storageFor({ theme: 'classic' }) })
+        await page.clock.setFixedTime(new Date('2026-11-13T10:00:00+11:00'))
+        await openAuth(page, 'login')
+        await fill(page, email, password)
+        await signedIn(page)
+        // 重新載入，讓「今天」用固定的時間
+        await page.reload()
+        await signedIn(page)
+        const figures = async (tab) => ({
+          net: await tab.locator('[data-testid=weekly-balance]').innerText(),
+          gross: await tab.locator('.et-pair button >> nth=0 >> strong').innerText(),
+          spent: await tab.locator('.et-pair button >> nth=1 >> strong').innerText(),
+        })
+        const vueFigures = async () => {
+          const vue = await ctx.newPage()
+          await vue.clock.setFixedTime(new Date('2026-11-13T10:00:00+11:00'))
+          await vue.goto(app.base + '/app')
+          await vue.locator('[data-testid=weekly-balance]').waitFor()
+          const result = await figures(vue)
+          await vue.close()
+          return result
+        }
+        await page.locator('[data-nav=dashboard]').click()
+        await page.locator('[data-testid=weekly-balance]').waitFor()
+        const before = await figures(page)
+        const cents = (text) => Math.round(Number(text.replace(/[^\d.-]/g, '')) * 100)
+        assert.equal(cents(before.net), expected.dashboard.weekNet)
+        assert.equal(cents(before.gross), expected.dashboard.weekGross)
+        assert.equal(cents(before.spent), expected.dashboard.weekSpent)
+        assert.deepEqual(await vueFigures(), before)
+        assert.equal(await page.getByText('寄出工作證明').count(), 0, '訪客待辦不可出現')
+
+        await page.locator('.et-date-label input').fill('2026-11-12')
+        await page.locator('.et-confirm').click()
+        await page.locator('.et-forecast').waitFor({ state: 'detached' })
+        await page.locator('.et-confirm').waitFor({ state: 'detached' })
+        await page.locator('.next-toast').first().waitFor()
+        const rows = await call('work-records', undefined, 200, session)
+        const { confirmed, grossPay } = rows.find((row) => row.id === 7)
+        assert.deepEqual({ confirmed, grossPay }, { confirmed: true, grossPay: 254.59 })
+        assert.deepEqual(await vueFigures(), await figures(page))
+
+        await page.locator('.et-return').click()
+        const tasks = page.locator('[data-today=tasks]')
+        await tasks.getByRole('button', { name: '新增待辦' }).click()
+        await tasks.locator('form input').fill('買防曬')
+        await tasks.locator('form input').press('Enter')
+        await tasks.getByRole('checkbox', { name: '買防曬' }).click()
+        await tasks.getByText('1 / 1 已完成').waitFor()
+        await tasks.getByRole('button', { name: '疲累' }).click()
+        await tasks.locator('[aria-pressed=true]').waitFor()
+        const saved = await call('daily-tasks?date=2026-11-13', undefined, 200, session)
+        assert.deepEqual(saved.map((row) => [row.title, row.completed]), [['買防曬', true]])
+        const month = await call('life/month?month=2026-11', undefined, 200, session)
+        assert.equal(month.find((row) => row.date === '2026-11-13').mood, 'TIRED')
         assert.deepEqual(issues, [])
         await ctx.close()
       }),

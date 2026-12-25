@@ -8,6 +8,7 @@ import { LegalSheet } from './components/LegalSheet'
 import { ThemeSheet } from './components/ThemeSheet'
 import { useI18n } from './i18n'
 import { Board } from './pages/Board'
+import { Today } from './pages/Today'
 import { Me } from './pages/Me'
 import { useRoute, type Sheet } from './router'
 import { boot, leave, useSession } from './session'
@@ -29,7 +30,11 @@ function Boot() {
             {w('retry')}
           </button>
           {member && (
-            <button type="button" className="et-secondary" onClick={() => void leave()}>
+            <button
+              type="button"
+              className="et-secondary"
+              onClick={() => void leave({ force: true })}
+            >
               {w('signOut')}
             </button>
           )}
@@ -70,7 +75,9 @@ export function App() {
     <>
       {status === 'ready' ? (
         <div className="page">
-          <main className="et-page">{view === 'more' ? <Me /> : <Board view={view} />}</main>
+          <main className="et-page">
+            {view === 'dashboard' ? <Today /> : view === 'more' ? <Me /> : <Board view={view} />}
+          </main>
           <BottomNav />
           {sheets.map((sheet) => (
             <SheetView key={sheet} sheet={sheet} />

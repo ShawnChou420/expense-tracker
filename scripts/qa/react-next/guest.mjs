@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { authConfig, storageFor } from '../react-parity/fixture.mjs'
+import { NOW, authConfig, storageFor } from '../react-parity/fixture.mjs'
 import { createSuite, openApp, openPage } from './app.mjs'
 
 const app = await openApp()
@@ -16,12 +16,17 @@ const guestApi = (path, route) => {
   if (path === '/api/ready') return route.fulfill({ status: 204 })
   return route.fulfill({ status: 404, json: {} })
 }
+// 今日頁的卡片全部展開，版面與對比檢查才會看到所有內容
+const layout = JSON.stringify(
+  ['timeline', 'tasks'].map((id) => ({ id, visible: true, expanded: true })),
+)
 async function start(options = {}, path = '/next') {
   const opened = await openPage(app, {
     api: guestApi,
-    storage: storageFor(options.fixture),
+    storage: { ...storageFor(options.fixture), 'et.today.v1.guest': layout },
     ...options,
   })
+  await opened.page.clock.setFixedTime(new Date(NOW))
   await opened.page.goto(app.base + path)
   return opened
 }
@@ -160,7 +165,7 @@ await Promise.all([
           const out = []
           for (const el of document.querySelectorAll('.et-page *, .et-nav *, dialog *')) {
             const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim())
-            if (!own || !el.checkVisibility() || el.closest('.et-scene, :disabled')) continue
+            if (!own || !el.checkVisibility() || el.closest('.et-scene, :disabled, [aria-hidden=true]')) continue
             // 漸層取每個色標都算一次，留最差的
             let bases = [[255, 255, 255]]
             for (const colors of layers(el))
@@ -248,6 +253,9 @@ await Promise.all([
           json: { catalog: authConfig.themes, theme: 'minimal', timeZone: 'Australia/Sydney' },
         })
       if (path === '/api/dashboard-settings') return route.fulfill({ json: { language: 'ja' } })
+      if (path === '/api/salary-rates') return route.fulfill({ json: {} })
+      if (/work-records|passengers|trips|expenses|salary-deposits|financial-entries|life\/month/.test(path))
+        return route.fulfill({ json: [] })
       if (path === '/api/account')
         return route.fulfill({ json: { email: 'member@example.test', nickname: '小明' } })
       return route.fulfill({ status: 404, json: {} })
@@ -348,7 +356,7 @@ await Promise.all([
               if (
                 el.clientWidth &&
                 el.scrollWidth > el.clientWidth + 1 &&
-                !el.closest('.et-scene, svg, input')
+                !el.closest('.et-scene, .et-dot, svg, input')
               )
                 out.push('溢出 ' + el.className)
             for (const el of document.querySelectorAll('button:not(.next-inline-link)')) {

@@ -11,6 +11,7 @@ import { loadPreferences } from '../services/lifePreferences.js'
 import { applyAccountLocale } from '../services/localePreference.js'
 import { accountRepository } from '../repositories/accountRepository.js'
 import { t } from '../i18n/index.js'
+import { flushRecords, loadGuestLedger, loadMemberLedger } from './ledger'
 import { createStore } from './shared'
 import { showToast } from './toast'
 
@@ -26,7 +27,9 @@ export const useSession = store.use
 let run = 0
 let switching = false
 
-function enterGuest() {
+async function enterGuest(current: number) {
+  await loadGuestLedger()
+  if (current !== run || authToken.value) return
   // 主題清單讀不到時沿用快取，不擋訪客使用
   void loadPreferences()
   store.set({ status: 'ready', slow: false, nickname: '' })
@@ -40,6 +43,8 @@ async function loadMember(current: number) {
   ])
   if (current !== run) return
   if (!ready || token !== authToken.value) throw new Error('MEMBER_LOAD')
+  await loadMemberLedger(settings)
+  if (current !== run) return
   applyAccountLocale(settings?.language)
   store.set({ status: 'ready', slow: false })
   accountRepository
@@ -65,12 +70,12 @@ export async function boot() {
     if (restoreUnavailable.value) throw new Error('OFFLINE')
     if (member) await loadMember(current)
     else {
-      enterGuest()
+      await enterGuest(current)
       if (sessionExpired.value) showToast(t('app.sessionExpired', undefined))
     }
   } catch {
     if (current !== run) return
-    if (!authToken.value && !restoreUnavailable.value) enterGuest()
+    if (!authToken.value && !restoreUnavailable.value) await enterGuest(current)
     else store.set({ status: 'failed', slow: false })
   } finally {
     clearTimeout(slowTimer)
@@ -78,8 +83,13 @@ export async function boot() {
   }
 }
 
-/** 登出；回傳後端是否也確認登出（失敗時本機仍已清除）。 */
-export async function leave(): Promise<boolean> {
+export type LeaveResult = 'done' | 'unconfirmed' | 'pending'
+/**
+ * 登出。pending：還有班表沒存到帳號，先問使用者，確定後用 force 再呼叫一次。
+ * unconfirmed：本機已登出，但後端沒有收到。
+ */
+export async function leave({ force = false } = {}): Promise<LeaveResult> {
+  if (!force && !(await flushRecords()) && authToken.value) return 'pending'
   const current = ++run
   switching = true
   store.set({ status: 'loading', slow: false })
@@ -90,10 +100,10 @@ export async function leave(): Promise<boolean> {
     // 本機登入已清除，只是後端沒有收到
     failed = true
   }
-  if (current !== run) return true
+  if (current !== run) return 'done'
+  await enterGuest(current)
   switching = false
-  enterGuest()
-  return !failed
+  return failed ? 'unconfirmed' : 'done'
 }
 
 /** 登入在使用中失效（例如在別台裝置改了密碼）時，回到訪客狀態。 */
@@ -101,7 +111,10 @@ export function watchSession() {
   return watch(
     authToken,
     (token) => {
-      if (!token && !switching) enterGuest()
+      if (token || switching) return
+      // 先收起會員的畫面，再換成訪客資料
+      store.set({ status: 'loading', slow: false, nickname: '' })
+      void enterGuest(++run)
     },
     { flush: 'sync' },
   )

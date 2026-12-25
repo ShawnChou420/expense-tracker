@@ -11,6 +11,10 @@ export PLAYWRIGHT_DIR=$T
 # 訪客：分頁、返回鍵、主題、語言、面板、離線、登入過期、對比、320／390／1280 寬
 node scripts/qa/react-next/guest.mjs
 
+# 今日頁：操作（確認工時、待辦、心情、隱藏、失敗重試），以及金額和 Vue 版的基準相同
+node scripts/qa/react-next/today.mjs
+node scripts/qa/react-parity/capture.mjs --app=react --check
+
 # 會員：接一次性的本機 PostgreSQL 17 與後端（JDK 21；initdb、pg_ctl、psql 要在 PATH；使用 5173 埠）
 bash backend/gradlew -I "$PWD/scripts/qa/today-google/classpath.gradle" localQaClasspath -PqaOutput="$T/current.cp"
 TMPDIR=/tmp node scripts/qa/react-next/member.mjs "$T"

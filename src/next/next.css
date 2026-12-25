@@ -97,11 +97,12 @@ html:has(dialog[open]) {
 .next-pin {
   display: inline-flex;
 }
+.next-day {
+  display: inline-flex;
+  align-items: center;
+}
 .next-overview {
   padding: 16px;
-}
-.next-overview .et-scene {
-  margin: -16px -16px 8px;
 }
 .next-overview h2 {
   font-size: 21px;
@@ -116,15 +117,9 @@ html:has(dialog[open]) {
   font-size: 14px;
   font-weight: 650;
 }
-/* 這兩張卡片是深色底，標題要跟著卡片的字色 */
-.is-dashboard[data-theme='classic'] .next-overview h2,
+/* 這張卡片是深色底，標題要跟著卡片的字色 */
 .is-finances[data-theme='passport'] .next-overview h2 {
   color: inherit;
-}
-/* 藍底卡片裡 --et-primary 是白色，淺底按鈕改用固定的藍字 */
-.is-dashboard[data-theme='classic'] .next-overview .et-secondary {
-  background: #fff;
-  color: #1268da;
 }
 .next-identity {
   display: flex;
@@ -138,6 +133,142 @@ html:has(dialog[open]) {
 
 .et-board .et-section .et-note + button {
   margin-top: 10px;
+}
+
+/* 今日頁 */
+.next-notice {
+  margin-bottom: 12px;
+}
+.next-info {
+  display: inline-grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font: 700 10px/1 var(--et-font);
+}
+.next-card {
+  padding-block: 12px;
+}
+.next-card :is(.card-heading, .card-heading h2 button, .card-symbol) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.next-card .card-heading h2 {
+  flex: 1;
+}
+.next-card .card-heading h2 button {
+  width: 100%;
+  text-align: start;
+  font: inherit;
+  color: inherit;
+}
+.next-card .card-symbol {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  justify-content: center;
+  border-radius: var(--et-button);
+  background: var(--et-soft);
+  color: var(--et-primary);
+}
+.next-card .card-copy {
+  flex: 1;
+  display: grid;
+  gap: 5px;
+}
+.next-card .card-copy small {
+  color: var(--et-muted);
+  font: 500 0.875rem/1.45 var(--et-font);
+}
+.next-card .chevron {
+  display: grid;
+  color: var(--et-primary);
+  transform: rotate(90deg);
+  transition: transform 0.18s ease;
+}
+.next-card [aria-expanded='true'] .chevron {
+  transform: rotate(-90deg);
+}
+.next-card .card-panel {
+  margin-top: 8px;
+}
+.next-card .card-heading .et-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  max-width: 42%;
+  text-align: start;
+}
+.next-more {
+  align-self: center;
+}
+.next-task-form {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0;
+}
+.next-task-form input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: 10px;
+  border: 1px solid var(--et-line);
+  border-radius: var(--et-button);
+  background: var(--et-bg);
+}
+.next-task {
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.next-task[aria-checked='true'] {
+  color: var(--et-muted);
+  text-decoration: line-through;
+}
+.next-check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--et-primary);
+  border-radius: 50%;
+}
+[aria-checked='true'] .next-check {
+  background: var(--et-primary);
+  color: var(--et-on-primary);
+}
+.next-card h3 {
+  margin-top: 15px;
+}
+.next-moods {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 7px;
+}
+.next-moods button {
+  display: grid;
+  place-items: center;
+  border-radius: var(--et-button);
+  background: var(--et-soft);
+  color: var(--et-primary);
+}
+.next-moods button[aria-pressed='true'] {
+  background: var(--et-primary);
+  color: var(--et-on-primary);
+}
+@media (max-width: 370px) {
+  .next-card :is(.card-heading, .card-heading h2 button) {
+    gap: 6px;
+  }
+  .next-card .card-symbol {
+    width: 32px;
+    height: 32px;
+  }
 }
 
 /* 主題選擇 */

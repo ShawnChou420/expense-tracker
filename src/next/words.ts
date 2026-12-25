@@ -18,4 +18,10 @@ export const nextWords: Record<string, [string, string, string, string]> = {
   signedOut: ['已登出', 'Signed out', 'ログアウトしました', '로그아웃했습니다'],
   showPassword: ['顯示密碼', 'Show password', 'パスワードを表示', '비밀번호 표시'],
   hidePassword: ['隱藏密碼', 'Hide password', 'パスワードを隠す', '비밀번호 숨기기'],
+  moreToday: [
+    '油價、存款目標、更多工具與編輯首頁還在目前版本。',
+    'Fuel prices, savings goal, more tools and home editing are still in the current version.',
+    'ガソリン価格、貯金目標、その他のツール、ホームの編集は現在のバージョンにあります。',
+    '유가, 저축 목표, 추가 도구와 홈 편집은 아직 현재 버전에 있습니다.',
+  ],
 }

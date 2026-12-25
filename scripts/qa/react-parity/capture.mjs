@@ -28,7 +28,8 @@ const cases = [
   { name: 'w1280', width: 1280, height: 900, screens: tabs },
   ...['passport', 'minimal', 'adventure', 'rpg'].map((theme) => ({ name: `theme-${theme}`, theme, screens: ['dashboard', 'finances'] })),
   ...['en-AU', 'ja', 'ko'].map((locale) => ({ name: `lang-${locale}`, locale, screens: ['dashboard', 'finances', 'more'], shots: false })),
-]
+  // React 版逐頁搬，還沒搬的頁面不比對
+].map((item) => ({ ...item, screens: item.screens.filter((name) => name in screens) }))
 
 // 帶幣別符號的金額，或月曆格子裡只有正負號的金額（+353）；前面是數字的「-11」是日期，不算
 const MONEY = /[+\-−]?\s?(?:NT\$|A\$|\$)\s?[+\-−]?\d[\d,]*(?:\.\d+)?|(?<![\d\-])[+\-−]\d[\d,]*(?:\.\d+)?/g
@@ -131,7 +132,7 @@ const body = JSON.stringify(ordered, null, 2) + '\n'
 if (check) {
   const saved = JSON.parse(readFileSync(file, 'utf8'))
   for (const [group, list] of Object.entries(saved))
-    for (const [name, row] of Object.entries(list))
+    for (const [name, row] of Object.entries(list).filter(([key]) => key in screens))
       if (JSON.stringify(row) !== JSON.stringify(ordered[group]?.[name])) problems.push(`${group}/${name}：和基準不同`)
 } else {
   mkdirSync(outDir, { recursive: true })

@@ -6,11 +6,11 @@
 export const USAGE_EVENTS = Object.freeze({
   open: ['web', 'ios', 'android'],
   // prettier-ignore
-  page: ['dashboard', 'finances', 'journey', 'more', 'ledger', 'payroll', 'trips', 'expenses', 'shopping', 'stats', 'autopay', 'account'],
+  page: ['dashboard', 'finances', 'journey', 'more', 'ledger', 'payroll', 'trips', 'expenses', 'shopping', 'stats', 'autopay'],
   // prettier-ignore
-  tool: ['add', 'diary', 'shift', 'copy', 'profile', 'goals', 'budget', 'report', 'jobs', 'categories', 'transfer', 'appearance', 'hide', 'email', 'expense', 'trip', 'register', 'login', 'income', 'rates', 'work-setup', 'fill-week', 'change-currency', 'payslip-import', 'visa-setup'],
+  tool: ['add', 'diary', 'shift', 'copy', 'profile', 'goals', 'budget', 'report', 'jobs', 'categories', 'transfer', 'appearance', 'hide', 'email', 'expense', 'trip', 'register', 'login', 'income', 'rates', 'work-setup', 'fill-week', 'change-currency', 'payslip-import', 'visa-setup', 'account'],
   // prettier-ignore
-  funnel: ['guest_home_view', 'salary_calculated', 'pay_rate_completed', 'saving_goal_configured', 'journey_configured', 'signup_prompt_shown', 'signup_prompt_dismissed', 'signup_cta_clicked', 'signup_started', 'login_required', 'guest_import_started', 'guest_import_completed', 'guest_import_failed'],
+  funnel: ['rates_saved', 'shift_saved', 'expense_saved', 'login_required', 'signup_started', 'signup_completed', 'guest_import_completed', 'guest_import_failed'],
 })
 
 /** @param {string} event @param {string} detail */
@@ -32,7 +32,6 @@ export const USAGE_LABELS = Object.freeze({
   'page/shopping': '採買清單',
   'page/stats': '報表與工具',
   'page/autopay': 'Apple Pay 自動記帳',
-  'page/account': '會員資料',
   'tool/add': '打開新增選單',
   'tool/diary': '日記與待辦',
   'tool/shift': '新增班次',
@@ -58,20 +57,41 @@ export const USAGE_LABELS = Object.freeze({
   'tool/visa-setup': '集簽設定',
   'tool/register': '打開註冊',
   'tool/login': '打開登入',
-  'funnel/guest_home_view': '看到訪客首頁',
-  'funnel/salary_calculated': '試算薪資',
-  'funnel/pay_rate_completed': '完成薪資設定',
-  'funnel/saving_goal_configured': '設定存款目標',
-  'funnel/journey_configured': '設定旅程',
-  'funnel/signup_prompt_shown': '看到註冊邀請',
-  'funnel/signup_prompt_dismissed': '關閉註冊邀請',
-  'funnel/signup_cta_clicked': '點註冊按鈕',
-  'funnel/signup_started': '開始註冊',
-  'funnel/login_required': '需要登入才能用',
-  'funnel/guest_import_started': '開始匯入訪客資料',
-  'funnel/guest_import_completed': '匯入完成',
-  'funnel/guest_import_failed': '匯入失敗',
+  'tool/account': '會員資料',
+  'funnel/rates_saved': '設定好薪資費率',
+  'funnel/shift_saved': '存了班次',
+  'funnel/expense_saved': '存了支出',
+  'funnel/login_required': '想用自動記帳但未登入',
+  'funnel/signup_started': '打開註冊畫面',
+  'funnel/signup_completed': '註冊成功',
+  'funnel/guest_import_completed': '匯入訪客資料成功',
+  'funnel/guest_import_failed': '匯入訪客資料失敗',
 })
+
+/** 註冊成功與匯入發生在登入之後，所以算在會員；其餘步驟看訪客 */
+const AFTER_SIGN_IN = new Set(['signup_completed', 'guest_import_completed', 'guest_import_failed'])
+
+/**
+ * 訪客到註冊：固定依使用順序排列，沒有發生的步驟顯示 0。
+ * 每一步是次數、不是人數，所以不計算轉換率。
+ * @param {Array<{ event: string, detail: string, guest: number, member: number }>} items
+ */
+export function usageFunnel(items) {
+  const find = (event, detail) =>
+    items.find((item) => item.event === event && item.detail === detail)
+  return [
+    {
+      detail: 'open',
+      label: '訪客開啟 App',
+      uses: items.reduce((sum, item) => sum + (item.event === 'open' ? item.guest : 0), 0),
+    },
+    ...USAGE_EVENTS.funnel.map((detail) => ({
+      detail,
+      label: USAGE_LABELS[`funnel/${detail}`],
+      uses: find('funnel', detail)?.[AFTER_SIGN_IN.has(detail) ? 'member' : 'guest'] ?? 0,
+    })),
+  ]
+}
 
 /** @typedef {{ event: string, detail: string, uses: number }} UsageItem */
 

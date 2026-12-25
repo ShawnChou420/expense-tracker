@@ -32,15 +32,13 @@ public class UsageCounter {
     static final Map<String, Set<String>> ALLOWED = Map.of(
         "open", Set.of("web", "ios", "android"),
         "page", Set.of("dashboard", "finances", "journey", "more", "ledger", "payroll", "trips", "expenses",
-            "shopping", "stats", "autopay", "account"),
+            "shopping", "stats", "autopay"),
         "tool", Set.of("add", "diary", "shift", "copy", "profile", "goals", "budget", "report", "jobs", "categories",
             "transfer", "appearance", "hide", "email", "expense", "trip", "register", "login",
             "income", "rates", "work-setup", "fill-week", "change-currency",
-            "payslip-import", "visa-setup"),
-        "funnel", Set.of("guest_home_view", "salary_calculated", "pay_rate_completed", "saving_goal_configured",
-            "journey_configured", "signup_prompt_shown", "signup_prompt_dismissed", "signup_cta_clicked",
-            "signup_started", "login_required", "guest_import_started", "guest_import_completed",
-            "guest_import_failed"));
+            "payslip-import", "visa-setup", "account"),
+        "funnel", Set.of("rates_saved", "shift_saved", "expense_saved", "login_required", "signup_started",
+            "signup_completed", "guest_import_completed", "guest_import_failed"));
 
     record Key(LocalDate day, String audience, String event, String detail) {}
 

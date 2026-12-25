@@ -73,3 +73,6 @@
 .usage__bar .is-member {
   background: var(--color-primary);
 }
+.usage__opens .usage__count {
+  display: block;
+}

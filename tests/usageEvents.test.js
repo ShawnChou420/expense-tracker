@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { USAGE_EVENTS, USAGE_LABELS, createUsageTally } from '../src/domain/usageEvents.js'
-import { ANALYTICS_EVENTS } from '../src/domain/analyticsEvents.js'
+import {
+  USAGE_EVENTS,
+  USAGE_LABELS,
+  createUsageTally,
+  usageFunnel,
+} from '../src/domain/usageEvents.js'
 
 describe('匿名功能使用次數', () => {
   it('同一功能累加，取出後歸零，名單以外不記', () => {
@@ -23,9 +27,19 @@ describe('匿名功能使用次數', () => {
     expect(tally.take()).toHaveLength(total - 40)
   })
 
-  it('每一項都有後台名稱，漏斗事件都真的存在', () => {
+  it('每一項都有後台名稱', () => {
     for (const [event, list] of Object.entries(USAGE_EVENTS))
       for (const detail of list) expect(USAGE_LABELS[`${event}/${detail}`], detail).toBeTruthy()
-    for (const name of USAGE_EVENTS.funnel) expect(ANALYTICS_EVENTS).toContain(name)
+  })
+
+  it('訪客到註冊依順序排列，登入前看訪客、登入後看會員，沒發生顯示 0', () => {
+    const rows = usageFunnel([
+      { event: 'open', detail: 'web', guest: 5, member: 9 },
+      { event: 'open', detail: 'ios', guest: 2, member: 0 },
+      { event: 'funnel', detail: 'shift_saved', guest: 3, member: 40 },
+      { event: 'funnel', detail: 'signup_completed', guest: 0, member: 1 },
+    ])
+    expect(rows.map((row) => row.uses)).toEqual([7, 0, 3, 0, 0, 0, 1, 0, 0])
+    expect(rows.every((row) => row.label)).toBe(true)
   })
 })

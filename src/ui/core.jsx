@@ -46,6 +46,8 @@ const passAttributes = (props) =>
 /** data-* 放在元件最外層；樣式的範圍標記（scripts/scopedCss.mjs）也靠它傳進來 */
 const dataAttributes = (props) =>
   Object.fromEntries(Object.entries(props).filter(([key]) => key.startsWith('data-')))
+const reducedMotion = () =>
+  Boolean(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
 const scopeMarks = (props) =>
   Object.fromEntries(Object.entries(props).filter(([key]) => key.startsWith('data-s-')))
 
@@ -1061,7 +1063,9 @@ export function Popup(props) {
     overlay = true,
     children,
   } = props
-  const { closeOnClickOverlay = true, duration = 300, ref } = props
+  const { closeOnClickOverlay = true, ref } = props
+  // 使用者要求減少動態效果時沒有動畫，也就不必等
+  const duration = reducedMotion() ? 0 : (props.duration ?? 300)
   const [drawn, setDrawn] = useState(show)
   const [phase, setPhase] = useState(show ? 'enter' : 'closed')
   const [zIndex, setZIndex] = useState(layer)

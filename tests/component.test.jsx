@@ -53,7 +53,7 @@ describe('component', () => {
     const source = ref(0)
     const child = ref(null)
     const Child = component((_, { emit, expose }) => {
-      expose({ add: (n) => n + 1 })
+      expose({ add: (n) => n + 1, latest: source })
       watch(source, (value) => log.push(value))
       onMounted(() => log.push('in'))
       onUnmounted(() => log.push('out'))
@@ -62,6 +62,8 @@ describe('component', () => {
     const onUpdateShow = vi.fn()
     await show(<Child ref={bind(child)} onUpdateShow={onUpdateShow} />)
     expect(child.value.add(1)).toBe(2)
+    // 公開的狀態直接是值，不是包著 .value 的物件
+    expect(child.value.latest).toBe(0)
     await act(() => box.querySelector('button').click())
     expect(onUpdateShow).toHaveBeenCalledWith(false)
     await change(() => (source.value = 5))

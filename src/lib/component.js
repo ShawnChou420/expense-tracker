@@ -118,7 +118,7 @@ export function component(setup, { name, props: declared = [] } = {}) {
     current = self
     try {
       self.render = runInScope(self.scope, () =>
-        setup(state, { emit, expose: (api) => (self.api = api), slots }),
+        setup(state, { emit, expose: (api) => (self.api = publicApi(api)), slots }),
       )
     } finally {
       current = before
@@ -139,6 +139,14 @@ export function component(setup, { name, props: declared = [] } = {}) {
   Component.displayName = name
   return Component
 }
+/** 給父元件使用的介面：狀態直接是目前的值（父元件寫 card.value.dirty，不必再加 .value） */
+const publicApi = (/** @type {Record<string, any>} */ api) => {
+  const open = {}
+  for (const key of Object.keys(api))
+    Object.defineProperty(open, key, { enumerable: true, get: () => unref(api[key]) })
+  return open
+}
+
 /**
  * 一般 React 元件，但會追蹤畫面裡讀到的狀態。
  * 會呼叫 slots 或 children 函式的元件必須用它包起來：那些函式讀到的狀態屬於這個元件，不屬於外層。

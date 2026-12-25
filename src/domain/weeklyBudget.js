@@ -9,6 +9,7 @@
  *   預定未付款、收入、車資、TRANSFER（含信用卡還款）本來就不是已付支出，不會進來
  * - Apple Pay 待確認（needsReview）的日常支出照算
  */
+import { categorySnapshot, categoryKey } from './customCategories.js'
 import { isDateInRange, parseLocalDate } from './date.js'
 import { sumCents } from './money.js'
 import { getExpenseGroupOfCategory } from './finances.js'
@@ -65,6 +66,8 @@ export function normalizeWeeklyBudget(value) {
  * @property {string} title
  * @property {string} category
  * @property {string} group
+ * @property {string} [customCategoryName]
+ * @property {string} [customCategoryId]
  * @property {boolean} needsReview
  * @property {string} [currency] 外幣原幣別
  */
@@ -88,6 +91,7 @@ export function getBudgetLines({ expenses = [], entries = [], range }) {
       sourceType: /** @type {const} */ ('EXPENSE'),
       sourceId: String(expense.id),
       title: expense.merchant || expense.title || '',
+      ...categorySnapshot(expense),
       category: expense.category,
       group: expense.group || getExpenseGroupOfCategory(expense.category)?.id || 'OTHER',
       needsReview: Boolean(expense.needsReview),
@@ -213,11 +217,12 @@ export function getSpendingDistribution(items, { maxSlices = 5 } = {}) {
   const byCategory = new Map()
   for (const item of items) {
     if (!item || !Number.isSafeInteger(item.amountCents) || item.amountCents <= 0) continue
-    const key = `${item.group}:${item.category}`
+    const key = categoryKey(item)
     const current = byCategory.get(key)
     if (current) current.amountCents += item.amountCents
     else
       byCategory.set(key, {
+        ...categorySnapshot(item),
         group: item.group,
         category: item.category,
         amountCents: item.amountCents,

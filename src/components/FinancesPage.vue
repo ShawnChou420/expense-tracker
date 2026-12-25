@@ -61,7 +61,9 @@ const range = computed(() =>
     : getDashboardRange(anchor.value, period.value),
 )
 const isCurrent = computed(
-  () => period.value === 'custom' || range.value?.start === getDashboardRange(today, period.value)?.start,
+  () =>
+    period.value === 'custom' ||
+    range.value?.start === getDashboardRange(today, period.value)?.start,
 )
 
 function setPeriod(value) {
@@ -90,7 +92,9 @@ const sources = computed(() => ({
 }))
 const summary = computed(() => getFinanceSummary(sources.value))
 const items = computed(() => getFinanceItems(sources.value))
-const groups = computed(() => groupFinanceItemsByDate(filterFinanceItems(items.value, filter.value)))
+const groups = computed(() =>
+  groupFinanceItemsByDate(filterFinanceItems(items.value, filter.value)),
+)
 
 const money = (/** @type {number} */ cents) => formatCentsIn(cents, props.displayCurrency)
 const signed = (/** @type {number} */ cents) =>
@@ -112,7 +116,7 @@ function itemTitle(item) {
   if (item.title) return item.title
   if (item.sourceType === 'FINANCIAL_ENTRY' && item.detail?.entry?.type === 'INCOME')
     return incomeCategoryLabel(item.category)
-  return expenseCategoryLabel(item.category)
+  return item.customCategoryName || expenseCategoryLabel(item.category)
 }
 /** @param {any} item */
 function itemSubtitle(item) {
@@ -121,10 +125,12 @@ function itemSubtitle(item) {
     const entry = item.detail?.entry
     // 沒有說明時標題就是分類，不再重複
     if (item.title && entry?.type === 'INCOME') parts.push(incomeCategoryLabel(entry.category))
-    else if (item.title && entry?.type === 'EXPENSE') parts.push(expenseCategoryLabel(entry.category))
-    if (entry?.currency !== 'AUD') parts.push(formatOriginalAmount(entry.amountMinor, entry.currency))
+    else if (item.title && entry?.type === 'EXPENSE')
+      parts.push(expenseCategoryLabel(entry.category))
+    if (entry?.currency !== 'AUD')
+      parts.push(formatOriginalAmount(entry.amountMinor, entry.currency))
   } else if (item.sourceType === 'EXPENSE' && item.title) {
-    parts.push(expenseCategoryLabel(item.category))
+    parts.push(item.customCategoryName || expenseCategoryLabel(item.category))
   }
   return parts.filter(Boolean).join(' · ')
 }
@@ -148,7 +154,8 @@ function itemBadge(item) {
 }
 /** @param {any} item */
 function itemAmount(item) {
-  if (item.audCents === null) return formatOriginalAmount(item.original.amountMinor, item.original.currency)
+  if (item.audCents === null)
+    return formatOriginalAmount(item.original.amountMinor, item.original.currency)
   const sign = financeItemSign(item)
   return sign === 0 ? money(item.audCents) : signed(sign * item.audCents)
 }
@@ -166,9 +173,17 @@ function openSheet(type = 'INCOME', entry = null) {
 // 新增：先選類型。支出一律開支出頁的記帳表單（與日曆、Apple Pay 自動記帳同一種紀錄，澳幣）
 const showAddMenu = ref(false)
 const addActions = computed(() => [
-  { id: 'expense', name: t('finances.page.addExpense'), subname: t('finances.page.addExpenseHint') },
+  {
+    id: 'expense',
+    name: t('finances.page.addExpense'),
+    subname: t('finances.page.addExpenseHint'),
+  },
   { id: 'income', name: t('finances.page.addIncome'), subname: t('finances.page.addIncomeHint') },
-  { id: 'transfer', name: t('finances.page.addTransfer'), subname: t('finances.page.addTransferHint') },
+  {
+    id: 'transfer',
+    name: t('finances.page.addTransfer'),
+    subname: t('finances.page.addTransferHint'),
+  },
 ])
 /** @param {{ id: string }} action */
 function onAddSelect(action) {
@@ -179,7 +194,8 @@ function onAddSelect(action) {
 /** @param {any} item */
 function openItem(item) {
   if (item.sourceType === 'FINANCIAL_ENTRY') openSheet(item.detail.entry.type, item.detail.entry)
-  else if (item.sourceType === 'EXPENSE') emit('open-expense', { sourceId: item.sourceId, date: item.date })
+  else if (item.sourceType === 'EXPENSE')
+    emit('open-expense', { sourceId: item.sourceId, date: item.date })
   else if (item.sourceType === 'TRIP_CHARGE') emit('navigate', 'trips')
 }
 
@@ -271,7 +287,11 @@ defineExpose({ openSheet })
         <button type="button" :class="{ selected: period === 'month' }" @click="setPeriod('month')">
           {{ t('common.thisMonth') }}
         </button>
-        <button type="button" :class="{ selected: period === 'custom' }" @click="setPeriod('custom')">
+        <button
+          type="button"
+          :class="{ selected: period === 'custom' }"
+          @click="setPeriod('custom')"
+        >
           {{ t('finances.page.custom') }}
         </button>
       </div>

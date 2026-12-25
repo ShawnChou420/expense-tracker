@@ -1,3 +1,4 @@
+import { categorySnapshot } from './customCategories.js'
 import { formatLocalDate, isDateInRange, parseLocalDate } from './date.js'
 import { dollarsToCents, formatCentsInput, sumCents } from './money.js'
 
@@ -107,7 +108,9 @@ export function createExpense(input) {
   if (!Number.isSafeInteger(input.amountCents) || input.amountCents <= 0) {
     throw new Error('請輸入大於 0 的有效金額')
   }
-  if (!getExpenseCategory(input.group, input.category)) throw new Error('請選擇支出大類與小類')
+  const snapshot = categorySnapshot(input)
+  if (!snapshot && !getExpenseCategory(input.group, input.category))
+    throw new Error('請選擇支出大類與小類')
   const frequency = input.frequency || 'NONE'
   if (!EXPENSE_FREQUENCIES.some((item) => item.id === frequency)) throw new Error('請選擇有效頻率')
   const customIntervalDays = Number(input.intervalDays)
@@ -152,6 +155,9 @@ export function createExpense(input) {
     createdAt: input.createdAt || new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   }
+  if (snapshot) Object.assign(expense, snapshot)
+  if (typeof input.time === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(input.time))
+    expense.time = input.time
   // 來源與付款方式等中繼資料（Apple Pay 自動記帳、現金記帳）：有值就原樣保留
   for (const field of EXPENSE_METADATA_FIELDS) {
     if (input[field]) expense[field] = String(input[field])
@@ -307,10 +313,13 @@ export function paymentMethodForForm(expense) {
 
 /**
  * 現金快速記帳：只需要金額與分類；日期預設今天，商家、備註選填。
- * @param {{ amountCents: number, group: string, category: string, date: string, title?: string, note?: string, paymentMethod?: string }} input
+ * @param {{ id?:string, amountCents: number, group: string, category: string, customCategoryId?:string, customCategoryName?:string, date: string, time?:string, title?: string, note?: string, paymentMethod?: string }} input
  */
 export function createCashExpense(input) {
   return createExpense({
+    id: input.id,
+    time: input.time,
+    ...categorySnapshot(input),
     date: input.date,
     amountCents: input.amountCents,
     group: input.group,

@@ -63,7 +63,8 @@ async function submit(/** @type {boolean} */ disable = false) {
   let cents = null
   if (!disable) {
     cents = parseQuickMoney(amountText.value, { minCents: 0, maxCents: Number.MAX_SAFE_INTEGER })
-    amountError.value = cents === null || cents < WEEKLY_BUDGET.minCents || cents > WEEKLY_BUDGET.maxCents
+    amountError.value =
+      cents === null || cents < WEEKLY_BUDGET.minCents || cents > WEEKLY_BUDGET.maxCents
     if (amountError.value) return
   }
   saving.value = true
@@ -89,7 +90,11 @@ const periodLabel = computed(() => (props.range ? formatDateRange(props.range) :
 </script>
 
 <template>
-  <section class="budget-card" :class="summary ? `is-${summary.status}` : ''" aria-labelledby="weekly-budget-title">
+  <section
+    class="budget-card"
+    :class="summary ? `is-${summary.status}` : ''"
+    aria-labelledby="weekly-budget-title"
+  >
     <header class="budget-card__header">
       <h2 id="weekly-budget-title">{{ t('weeklyBudget.title') }}</h2>
       <span v-if="periodLabel" class="budget-card__period">{{ periodLabel }}</span>
@@ -135,7 +140,9 @@ const periodLabel = computed(() => (props.range ? formatDateRange(props.range) :
     <template v-else-if="!loaded">
       <p v-if="loadFailed" class="budget-card__notice" role="alert">
         {{ t('weeklyBudget.loadFailed') }}
-        <button type="button" class="budget-card__link" @click="emit('retry')">{{ t('common.retry') }}</button>
+        <button type="button" class="budget-card__link" @click="emit('retry')">
+          {{ t('common.retry') }}
+        </button>
       </p>
       <p v-else class="budget-card__muted" aria-live="polite">{{ t('weeklyBudget.loading') }}</p>
     </template>
@@ -149,11 +156,20 @@ const periodLabel = computed(() => (props.range ? formatDateRange(props.range) :
 
     <template v-else-if="summary">
       <p class="budget-card__headline" aria-live="polite">
-        <template v-if="summary.status === 'over'">{{ t('weeklyBudget.over', { amount: money(summary.overCents) }) }}</template>
-        <template v-else>{{ t('weeklyBudget.remaining', { amount: money(summary.remainingCents) }) }}</template>
+        <template v-if="summary.status === 'over'">{{
+          t('weeklyBudget.over', { amount: money(summary.overCents) })
+        }}</template>
+        <template v-else>{{
+          t('weeklyBudget.remaining', { amount: money(summary.remainingCents) })
+        }}</template>
       </p>
       <p class="budget-card__sub">
-        {{ t('weeklyBudget.spentOfBudget', { spent: money(summary.spentCents), budget: money(summary.budgetCents) }) }}
+        {{
+          t('weeklyBudget.spentOfBudget', {
+            spent: money(summary.spentCents),
+            budget: money(summary.budgetCents),
+          })
+        }}
         <span class="budget-card__percent">{{ summary.percent }}%</span>
       </p>
       <div
@@ -171,12 +187,19 @@ const periodLabel = computed(() => (props.range ? formatDateRange(props.range) :
         <van-icon name="warning-o" aria-hidden="true" /> {{ statusText }}
       </p>
       <p v-if="summary.remainingCents > 0" class="budget-card__muted">
-        {{ t('weeklyBudget.daily', { days: summary.daysLeft, amount: money(summary.dailyAllowanceCents) }) }}
+        {{
+          t('weeklyBudget.daily', {
+            days: summary.daysLeft,
+            amount: money(summary.dailyAllowanceCents),
+          })
+        }}
       </p>
       <p class="budget-card__muted budget-card__small">{{ t('weeklyBudget.excludesNote') }}</p>
       <p v-if="stale" class="budget-card__notice" role="status">
         {{ t('weeklyBudget.refreshFailed') }}
-        <button type="button" class="budget-card__link" @click="emit('retry')">{{ t('common.retry') }}</button>
+        <button type="button" class="budget-card__link" @click="emit('retry')">
+          {{ t('common.retry') }}
+        </button>
       </p>
       <p v-if="partial" class="budget-card__notice">{{ t('weeklyBudget.partial') }}</p>
       <p v-if="missingConversionCount" class="budget-card__notice">
@@ -199,7 +222,9 @@ const periodLabel = computed(() => (props.range ? formatDateRange(props.range) :
         >
           {{ detailsOpen ? t('weeklyBudget.hideDetails') : t('weeklyBudget.viewDetails') }}
         </button>
-        <button type="button" class="budget-card__link" @click="startEdit">{{ t('weeklyBudget.edit') }}</button>
+        <button type="button" class="budget-card__link" @click="startEdit">
+          {{ t('weeklyBudget.edit') }}
+        </button>
       </div>
 
       <div v-if="detailsOpen" id="weekly-budget-lines" class="budget-card__lines">
@@ -209,8 +234,12 @@ const periodLabel = computed(() => (props.range ? formatDateRange(props.range) :
             <button type="button" @click="emit('open-line', line)">
               <span class="budget-card__line-date">{{ formatMonthDay(line.date) }}</span>
               <span class="budget-card__line-title">
-                {{ line.title || t(`expenseCategories.${line.category}`) }}
-                <small v-if="line.needsReview" class="budget-card__review">{{ t('weeklyBudget.needsReview') }}</small>
+                {{
+                  line.title || line.customCategoryName || t(`expenseCategories.${line.category}`)
+                }}
+                <small v-if="line.needsReview" class="budget-card__review">{{
+                  t('weeklyBudget.needsReview')
+                }}</small>
                 <small v-if="line.currency">{{ line.currency }}</small>
               </span>
               <span class="budget-card__line-amount">−{{ money(line.amountCents) }}</span>

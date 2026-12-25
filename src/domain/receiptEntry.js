@@ -1,6 +1,7 @@
 // 收據辨識結果 → 記帳表單：確認畫面的驗證、預設分類、付款方式與重複記帳提示。
 // 只產生「建議」，實際寫入一律要使用者在記帳表單按儲存。
 
+import { matchText as merchantKey } from './customCategories.js'
 import { parseLocalDate } from './date.js'
 import { dollarsToCents } from './money.js'
 import { MAX_TOTAL_CENTS } from './receiptParser.js'
@@ -33,14 +34,6 @@ const MERCHANT_CATEGORIES = /** @type {Record<string, { group: string, category:
   'Virgin Australia': { group: 'LIFE', category: 'TRAVEL' },
   'Spirit of Tasmania': { group: 'LIFE', category: 'TRAVEL' },
 })
-
-const merchantKey = (value) =>
-  String(value || '')
-    .normalize('NFKC')
-    .replace(/[‘’]/g, "'")
-    .replace(/\s+/g, ' ')
-    .trim()
-    .toLowerCase()
 
 /**
  * 建議分類：先找使用者的商家分類規則，再用已知商家，最後交給記帳表單的預設值。

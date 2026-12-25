@@ -7,6 +7,7 @@ import {
   saveTools,
   loadPreferences,
 } from '../../../services/lifePreferences.js'
+import { matchText } from '../../../domain/customCategories.js'
 import { EXPENSE_GROUPS } from '../../../domain/expenses.js'
 import { expenseGroupLabel } from '../../../i18n/labels.js'
 import { toHundredths } from '../../../domain/landing.js'
@@ -59,7 +60,15 @@ function save() {
   const id = x.id || (jobs ? 'job-' : 'custom-') + crypto.randomUUID()
   const name = x.name.trim()
   const rateCents = toHundredths(x.rate, 100000)
-  if (!name || rows.value.some((r) => r.name === name && r.id !== id)) {
+  if (
+    !name ||
+    rows.value.some(
+      (r) =>
+        r.id !== id &&
+        (matchText(r.name) === matchText(name) ||
+          (!jobs && matchText(x.keyword) && matchText(x.keyword) === matchText(r.keyword))),
+    )
+  ) {
     error.value = 'fieldError'
     return
   }

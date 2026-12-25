@@ -51,6 +51,7 @@ const money = (cents) =>
   m.value.hidden ? '••••' : cents == null ? '—' : formatCentsIn(cents, m.value.currency)
 function title(item) {
   if (item.title) return item.title
+  if (item.customCategoryName) return item.customCategoryName
   if (item.sourceType === 'SALARY_DEPOSIT') return w('deposits')
   if (item.kind === 'FARE') return w('trips')
   return item.kind === 'INCOME'

@@ -230,6 +230,9 @@ export function getFinanceItems({
       original: { amountMinor: occurrence.amountCents, currency: 'AUD' },
       category: occurrence.category,
       title: occurrence.title || '',
+      ...(occurrence.category === 'CUSTOM' && occurrence.customCategoryName
+        ? { customCategoryName: occurrence.customCategoryName }
+        : {}),
       status: occurrence.status,
       detail: { group: occurrence.group, investmentLoss: isLoss },
     })

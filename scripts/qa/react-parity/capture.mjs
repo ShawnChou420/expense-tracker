@@ -7,16 +7,15 @@ import { preview } from 'vite'
 import { formatCentsIn } from '../../../src/domain/displayCurrency.js'
 import { FX, NOW, authConfig, storageFor } from './fixture.mjs'
 import { expected } from './expected.mjs'
+import { entry, ready, screens } from './screens.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = resolve(here, '../../..')
 const { chromium } = createRequire(join(process.env.PLAYWRIGHT_DIR || root, 'package.json'))('playwright')
 const args = process.argv.slice(2)
 const option = (name, fallback) => args.find((arg) => arg.startsWith(`--${name}=`))?.split('=')[1] ?? fallback
-const app = option('app', 'vue')
 const outDir = resolve(option('out', join(here, 'baseline')))
 const check = args.includes('--check') // 不覆寫基準，只比對金額
-const { entry, ready, screens, knownLeaks = [] } = await import(`./${app}.mjs`)
 
 const all = Object.keys(screens)
 const tabs = ['dashboard', 'finances', 'journey', 'more', 'payroll-week']
@@ -37,7 +36,6 @@ const amount = (text) => {
   return /\d/.test(text) ? value : null
 }
 const problems = []
-const leaks = []
 const result = {}
 
 const server = await preview({ root, logLevel: 'error', preview: { host: '127.0.0.1', port: 0 } })
@@ -95,8 +93,7 @@ async function run(item) {
       values[name] = { fields, money: text.match(MONEY)?.map((row) => row.replace(/\s/g, '')) ?? [], overflow }
       verify(label, item, name, fields)
       if (item.hidden && values[name].money.length) {
-        leaks.push(name)
-        if (!knownLeaks.includes(name)) problems.push(`${label}：隱藏金額時仍顯示 ${values[name].money.length} 個金額`)
+        problems.push(`${label}：隱藏金額時仍顯示 ${values[name].money.length} 個金額`)
       }
       if (!check && item.shots !== false) {
         // 視窗拉到和內容一樣高，固定在底部的導覽列才不會蓋住中間的內容
@@ -131,7 +128,7 @@ const body = JSON.stringify(ordered, null, 2) + '\n'
 if (check) {
   const saved = JSON.parse(readFileSync(file, 'utf8'))
   for (const [group, list] of Object.entries(saved))
-    for (const [name, row] of Object.entries(list))
+    for (const [name, row] of Object.entries(list).filter(([key]) => key in screens))
       if (JSON.stringify(row) !== JSON.stringify(ordered[group]?.[name])) problems.push(`${group}/${name}：和基準不同`)
 } else {
   mkdirSync(outDir, { recursive: true })
@@ -139,6 +136,5 @@ if (check) {
 }
 const count = cases.reduce((sum, item) => sum + item.screens.length, 0)
 console.log(`${count} 個畫面，${problems.length} 個問題`)
-if (leaks.length) console.log(`隱藏金額時仍顯示金額的頁面：${leaks.join('、')}`)
 for (const row of problems) console.log('- ' + row)
 process.exitCode = problems.length ? 1 : 0

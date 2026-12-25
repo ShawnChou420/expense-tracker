@@ -1,8 +1,8 @@
 // React 改寫對照用的固定訪客資料。全部是虛構資料，不含任何會員紀錄。
 //
-// 班表金額不手填，一律用專案現有的薪資計算產生（和 App.vue 的 buildWorkRecordFromInputs 同一組函式），
+// 班表金額不手填，一律用專案現有的薪資計算產生（和 App.jsx 的 buildWorkRecordFromInputs 同一組函式），
 // 所以「畫面上的數字」可以和「domain 算出的數字」互相核對。
-import { ref } from 'vue'
+import { ref } from '../../../src/lib/state.js'
 import { useShiftCalculator } from '../../../src/composables/useShiftCalculator.js'
 import { createWorkRecord } from '../../../src/utils/workRecord.js'
 import { DEFAULT_ZONE } from '../../../src/domain/shiftClock.js'

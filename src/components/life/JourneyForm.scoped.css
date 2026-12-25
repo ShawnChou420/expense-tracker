@@ -1,0 +1,82 @@
+.journey-form {
+  display: grid;
+  gap: 12px;
+}
+.journey-form__dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.journey-form__field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--color-muted);
+  font-size: var(--font-caption);
+}
+.journey-form__input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--touch-target);
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  background: var(--color-surface);
+  color: var(--color-heading);
+  font: inherit;
+  font-size: 15px;
+}
+.journey-form__error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--font-caption);
+}
+.journey-form__goals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.journey-form__goals legend {
+  margin-bottom: 6px;
+  color: var(--color-muted);
+  font-size: var(--font-caption);
+}
+.journey-form__chip {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-heading);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.journey-form__chip[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-weight: 700;
+}
+.journey-form__note {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--font-caption);
+}
+.journey-form__actions {
+  display: grid;
+  gap: 4px;
+}
+.journey-form__cancel {
+  min-height: var(--touch-target);
+  border: 0;
+  background: none;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}

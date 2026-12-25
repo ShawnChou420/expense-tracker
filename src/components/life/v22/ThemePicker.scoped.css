@@ -1,0 +1,28 @@
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.swatches button {
+  padding: 3px 3px 6px;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 11px;
+  border: 2px solid var(--et-line);
+  line-height: 1.27;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.swatches button[aria-pressed='true'] {
+  background: var(--et-soft);
+  color: var(--et-primary);
+  border-color: var(--et-primary);
+}
+.swatches .et-scene {
+  width: 100%;
+  height: 46px;
+  border-radius: 6px;
+}

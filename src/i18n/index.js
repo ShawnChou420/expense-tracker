@@ -1,9 +1,4 @@
-import { createI18n } from 'vue-i18n'
-import { Locale } from 'vant'
-import vantZhTW from 'vant/es/locale/lang/zh-TW'
-import vantEnUS from 'vant/es/locale/lang/en-US'
-import vantJaJP from 'vant/es/locale/lang/ja-JP'
-import vantKoKR from 'vant/es/locale/lang/ko-KR'
+import { ref } from '../lib/state.js'
 import zhTW from '../locales/zh-TW.json'
 import enAU from '../locales/en-AU.json'
 import ja from '../locales/ja.json'
@@ -14,13 +9,6 @@ import {
   normalizeLocale,
   resolveInitialLocale,
 } from '../domain/locale.js'
-
-const VANT_LOCALES = {
-  'zh-TW': ['zh-TW', vantZhTW],
-  'en-AU': ['en-US', vantEnUS],
-  ja: ['ja-JP', vantJaJP],
-  ko: ['ko-KR', vantKoKR],
-}
 
 function readSavedLocale() {
   try {
@@ -40,35 +28,56 @@ const initialLocale = resolveInitialLocale({
   browserLanguages: browserLanguages(),
 })
 
-export const i18n = createI18n({
-  legacy: false,
-  globalInjection: true,
-  locale: initialLocale,
-  fallbackLocale: DEFAULT_LOCALE,
-  messages: { 'zh-TW': zhTW, 'en-AU': enAU, ja, ko },
-  missingWarn: false,
-  fallbackWarn: false,
-})
+const MESSAGES = /** @type {Record<string, any>} */ ({ 'zh-TW': zhTW, 'en-AU': enAU, ja, ko })
+const active = ref(/** @type {string} */ (initialLocale))
 
-/** 在 script（非元件）中取翻譯，例如 toast、Dialog 文字 */
-export const t = (/** @type {string} */ key, /** @type {any} */ params) =>
-  params === undefined ? i18n.global.t(key) : i18n.global.t(key, params)
+/** @param {string} name @param {string} key */
+function find(name, key) {
+  const value = key.split('.').reduce((node, part) => node?.[part], MESSAGES[name])
+  return typeof value === 'string' ? value : undefined
+}
+
+/** 'A {count}' + { count: 3 } → 'A 3' */
+export const fill = (/** @type {string} */ text, /** @type {any} */ params) =>
+  params ? text.replace(/\{\s*(\w+)\s*\}/g, (_, name) => String(params[name] ?? '')) : text
+
+/** 目前語系是否有這個字串（只看目前語系，不看備用語系） */
+export const te = (/** @type {string} */ key) => find(active.value, key) !== undefined
+
+/**
+ * 取翻譯；目前語系沒有時用備用語系，都沒有就回傳 key。
+ * 參數：t('home.records', { count: 3 }) 會填入 {count}。
+ */
+export function t(/** @type {string} */ key, /** @type {any} */ params) {
+  const text = find(active.value, key) ?? find(DEFAULT_LOCALE, key) ?? key
+  return fill(text, params)
+}
+
+/** 只有某個功能用到的翻譯；沒有的 key 用全站翻譯 @param {Record<string, any>} messages */
+export const localText = (messages) => {
+  const look = (/** @type {string} */ name, /** @type {string} */ key) => {
+    const value = key.split('.').reduce((node, part) => node?.[part], messages[name])
+    return typeof value === 'string' ? value : undefined
+  }
+  return (/** @type {string} */ key, /** @type {any} */ params) => {
+    const text = look(active.value, key) ?? look(DEFAULT_LOCALE, key)
+    return text === undefined ? t(key, params) : fill(text, params)
+  }
+}
 
 export function currentLocale() {
-  return /** @type {string} */ (i18n.global.locale.value)
+  return active.value
 }
 
 /**
- * 套用語系：畫面文字、Vant 內建元件、<html lang> 同步更新，並記在 localStorage。
+ * 套用語系：畫面文字與 <html lang> 同步更新，並記在 localStorage。
  * 不重新整理頁面，也不碰任何金額或貨幣設定。
  * @param {unknown} locale
  * @param {{ persist?: boolean }} [options]
  */
 export function applyLocale(locale, { persist = true } = {}) {
   const next = normalizeLocale(locale) ?? DEFAULT_LOCALE
-  i18n.global.locale.value = /** @type {any} */ (next)
-  const [vantName, vantMessages] = VANT_LOCALES[next]
-  Locale.use(vantName, vantMessages)
+  active.value = next
   if (typeof document !== 'undefined') document.documentElement.lang = next
   if (persist) {
     try {

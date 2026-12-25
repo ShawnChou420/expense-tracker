@@ -22,8 +22,8 @@
 
 ## 串接契約
 
-- `src/components/media/DiaryMedia.vue` 接受 `date`（本地日曆日 YYYY-MM-DD）、`verified`、`privateMode`。選傳 `beforeUpload` 非同步函式先存文字。回傳 false 或拋錯會保留選檔並停止上傳。`changed` 通知重新載入月曆，`needs-verification` 導到驗證頁，`busy` 表示仍有未完成選檔或上傳。離開面板或切日期前可等待 `ref.confirmLeave()`。元件會提醒關閉分頁，行動裝置強制關閉時瀏覽器可能不觸發事件。
-- `MediaAlbum.vue` 接受 `month`（YYYY-MM）、`privateMode`、`refreshKey`。已有該會員的月資料可直接傳 `items` 避免重複請求，否則自行載入並發送 `loaded`。`open-date` 傳回選擇的 YYYY-MM-DD。切帳號時父層也須清空上個月資料與所有簽名網址。
+- `src/components/media/DiaryMedia.jsx` 接受 `date`（本地日曆日 YYYY-MM-DD）、`verified`、`privateMode`。選傳 `beforeUpload` 非同步函式先存文字。回傳 false 或拋錯會保留選檔並停止上傳。`changed` 通知重新載入月曆，`needs-verification` 導到驗證頁，`busy` 表示仍有未完成選檔或上傳。離開面板或切日期前可等待 `ref.confirmLeave()`。元件會提醒關閉分頁，行動裝置強制關閉時瀏覽器可能不觸發事件。
+- `MediaAlbum.jsx` 接受 `month`（YYYY-MM）、`privateMode`、`refreshKey`。已有該會員的月資料可直接傳 `items` 避免重複請求，否則自行載入並發送 `loaded`。`open-date` 傳回選擇的 YYYY-MM-DD。切帳號時父層也須清空上個月資料與所有簽名網址。
 - 所有 API 都由登入身分決定擁有者。新授權、完成與排序需信箱驗證。僅可編輯本人資料。物件簽名不含會員權杖、檔名、Email 或日記文字。
 
 | 請求 | 用途 |

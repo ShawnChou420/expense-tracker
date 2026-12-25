@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { effectScope, ref } from 'vue'
+import { effectScope, ref } from '../src/lib/state.js'
 import { createJsonStore } from '../src/services/safeStorage.js'
 import { forgetTodayLayout, useTodayLayout } from '../src/composables/useTodayLayout.js'
 import { useFuelPrices } from '../src/composables/useFuelPrices.js'

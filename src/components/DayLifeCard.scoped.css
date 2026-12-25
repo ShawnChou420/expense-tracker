@@ -1,0 +1,200 @@
+.day-life {
+  display: grid;
+  gap: 12px;
+  margin: 0 16px 16px;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface);
+}
+.day-life h2 {
+  margin: 0;
+  color: var(--color-heading);
+  font-size: var(--font-section);
+}
+.day-life h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0 0 4px;
+  color: var(--color-heading);
+  font-size: 15px;
+}
+.day-life h3 small {
+  color: var(--color-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.day-life__past-note {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+.day-life__past-mood {
+  margin: 0;
+  color: var(--color-heading);
+  font-size: 15px;
+}
+.day-life__past-text {
+  margin: 4px 0 0;
+  color: var(--color-heading);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.day-life__error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--color-danger);
+  font-size: 13px;
+}
+.day-life__moods {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.day-life__mood {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-height: var(--touch-target);
+  padding: 6px 0;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-muted);
+  font: inherit;
+}
+.day-life__mood span {
+  font-size: 22px;
+  line-height: 1.2;
+}
+.day-life__mood small {
+  font-size: 11px;
+  white-space: nowrap;
+}
+.day-life__mood.is-active {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+.day-life__journal {
+  display: grid;
+  gap: 6px;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+.day-life__journal textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  color: var(--color-heading);
+  font: inherit;
+  font-size: 15px;
+  resize: vertical;
+}
+.day-life__journal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: -4px;
+  color: var(--color-muted);
+}
+.day-life__tasks ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.day-life__tasks li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+  font-size: 15px;
+  color: var(--color-heading);
+}
+.day-life__tasks li small {
+  margin-left: 4px;
+  color: var(--color-muted);
+  font-size: 12px;
+}
+.day-life__tasks li span.is-done {
+  color: var(--color-muted);
+  text-decoration: line-through;
+}
+.day-life__check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  margin: -6px 0 -6px -10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+}
+.day-life__check::before {
+  content: '';
+  grid-area: 1 / 1;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--color-border);
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+.day-life__check .van-icon {
+  grid-area: 1 / 1;
+  z-index: 1;
+}
+.day-life__check.is-done::before {
+  border-color: var(--color-income);
+  background: var(--color-income);
+}
+.day-life__empty {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+.day-life__add {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.day-life__add input {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 15px;
+}
+.day-life__quote {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--color-primary-soft);
+  color: var(--color-heading);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.day-life__quote footer {
+  margin-top: 4px;
+  color: var(--color-muted);
+  font-size: 12px;
+}

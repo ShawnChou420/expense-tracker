@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { createI18n } from 'vue-i18n'
 import { translations } from '../src/components/autopay/text.js'
 import {
   autoPayGuideUrl,
@@ -12,6 +11,7 @@ import {
   shortcutInstallUrl,
   tutorialUrl,
 } from '../src/domain/autoPay.js'
+import { fill } from '../src/i18n/index.js'
 import { saveSetupProgress } from '../src/services/quickEntrySetupStore.js'
 
 describe('AutoPay installation, privacy and device state', () => {
@@ -127,10 +127,9 @@ describe('AutoPay review', () => {
       const dict = Object.fromEntries(
         Object.entries(translations).map(([key, row]) => [key, row[idx]]),
       )
-      const i18n = createI18n({ legacy: false, locale, messages: { [locale]: dict } })
-      for (const [key, label] of Object.entries(dict)) {
+      for (const label of Object.values(dict)) {
         expect(label).toBeTruthy()
-        const value = i18n.global.t(key, {
+        const value = fill(label, {
           step: 3,
           name: 'Test',
           time: '5:00',

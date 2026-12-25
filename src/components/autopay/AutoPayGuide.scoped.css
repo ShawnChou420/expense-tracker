@@ -1,0 +1,43 @@
+.ap-steps {
+  display: grid;
+  gap: 8px;
+}
+.ap-step-track {
+  display: flex;
+  gap: 6px;
+}
+.ap-step-track i {
+  background: var(--pay-rule);
+  flex: 1;
+  height: 5px;
+  border-radius: 4px;
+}
+.ap-step-track .past {
+  background: var(--pay-strong);
+}
+.et-pay .ap-preview {
+  padding: 0;
+  width: 100%;
+  font-weight: 500;
+}
+.ap-preview + figcaption {
+  margin-top: 8px;
+}
+.ap-large {
+  font-size: 1.3rem;
+}
+.ap-close {
+  width: 100%;
+}
+.ap-qr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.ap-qr div {
+  flex: 1 1 110px;
+}
+.ap-qr img {
+  image-rendering: pixelated;
+}

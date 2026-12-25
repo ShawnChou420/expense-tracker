@@ -1,0 +1,17 @@
+.ap-summary {
+  width: 100%;
+  padding-block: 12px;
+  justify-content: flex-start;
+  text-align: start;
+}
+.ap-summary .van-icon {
+  font-size: 1.2rem;
+}
+.ap-amount {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(122px, 100%), 1fr));
+}
+.ap-amount label {
+  align-content: end;
+}

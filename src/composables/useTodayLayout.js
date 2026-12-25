@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, ref } from '../lib/state.js'
 import { normalizeTodayLayout, OPTIONAL_CARDS } from '../domain/todayLayout.js'
 import { browserStorage, createJsonStore } from '../services/safeStorage.js'
 

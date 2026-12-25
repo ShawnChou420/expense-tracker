@@ -1,0 +1,24 @@
+.donut-frame {
+  position: relative;
+  width: min(100%, 250px);
+  height: 250px;
+  margin-inline: auto;
+}
+.donut-center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  pointer-events: none;
+}
+.donut-center small {
+  color: #657588;
+  font-size: 12px;
+}
+.donut-center strong {
+  color: #1b2a3b;
+  font-size: clamp(18px, 5vw, 24px);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}

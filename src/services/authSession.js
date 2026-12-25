@@ -1,11 +1,11 @@
 /// <reference types="vite/client" />
-import { computed, ref } from 'vue'
+import { computed, ref } from '../lib/state.js'
 import { Capacitor } from '@capacitor/core'
 import { isPerfTraceEnabled, parseServerTiming, recordRequest } from './perfTrace.js'
 import { forgetQuickEntryKey } from './quickEntryKeyStore.js'
 import { clearSetupProgress } from './quickEntrySetupStore.js'
 
-/** @type {import('vue').Ref<string | null>} */
+/** @type {import('../lib/state.js').Ref<string | null>} */
 export const authToken = ref(null)
 export const authEmail = ref('')
 export const userSeq = ref(0)
@@ -30,7 +30,9 @@ export async function refreshIdentity(force = false) {
   const token = authToken.value
   if (!token) return false
   const version = ++refreshVersion
-  const profile = force ? await send('/auth/me', 'GET', undefined, token) : await apiRequest('/auth/me')
+  const profile = force
+    ? await send('/auth/me', 'GET', undefined, token)
+    : await apiRequest('/auth/me')
   if (authToken.value !== token || version !== refreshVersion) return false
   updateIdentity(profile)
   return true
@@ -41,7 +43,7 @@ function language() {
 }
 export const isAuthenticated = computed(() => Boolean(authToken.value))
 /** 登入者的角色（後端回傳）；只用來決定是否顯示管理後台入口，權限一律由後端驗證 */
-/** @type {import('vue').Ref<string[]>} */
+/** @type {import('../lib/state.js').Ref<string[]>} */
 export const authRoles = ref([])
 export const isSuperAdmin = computed(() => authRoles.value.includes('SUPER_ADMIN'))
 
@@ -79,7 +81,9 @@ export const isApiAvailable = !Capacitor.isNativePlatform() || configuredBase.st
 
 /** GIS popup 只用於網頁，原生 WebView 繼續使用既有密碼流程。 */
 export function webGoogleClientId(config) {
-  return isApiAvailable && !Capacitor.isNativePlatform() && typeof config?.googleClientId === 'string'
+  return isApiAvailable &&
+    !Capacitor.isNativePlatform() &&
+    typeof config?.googleClientId === 'string'
     ? config.googleClientId.trim()
     : ''
 }
@@ -136,7 +140,11 @@ const STARTING_STATUSES = new Set([502, 503, 504])
  * @param {{ timeoutMs?: number, intervalMs?: number, maxNetworkErrors?: number }} [options]
  * @returns {Promise<boolean>} 是否確認已就緒
  */
-export async function waitForBackendReady({ timeoutMs = 90_000, intervalMs = 1500, maxNetworkErrors = 3 } = {}) {
+export async function waitForBackendReady({
+  timeoutMs = 90_000,
+  intervalMs = 1500,
+  maxNetworkErrors = 3,
+} = {}) {
   if (!isApiAvailable) return false
   wakeRequested = true
   const deadline = Date.now() + timeoutMs
@@ -145,7 +153,10 @@ export async function waitForBackendReady({ timeoutMs = 90_000, intervalMs = 150
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), Math.max(1000, deadline - Date.now()))
     try {
-      const response = await fetch(endpoint('/ready'), { credentials: 'omit', signal: controller.signal })
+      const response = await fetch(endpoint('/ready'), {
+        credentials: 'omit',
+        signal: controller.signal,
+      })
       await response.text().catch(() => '')
       if (response.ok) return true
       // 舊版後端沒有 /api/ready（404）或其他非啟動中的錯誤：不再等
@@ -249,7 +260,8 @@ async function send(path, method, body, token = authToken.value) {
     if (!response.ok) {
       const error = (await response.json().catch(() => null)) || {}
       // Google 重新確認失敗只代表此次 Google 憑證無效，原本的登入仍然有效。
-      const googleRejected = error.code === 'GOOGLE_INVALID_TOKEN' &&
+      const googleRejected =
+        error.code === 'GOOGLE_INVALID_TOKEN' &&
         (path === '/auth/google/link' || path === '/account/delete')
       if (response.status === 401 && token && !googleRejected) {
         // 舊請求晚回來時，保留目前的登入。
@@ -259,9 +271,13 @@ async function send(path, method, body, token = authToken.value) {
         throw expired
       }
       const failure = new Error(error.detail || error.message || `操作失敗（${response.status}）`)
-      Object.assign(failure, { status: response.status, requestId: response.headers?.get?.('X-Request-Id') || requestId })
+      Object.assign(failure, {
+        status: response.status,
+        requestId: response.headers?.get?.('X-Request-Id') || requestId,
+      })
       if (typeof error.code === 'string') Object.assign(failure, { code: error.code })
-      if (typeof error.googleEmail === 'string') Object.assign(failure, { googleEmail: error.googleEmail })
+      if (typeof error.googleEmail === 'string')
+        Object.assign(failure, { googleEmail: error.googleEmail })
       throw failure
     }
     return response.status === 204 ? null : await response.json()
@@ -283,7 +299,12 @@ async function send(path, method, body, token = authToken.value) {
 export async function signIn(mode, email, password, code) {
   const result = await apiRequest(`/auth/${mode}`, {
     method: 'POST',
-    body: { email, password, ...(code ? {code} : {}), ...(mode === 'login' ? {} : {locale: language()}) },
+    body: {
+      email,
+      password,
+      ...(code ? { code } : {}),
+      ...(mode === 'login' ? {} : { locale: language() }),
+    },
   })
   return startSession(result)
 }
@@ -384,7 +405,10 @@ export async function getAuthConfig() {
 
 /** @param {string} email @param {'REGISTER' | 'RESET_PASSWORD'} purpose */
 export function requestEmailCode(email, purpose) {
-  return apiRequest('/auth/email-code', { method: 'POST', body: { email, purpose, locale: language() } })
+  return apiRequest('/auth/email-code', {
+    method: 'POST',
+    body: { email, purpose, locale: language() },
+  })
 }
 
 export async function signOut() {

@@ -1,0 +1,66 @@
+.ap-art {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  padding: 1.15em 0.9em 1em;
+  background: repeating-linear-gradient(150deg, #e8f1f0 0 1px, #dcebef 1px 20px);
+  border-radius: 12px;
+  color: #102938;
+  width: 100%;
+  font-size: 1em;
+}
+.ap-art-panel {
+  display: grid;
+  gap: 0.6em;
+  width: min(94%, 19em);
+  border: 1px solid #8aa7ad;
+  background: #fff;
+  padding: 0.9em 0.8em 1.05em;
+  border-radius: 1.1em;
+  box-shadow: 0 0.25em 0 #11354c16;
+}
+.ap-art-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  justify-content: center;
+}
+.ap-art-toolbar svg {
+  flex: none;
+}
+.ap-art-plus {
+  border-radius: 50%;
+  padding: 0.12em 0.25em;
+  color: #fff;
+  background: #0c5e83;
+  line-height: 1.25;
+}
+.ap-art-input {
+  font-size: 0.88em;
+  color: #405f6c;
+}
+.ap-art-focus {
+  background: #0c5e83;
+  color: white;
+  position: relative;
+  display: block;
+  padding: 0.5em 0.75em;
+  border-radius: 0.5em;
+  outline: 2px solid #cf6025;
+  outline-offset: 2px;
+}
+.ap-art-focus svg {
+  position: absolute;
+  right: -0.2em;
+  bottom: -0.84em;
+}
+.ap-art-badge {
+  position: absolute;
+  left: 0.45em;
+  top: 0.45em;
+  background: #143e4e;
+  color: white;
+  font-size: 0.8em;
+  padding: 0.15em 0.48em;
+  border-radius: 1.5em;
+}

@@ -1,14 +1,10 @@
 import js from '@eslint/js'
 import globals from 'globals'
-import pluginVue from 'eslint-plugin-vue'
 
+// .jsx 由 oxlint 檢查（.oxlintrc.json），這裡只看純 JavaScript
 export default [
-  { ignores: ['android/**', 'dist/**', 'node_modules/**'] },
+  { ignores: ['android/**', 'ios/**', 'dist/**', 'node_modules/**'] },
   js.configs.recommended,
-  ...pluginVue.configs['flat/essential'],
-  {
-    files: ['src/**/*.{js,vue}'],
-    languageOptions: { globals: globals.browser },
-    rules: { 'vue/multi-word-component-names': 'off' },
-  },
+  { files: ['src/**/*.js', 'tests/**/*.js'], languageOptions: { globals: globals.browser } },
+  { files: ['scripts/**/*.mjs'], languageOptions: { globals: globals.node } },
 ]

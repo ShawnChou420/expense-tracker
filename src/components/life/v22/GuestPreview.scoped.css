@@ -1,0 +1,9 @@
+.email {
+  overflow-wrap: anywhere;
+}
+.et-row > span:first-child {
+  flex: 0 0 33%;
+}
+.et-row {
+  gap: 10px;
+}

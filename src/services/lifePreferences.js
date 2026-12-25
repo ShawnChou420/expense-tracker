@@ -1,4 +1,4 @@
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch } from '../lib/state.js'
 import { authToken, apiRequest, getAuthConfig } from './authSession.js'
 import { guestDraftStore } from './guestDraftStore.js'
 import { browserStorage, createJsonStore } from './safeStorage.js'

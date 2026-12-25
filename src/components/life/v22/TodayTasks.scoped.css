@@ -1,0 +1,48 @@
+form {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0;
+}
+form input {
+  flex: 1;
+  min-height: 44px;
+  border: 1px solid var(--et-line);
+  border-radius: var(--et-button);
+  padding-inline: 10px;
+  background: var(--et-bg);
+}
+form button {
+  flex: none;
+}
+h3 {
+  margin-top: 15px !important;
+}
+.feelings {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 7px;
+}
+.feelings button {
+  border-radius: var(--et-button);
+  background: var(--et-soft);
+  display: grid;
+  place-items: center;
+  color: var(--et-primary);
+}
+.feelings button[aria-pressed='true'] {
+  color: var(--et-on-primary);
+  background: var(--et-primary);
+}
+.et-row[aria-checked='true'] {
+  color: var(--et-muted);
+  text-decoration: line-through;
+}
+.et-row {
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.et-row .van-icon {
+  color: var(--et-primary);
+  font-size: 20px;
+}

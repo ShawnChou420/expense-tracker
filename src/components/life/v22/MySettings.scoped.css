@@ -1,0 +1,20 @@
+.et-identity {
+  padding: 6px 0;
+  overflow-wrap: anywhere;
+}
+.et-identity small {
+  margin-top: 4px;
+}
+.et-actions {
+  margin-top: 10px;
+}
+.et-row span:last-child {
+  max-width: 49%;
+  overflow-wrap: anywhere;
+}
+.et-row[data-open='clear'] span {
+  color: var(--et-danger);
+}
+.version {
+  text-align: center;
+}

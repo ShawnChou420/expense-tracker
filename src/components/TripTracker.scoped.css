@@ -1,0 +1,669 @@
+.trip-page {
+  width: 100%;
+  color: #1b2a3b;
+}
+.trip-page__header,
+.overview__top,
+.section-heading,
+.trip-card__top,
+.charge-row,
+.trip-card__actions,
+.pending-list__row,
+.passenger-stats__row,
+.sheet-header,
+.form-step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.trip-page__header {
+  gap: 10px;
+}
+.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 7px;
+}
+.header-actions :deep(.van-button) {
+  min-height: 40px;
+  border-radius: 11px;
+  padding-inline: 10px;
+}
+.quick-people__list {
+  display: grid;
+  gap: 8px;
+}
+.quick-person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+}
+.quick-person div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.quick-person strong {
+  font-size: 14px;
+}
+.quick-person small {
+  color: #657588;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.quick-person button {
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid #bad9fa;
+  border-radius: 10px;
+  background: #f3f8ff;
+  color: #166dd1;
+  font-weight: 700;
+}
+.passenger-filter {
+  min-height: 40px;
+  max-width: 48%;
+  padding: 0 10px;
+  border: 1px solid #d6e1ed;
+  border-radius: 10px;
+  background: #fff;
+  color: #345474;
+  font: inherit;
+  font-size: 13px;
+}
+.section-heading {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+@media (max-width: 350px) {
+  .header-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+.overview {
+  padding: 15px 16px;
+}
+.overview h2,
+.section-heading h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+}
+.today-link {
+  min-height: 38px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: #1976d2;
+  font-size: 13px;
+  font-weight: 700;
+}
+.week-switcher {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 3px;
+  border: 1px solid #e6edf5;
+  border-radius: 14px;
+  background: #f8fafc;
+}
+.week-switcher button {
+  width: 42px;
+  height: 42px;
+  border: 0;
+  border-radius: 10px;
+  background: #fff;
+  color: #345474;
+  font-size: 17px;
+  box-shadow: 0 2px 5px rgba(29, 66, 106, 0.06);
+}
+.week-switcher__label {
+  display: grid;
+  gap: 1px;
+  text-align: center;
+}
+.week-switcher__label strong {
+  font-size: 15px;
+  font-weight: 800;
+}
+.week-switcher__label span {
+  color: #8290a0;
+  font-size: 11px;
+}
+.overview__hero {
+  display: grid;
+  gap: 3px;
+  padding: 12px 2px 11px;
+  border-bottom: 1px solid #edf1f5;
+}
+.overview__hero span {
+  color: #657588;
+  font-size: 13px;
+}
+.overview__hero strong {
+  color: #166dd1;
+  font-size: clamp(28px, 8vw, 36px);
+  line-height: 1.15;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.overview__hero small {
+  color: #8b98a7;
+  font-size: 11px;
+}
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 11px;
+}
+.overview__empty {
+  margin: 10px 2px 0;
+  color: #657588;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.summary-stat {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+}
+.summary-stat div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.summary-stat span:not(.stat-dot) {
+  color: #657588;
+  font-size: 12px;
+}
+.summary-stat strong {
+  font-size: clamp(15px, 4.2vw, 20px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.summary-stat--paid strong {
+  color: #167c58;
+}
+.summary-stat--pending strong {
+  color: #b66b15;
+}
+.stat-dot {
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.summary-stat--paid .stat-dot {
+  color: #22a875;
+}
+.summary-stat--pending .stat-dot {
+  color: #e39b3b;
+}
+.trip-section {
+  margin-top: var(--page-section-gap);
+}
+.section-heading {
+  margin: 0 2px 13px;
+}
+.section-count {
+  margin-left: 5px;
+  color: #91a1b1;
+  font-size: 14px;
+  font-weight: 600;
+}
+.empty-card {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 17px 14px;
+  border: 1px dashed #d6e1ed;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.75);
+  text-align: center;
+}
+.empty-card strong {
+  font-size: 15px;
+  font-weight: 700;
+}
+.empty-card span {
+  color: #7c8b9b;
+  font-size: 12px;
+}
+.trip-card {
+  margin-top: 11px;
+  padding: 17px;
+  border: 1px solid #e8eef5;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 5px 16px rgba(29, 66, 106, 0.035);
+}
+.trip-card__top {
+  gap: 8px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.trip-card__date {
+  font-size: 15px;
+  font-weight: 800;
+}
+.trip-card__meta {
+  margin-top: 4px;
+  color: #738396;
+  font-size: 12px;
+}
+.trip-card__amount {
+  color: #166dd1;
+  font-size: 21px;
+  font-weight: 800;
+  margin-left: auto;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.trip-card__charges {
+  margin-top: 15px;
+  padding: 4px 0;
+  border-top: 1px solid #f0f3f6;
+}
+.charge-row {
+  gap: 8px;
+  min-height: 34px;
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.charge-row__name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.charge-row__amount {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.status-pill {
+  flex: 0 0 auto;
+  min-width: 40px;
+  padding: 3px 6px;
+  border-radius: 7px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+}
+.status-pill--paid {
+  background: #e6f7ef;
+  color: #13764d;
+}
+.status-pill--pending {
+  background: #fff1dc;
+  color: #ab6511;
+}
+.trip-card__note {
+  margin: 9px 0;
+  color: #758396;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.trip-card__actions {
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid #f0f3f6;
+}
+.trip-card__actions button {
+  min-height: 38px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: #176fcb;
+  font-size: 13px;
+  font-weight: 700;
+}
+.trip-card__actions .trip-card__delete {
+  color: #a55d61;
+  font-weight: 600;
+}
+.pending-list,
+.passenger-stats {
+  padding: 5px 16px;
+  border: 1px solid #e8eef5;
+  border-radius: 17px;
+  background: #fff;
+}
+.pending-list__row,
+.passenger-stats__row {
+  min-height: 48px;
+  gap: 12px;
+  border-bottom: 1px solid #eef1f5;
+  font-size: 14px;
+}
+.pending-list__row:last-child,
+.passenger-stats__row:last-child {
+  border-bottom: 0;
+}
+.pending-list__row strong {
+  color: #a96513;
+  font-weight: 800;
+}
+.people-section {
+  overflow: hidden;
+  border: 1px solid #e8eef5;
+  border-radius: 17px;
+  background: #fff;
+}
+.people-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 76px;
+  padding: 14px 16px;
+  border: 0;
+  background: #fff;
+  text-align: left;
+  color: #304257;
+}
+.people-toggle__icon {
+  display: grid;
+  flex: 0 0 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 12px;
+  background: #eaf3fe;
+  color: #1976d2;
+  font-size: 20px;
+}
+.people-toggle__text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 3px;
+}
+.people-toggle__text strong {
+  font-size: 16px;
+  font-weight: 800;
+}
+.people-toggle__text small {
+  color: #798a9b;
+  font-size: 11px;
+}
+.people-content {
+  padding: 0 16px 12px;
+}
+.add-person-button {
+  height: 43px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+}
+.people-empty {
+  padding: 12px;
+  color: #798a9b;
+  font-size: 12px;
+  text-align: center;
+}
+.person-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 58px;
+  padding: 8px 0;
+  border: 0;
+  border-top: 1px solid #edf1f5;
+  background: #fff;
+  text-align: left;
+  color: #44556a;
+}
+.person-row__avatar {
+  display: grid;
+  flex: 0 0 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 50%;
+  background: #edf2f7;
+  color: #38617f;
+  font-size: 13px;
+  font-weight: 800;
+}
+.person-row__body {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+.person-row__body strong {
+  font-size: 13px;
+  font-weight: 700;
+}
+.person-row__body small {
+  overflow: hidden;
+  color: #8392a0;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.passenger-stats__row span:first-child {
+  display: grid;
+  gap: 1px;
+}
+.passenger-stats__row strong {
+  font-size: 13px;
+  font-weight: 700;
+}
+.passenger-stats__row small {
+  color: #8392a0;
+  font-size: 11px;
+}
+.passenger-stats__row > span:last-child {
+  font-weight: 700;
+}
+.sheet-form {
+  display: flex;
+  flex-direction: column;
+  max-height: min(88dvh, 850px);
+  padding-bottom: env(safe-area-inset-bottom);
+  background: #f6f8fb;
+}
+.sheet-header {
+  flex: 0 0 auto;
+  padding: 19px 18px 15px;
+  background: #fff;
+}
+.sheet-header h2 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 800;
+}
+.sheet-header button {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: #f0f3f6;
+  color: #607080;
+  font-size: 17px;
+}
+.sheet-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px 0 28px;
+  scroll-padding-bottom: 120px;
+}
+.sheet-note {
+  margin: 0 18px 15px;
+  color: #718195;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.sheet-form :deep(.van-cell-group--inset) {
+  margin: 0 16px;
+  overflow: hidden;
+  border-radius: 13px;
+}
+.sheet-form :deep(.van-field__label) {
+  width: 105px;
+  color: #526477;
+}
+.form-step {
+  justify-content: flex-start;
+  gap: 9px;
+  margin: 5px 18px 13px;
+}
+.form-step:not(:first-child) {
+  margin-top: 25px;
+}
+.form-step h3 {
+  flex: 1;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+}
+.form-step small {
+  color: #8190a0;
+  font-size: 12px;
+}
+.step-number {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 8px;
+  background: #e0efff;
+  color: #1475d7;
+  font-size: 12px;
+  font-weight: 800;
+}
+.field-label {
+  margin: 16px 18px 8px;
+  color: #617388;
+  font-size: 12px;
+  font-weight: 700;
+}
+.choice-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  margin: 0 16px;
+}
+.choice-grid :deep(.van-radio) {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+  margin: 0;
+  border: 1px solid #dce5ee;
+  border-radius: 10px;
+  background: #fff;
+}
+.choice-grid :deep(.van-radio:has(.van-radio__icon--checked)) {
+  border-color: #1989fa;
+  background: #eef7ff;
+}
+.choice-grid :deep(.van-radio__icon) {
+  display: none;
+}
+.choice-grid :deep(.van-radio__label) {
+  margin: 0;
+  color: #506176;
+  font-size: 13px;
+  font-weight: 700;
+}
+.choice-grid :deep(.van-radio:has(.van-radio__icon--checked) .van-radio__label) {
+  color: #176fcb;
+}
+.form-hint {
+  margin: 0 16px;
+  padding: 17px;
+  border: 1px dashed #d7e2ed;
+  border-radius: 12px;
+  color: #7a8997;
+  font-size: 12px;
+  text-align: center;
+}
+.person-choices {
+  display: grid;
+  gap: 9px;
+  margin: 0 16px;
+}
+.person-choices :deep(.van-checkbox) {
+  min-height: 48px;
+  padding: 0 13px;
+  border: 1px solid #e1e9f1;
+  border-radius: 10px;
+  background: #fff;
+}
+.person-choices :deep(.van-checkbox__label) {
+  flex: 1;
+}
+.charge-editor {
+  margin: 0 16px;
+  padding: 0 13px;
+  border-radius: 13px;
+  background: #fff;
+}
+.charge-editor__row {
+  display: grid;
+  gap: 8px;
+  padding: 14px 0;
+  border-bottom: 1px solid #edf1f5;
+}
+.charge-editor__row:last-child {
+  border-bottom: 0;
+}
+.charge-editor__row > strong {
+  font-size: 14px;
+  font-weight: 800;
+}
+.charge-editor__row :deep(.van-field) {
+  padding: 9px 12px;
+  border: 1px solid #e1e9f1;
+  border-radius: 9px;
+  background: #fbfcfe;
+}
+.charge-editor__row :deep(.van-field__label) {
+  width: 56px;
+}
+.payment-choices {
+  display: flex;
+  gap: 20px;
+  padding: 2px 4px;
+}
+.payment-choices :deep(.van-radio) {
+  min-height: 38px;
+}
+.note-field {
+  margin-top: 19px !important;
+}
+.sheet-footer {
+  flex: 0 0 auto;
+  padding: 12px 16px 14px;
+  border-top: 1px solid #e9edf2;
+  background: #fff;
+}
+.sheet-footer :deep(.van-button) {
+  height: 48px;
+  border-radius: 11px;
+  font-size: 15px;
+  font-weight: 800;
+}
+@media (max-width: 360px) {
+  .overview {
+    padding: 16px;
+  }
+  .trip-card__amount {
+    font-size: 18px;
+  }
+  .summary-stat strong {
+    font-size: 15px;
+  }
+}

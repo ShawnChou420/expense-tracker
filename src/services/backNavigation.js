@@ -76,53 +76,30 @@ export function registerPageBack({ back, canGoBack }) {
   pageCanGoBack = canGoBack
 }
 
-/** 所有 van-popup（包含 ActionSheet、Picker 外層）開關時自動登記，不需要每個元件各自處理 */
-const popupMixin = {
-  mounted() {
-    // @ts-ignore Vue options API this
-    const vm = this
-    if (vm.$options?.name !== 'van-popup') return
-    vm.$watch(
-      () => vm.$props.show,
-      (/** @type {boolean} */ show) => {
-        if (show) {
-          const id = nextId++
-          vm.__backEntryId = id
-          const entry = {
-            id,
-            // 彈窗有 before-close（例如當天面板的未儲存提醒）時先問；取消就把它放回去
-            close: async () => {
-              const beforeClose = vm.$props.beforeClose
-              if (beforeClose && !(await beforeClose())) {
-                if (vm.$props.show && !overlays.includes(entry)) overlays.push(entry)
-                ensureBackGuard()
-                return
-              }
-              vm.$emit('update:show', false)
-            },
-          }
-          overlays.push(entry)
-          ensureBackGuard()
-        } else if (vm.__backEntryId) {
-          const index = overlays.findIndex((entry) => entry.id === vm.__backEntryId)
-          if (index >= 0) overlays.splice(index, 1)
-          vm.__backEntryId = null
-        }
-      },
-      { immediate: true },
-    )
-  },
-  beforeUnmount() {
-    // @ts-ignore Vue options API this
-    const vm = this
-    if (!vm.__backEntryId) return
-    const index = overlays.findIndex((entry) => entry.id === vm.__backEntryId)
+/**
+ * 彈窗打開時登記，關閉時呼叫回傳的函式。
+ * @param {() => boolean | Promise<boolean>} close 要求彈窗關閉；彈窗自己擋下來（例如未儲存提醒）時回傳 false
+ */
+export function trackOverlay(close) {
+  const entry = {
+    id: nextId++,
+    close: async () => {
+      if (await close()) return
+      if (tracked && !overlays.includes(entry)) overlays.push(entry)
+      ensureBackGuard()
+    },
+  }
+  let tracked = true
+  overlays.push(entry)
+  ensureBackGuard()
+  return () => {
+    tracked = false
+    const index = overlays.indexOf(entry)
     if (index >= 0) overlays.splice(index, 1)
-  },
+  }
 }
 
-/** @param {import('vue').App} app */
-export function installBackNavigation(app) {
+export function installBackNavigation() {
   if (!hasWindow || installed) return
   installed = true
   // 重新整理後歷史上可能還留著上次的守門紀錄；拿掉旗標，避免第一次返回沒有反應
@@ -130,6 +107,5 @@ export function installBackNavigation(app) {
     const { [GUARD]: _stale, ...rest } = history.state
     history.replaceState(Object.keys(rest).length ? rest : null, '')
   }
-  app.mixin(popupMixin)
   window.addEventListener('popstate', onPopState)
 }

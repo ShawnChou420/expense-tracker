@@ -1,0 +1,71 @@
+.verify-page {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 100dvh;
+  padding: max(16px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  background: var(--et-bg, #f8f6f0);
+  color: var(--et-text, #183d34);
+  overflow-wrap: anywhere;
+}
+.verify-page header {
+  width: min(100%, 880px);
+  margin: auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.verify-page header strong {
+  font-size: 18px;
+}
+.verify-page section {
+  max-width: 410px;
+  justify-self: center;
+  align-self: center;
+  text-align: center;
+  padding: 28px 0 44px;
+}
+.verify-page__art {
+  width: 120px;
+  color: var(--et-primary, #234c43);
+}
+.verify-page h1 {
+  font-size: clamp(24px, 6vw, 32px);
+  line-height: 1.25;
+  text-wrap: balance;
+  margin: 15px 0 12px;
+}
+.verify-page p {
+  color: var(--et-muted, #445b53);
+  line-height: 1.65;
+  font-size: 16px;
+  margin: 0 0 22px;
+}
+.verify-page section button {
+  border: 0;
+  display: block;
+  width: 100%;
+  padding: 12px 16px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 650;
+  min-height: 48px;
+  border-radius: var(--et-radius, 12px);
+  color: var(--et-primary, #234c43);
+  background: transparent;
+  cursor: pointer;
+  margin-top: 8px;
+}
+.verify-page section .verify-page__main {
+  background: var(--et-primary, #234c43);
+  color: var(--et-on-primary, #fff);
+}
+.verify-page section button:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+.verify-page section button:focus-visible {
+  outline: 3px solid var(--et-primary, #234c43);
+  outline-offset: 3px;
+}

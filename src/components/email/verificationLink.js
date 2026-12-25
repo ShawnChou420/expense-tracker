@@ -36,7 +36,8 @@ export async function postConfirmation(endpoint, token, signal) {
       signal,
     })
     const reply = await response.json().catch(() => ({}))
-    if (response.ok && typeof reply.changed === 'boolean') return reply.changed ? 'changed' : 'success'
+    if (response.ok && typeof reply.changed === 'boolean')
+      return reply.changed ? 'changed' : 'success'
     if (response.status === 429) return 'limited'
     if (response.status === 409) return 'conflict'
     if (response.status === 410) {

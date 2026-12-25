@@ -1,0 +1,43 @@
+.media-album {
+  color: var(--et-text, #152723);
+  min-width: 0;
+}
+.media-album p {
+  color: var(--et-muted, #59665e);
+  line-height: 1.5;
+}
+.media-album .empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0;
+}
+.media-album button {
+  min-height: 44px;
+  border: none;
+  background: none;
+  color: var(--et-primary, #215649);
+  cursor: pointer;
+  font: inherit;
+}
+.album-day + .album-day {
+  margin-top: 16px;
+}
+.media-album .album-date {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  font-weight: 650;
+  padding: 0;
+}
+.media-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 78px), 1fr));
+  gap: 8px;
+}
+@media (min-width: 500px) {
+  .media-grid {
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  }
+}

@@ -1,0 +1,152 @@
+.diary-media {
+  color: var(--et-text, #152723);
+  min-width: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.diary-media input[hidden] {
+  display: none;
+}
+.diary-media header,
+.diary-media h3,
+.media-meter,
+.pending-row,
+.draft-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.diary-media header {
+  justify-content: space-between;
+}
+.diary-media h3 {
+  font-size: 1rem;
+  line-height: 1.3;
+  font-weight: 650;
+  margin: 0;
+}
+.diary-media p {
+  margin: 6px 0;
+}
+.diary-media .media-note,
+details,
+.media-meter,
+.draft-label,
+.pending-row {
+  color: var(--et-muted, #515f58);
+  font-size: 0.875rem;
+}
+.diary-media button,
+summary {
+  min-width: 44px;
+  min-height: 44px;
+  font: inherit;
+  cursor: pointer;
+  line-height: 1.35;
+  touch-action: manipulation;
+}
+.diary-media button:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--et-primary, #215649);
+  outline-offset: 2px;
+}
+.diary-media button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.diary-media .media-action,
+summary {
+  border: 0;
+  background: none;
+  color: var(--et-primary, #215649);
+  padding: 8px;
+}
+summary {
+  padding: 12px 0;
+  box-sizing: border-box;
+}
+details p {
+  padding: 0 0 4px;
+}
+.media-meter {
+  margin: 0 0 12px;
+  flex-wrap: wrap;
+}
+.diary-media progress {
+  width: 100%;
+  min-width: 0;
+  height: 8px;
+  accent-color: var(--et-primary, #215649);
+}
+.media-meter progress {
+  flex: 1 1 48px;
+}
+.media-ready {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 72px), 1fr));
+  gap: 6px;
+  margin: 8px 0 14px;
+}
+.media-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+.media-pick button,
+.media-upload {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex: 1 1 66px;
+  gap: 6px;
+  border: 1px solid var(--et-line, #cad5d0);
+  border-radius: var(--et-radius, 12px);
+  background: var(--et-soft, #edf4f0);
+  color: var(--et-primary, #215649);
+  padding: 10px 6px;
+  font-weight: 600;
+}
+.media-pick button {
+  flex-direction: column;
+  font-size: 0.875rem;
+}
+.media-pick .van-icon {
+  font-size: 22px;
+}
+.media-upload {
+  width: 100%;
+  background: var(--et-primary, #215649);
+  color: var(--et-on-primary, #fff);
+  border: 0;
+  margin-top: 12px;
+}
+.draft-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+  border-top: 1px solid var(--et-line, #ccd4d1);
+  padding-top: 10px;
+  margin: 10px 0;
+}
+.draft-controls {
+  grid-column: 2/-1;
+  flex-wrap: wrap;
+}
+.draft-label span {
+  display: block;
+}
+.draft-label span:first-child {
+  color: var(--et-text, #152723);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pending-row span {
+  flex: 1;
+}
+.media-error {
+  color: var(--et-danger, #a63028);
+}

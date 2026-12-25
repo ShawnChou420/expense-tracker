@@ -1,11 +1,12 @@
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
-import vue from '@vitejs/plugin-vue'
+import react from '@vitejs/plugin-react'
+import { scopedCss } from './scripts/scopedCss.mjs'
 import { staticRoutes } from './scripts/staticRoutes.mjs'
 
 export default defineConfig({
   appType: 'mpa',
-  plugins: [vue(), staticRoutes()],
+  plugins: [scopedCss(), react(), staticRoutes()],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },

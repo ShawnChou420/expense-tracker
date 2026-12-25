@@ -1,0 +1,51 @@
+.empty-state-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px dashed #c9dbf3;
+  border-radius: var(--radius-medium);
+  background: #f8fbff;
+}
+.empty-state-box__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-size: 20px;
+}
+.empty-state-box__text {
+  flex: 1;
+  min-width: 0;
+}
+.empty-state-box__text strong {
+  color: var(--color-heading);
+  font-size: 14px;
+}
+.empty-state-box__text p {
+  margin: 2px 0 0;
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.empty-state-box :deep(.van-button) {
+  flex: none;
+}
+.empty-state-box--stacked {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+.empty-state-box--stacked .empty-state-box__text {
+  flex: 1 1 180px;
+}
+.empty-state-box--stacked :deep(.van-button) {
+  width: 100%;
+  min-height: var(--touch-target);
+  border-radius: var(--radius-button);
+  font-size: 14px;
+  font-weight: 800;
+}

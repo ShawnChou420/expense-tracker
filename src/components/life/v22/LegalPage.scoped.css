@@ -1,0 +1,20 @@
+.public-page {
+  padding-top: env(safe-area-inset-top, 0px);
+  background: var(--et-surface);
+  min-height: 100dvh;
+}
+.et-sheet-title {
+  margin-bottom: 0;
+  gap: 6px;
+}
+.et-sheet-title h2 {
+  flex: 1;
+}
+p {
+  margin-top: 6px !important;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+a {
+  color: var(--et-primary);
+}

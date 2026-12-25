@@ -2,7 +2,17 @@ import { createHash } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
-const pages = ['app', 'login', 'signup', 'register', 'privacy', 'terms', 'verify-email', 'more', 'admin']
+const pages = [
+  'app',
+  'login',
+  'signup',
+  'register',
+  'privacy',
+  'terms',
+  'verify-email',
+  'more',
+  'admin',
+]
 function route(server) {
   server.middlewares.use((req, _res, next) => {
     const url = new URL(req.url, 'http://localhost')

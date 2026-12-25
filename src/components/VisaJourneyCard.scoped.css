@@ -1,0 +1,148 @@
+.visa-card {
+  display: grid;
+  gap: 10px;
+  padding: var(--page-card-padding);
+  border: 1px solid var(--color-border);
+}
+.visa-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.visa-card h2 {
+  margin: 4px 0 0;
+  font-size: var(--font-heading);
+  color: var(--color-heading);
+}
+.visa-card__status {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--color-income-soft);
+  color: var(--color-income);
+  font-size: var(--font-caption);
+  font-weight: 700;
+}
+.visa-card__icon {
+  width: var(--touch-target);
+  height: var(--touch-target);
+  margin: -8px -8px 0 0;
+  border: 0;
+  background: none;
+  color: var(--color-muted);
+  font-size: 20px;
+}
+.visa-card__lead,
+.visa-card__meta {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--font-caption);
+  line-height: 1.5;
+}
+.visa-card__cta {
+  justify-self: start;
+}
+.visa-card__stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.visa-card__stats div {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--radius-medium);
+  background: var(--color-background);
+}
+.visa-card__stats strong {
+  font-size: 24px;
+  color: var(--color-heading);
+}
+.visa-card__stats span {
+  font-size: var(--font-caption);
+  color: var(--color-muted);
+}
+.visa-card__bar-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--color-heading);
+}
+.visa-card__bar-label strong {
+  color: var(--color-primary);
+}
+.visa-card__estimate {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-heading);
+}
+.visa-card__prompt {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-medium);
+  background: var(--color-primary-soft);
+}
+.visa-card__prompt p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-heading);
+  line-height: 1.5;
+}
+.visa-card__prompt .van-button {
+  justify-self: start;
+}
+.visa-card__review {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-pending-soft);
+  color: var(--color-pending);
+  font: inherit;
+  font-size: 13px;
+}
+.visa-card__rule {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-medium);
+  background: var(--color-pending-soft);
+  color: var(--color-pending);
+  font-size: var(--font-caption);
+  line-height: 1.5;
+}
+.visa-card__rule .van-icon {
+  flex: none;
+  margin-top: 2px;
+}
+.visa-card__review.is-quiet {
+  background: var(--color-background);
+  color: var(--color-muted);
+}
+.visa-card__details {
+  font-size: 13px;
+  color: var(--color-heading);
+  line-height: 1.6;
+}
+.visa-card__details h3 {
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+.visa-card__details ul {
+  margin: 4px 0 8px;
+  padding-left: 18px;
+}
+.visa-card__disclaimer {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--font-caption);
+}

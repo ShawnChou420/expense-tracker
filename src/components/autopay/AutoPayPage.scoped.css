@@ -1,0 +1,44 @@
+.ap-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(100%, 640px);
+  margin: 0 auto;
+  padding-block: 12px calc(92px + env(safe-area-inset-bottom, 0px));
+}
+.ap-intro {
+  display: grid;
+  gap: 8px;
+}
+.ap-state {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--pay-strong);
+  font-size: 0.95rem;
+}
+.ap-state:before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+}
+.et-pay .ap-switch {
+  padding: 10px 0;
+  text-align: start;
+}
+.ap-switch .van-icon {
+  font-size: 1.3em;
+  flex-shrink: 0;
+}
+.ap-line small {
+  margin-top: 4px;
+}
+.ap-line .ap-row {
+  margin-top: 8px;
+}
+details[open] + h2 {
+  margin-top: 16px;
+}

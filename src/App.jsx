@@ -2516,7 +2516,7 @@ export const App = component(
           <WorkSetupGate
             show={unref(workSetup).gate.value.show}
             onUpdateShow={(value) => {
-              workSetup.value.gate.value.show = value
+              workSetup.gate.value.show = value
             }}
             needs={unref(workSetup).gate.value.needs}
             pendingLabel={unref(workSetup).pendingAction.value?.label ?? ''}
@@ -2528,7 +2528,7 @@ export const App = component(
             <WorkSetupWizard
               show={unref(workSetup).wizard.value.show}
               onUpdateShow={(value) => {
-                workSetup.value.wizard.value.show = value
+                workSetup.wizard.value.show = value
               }}
               step={unref(workSetup).wizard.value.step}
               manual={wizardManual.value}

@@ -65,6 +65,8 @@ public class SecurityConfig {
                     .access((unused, context) -> ExchangeProofFilter.verified(context))
                 .requestMatchers(HttpMethod.GET, "/api/health").permitAll() // Render 健康檢查
                 .requestMatchers(HttpMethod.GET, "/api/ready").permitAll() // App 開啟時等待後端與資料庫就緒
+                // 匿名功能使用次數：只收名單內的功能代碼與次數，先放記憶體，有頻率限制
+                .requestMatchers(HttpMethod.POST, "/api/usage").permitAll()
                 // 訪客首頁的每日小語：只讀共用語錄，依日期固定一句，不寫資料庫
                 .requestMatchers(HttpMethod.GET, "/api/daily-quotes/sample").permitAll()
                 // 首頁油價卡：NSW 公開油價（伺服器端快取，外部呼叫次數與使用人數無關）

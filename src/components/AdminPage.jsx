@@ -1,6 +1,7 @@
 import { component, cx, each, lazyComponent, onMounted, prevent } from '../lib/component.js'
 import { computed, ref, watch } from '../lib/state.js'
 import { Button, Field, Icon, Popup, Search, showToast } from '../ui/index.js'
+import { UsagePanel } from './UsagePanel.jsx'
 import { adminRepository } from '../repositories/adminRepository.js'
 import { authEmail } from '../services/authSession.js'
 import { SupermarketImportPanel } from './SupermarketImportPanel.jsx'
@@ -379,6 +380,7 @@ export const AdminPage = component(
                 </div>
               </div>
             )}
+            <UsagePanel />
             <div className="admin-section__head">
               <h2>最近的錯誤</h2>
               <Button size="small" plain type="primary" onClick={showRecentErrors}>

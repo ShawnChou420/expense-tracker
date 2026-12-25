@@ -64,6 +64,7 @@ import { resetGuestDashboardSettings } from './repositories/inMemoryDashboardSet
 import { guestDraftStore } from './services/guestDraftStore.js'
 import { guestConversion } from './services/guestConversion.js'
 import { track } from './services/analytics.js'
+import { countUse, startUsage } from './services/usage.js'
 import { isSafeReturnTab } from './domain/guestConversion.js'
 import {
   leaveBlackoutRepository,
@@ -911,6 +912,10 @@ export const App = component(
       if (!isSuperAdmin.value) return
       activeTab.value = 'admin'
     }
+    startUsage()
+    watch(activeTab, (tab) => countUse('page', tab), { immediate: true })
+    watch(payslipImportOpen, (open) => open && countUse('tool', 'payslip-import'))
+    watch(visaSetupOpen, (open) => open && countUse('tool', 'visa-setup'))
     watch(activeTab, (tab) => {
       // 保留 history.state，不清掉返回鍵的守門紀錄
       if (tab === 'admin' && window.location.hash !== ADMIN_HASH)

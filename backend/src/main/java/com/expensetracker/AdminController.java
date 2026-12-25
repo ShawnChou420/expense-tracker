@@ -38,12 +38,14 @@ public class AdminController {
     private final AdminService admin;
     private final ActivityLog activity;
     private final ObjectMapper json;
+    private final UsageCounter usage;
 
-    AdminController(JdbcTemplate db, AdminService admin, ActivityLog activity, ObjectMapper json) {
+    AdminController(JdbcTemplate db, AdminService admin, ActivityLog activity, ObjectMapper json, UsageCounter usage) {
         this.db = db;
         this.admin = admin;
         this.activity = activity;
         this.json = json;
+        this.usage = usage;
     }
 
     @ExceptionHandler(ResponseStatusException.class)
@@ -116,6 +118,13 @@ public class AdminController {
         result.put("events", camel(events));
         result.put("recentErrors", queryEvents(null, null, null, null, "FAILURE", null, 0, 10).get("items"));
         return result;
+    }
+
+    /** 功能使用次數（會員與訪客分開，只有次數，沒有個人資料） */
+    @GetMapping("/usage")
+    Map<String, Object> usage(Authentication auth, @RequestParam(required = false) Integer days) {
+        requireAdmin(auth);
+        return usage.summary(days == null ? 30 : Math.max(1, Math.min(90, days)));
     }
 
     private static Map<String, Object> camel(Map<String, Object> row) {

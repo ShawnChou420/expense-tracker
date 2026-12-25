@@ -20,6 +20,7 @@ export const LegalPage = component(
             ['legalDevice', 'localDisclosure'],
             ['legalRecords', 'memberDisclosure'],
             ['legalUpload', 'vendorDisclosure'],
+            ['legalUsage', 'usageDisclosure'],
             ['legalAccess', 'deleteDisclosure'],
           ],
     )

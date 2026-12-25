@@ -27,6 +27,7 @@ import {
   toolState,
   saveProfile,
 } from '../../../services/lifePreferences.js'
+import { countUse } from '../../../services/usage.js'
 import { amountsHidden, toggleAmountsHidden } from '../../../services/amountPrivacy.js'
 import {
   activityIndex,
@@ -323,6 +324,7 @@ export const LifeHub = component(
     }
     async function action(key, payload) {
       if (!key || busy.value) return
+      countUse('tool', key)
       if (key === 'refresh-month') return loadMonth()
       if (key === 'hide') {
         toggleAmountsHidden()

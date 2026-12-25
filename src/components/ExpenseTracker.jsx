@@ -54,6 +54,7 @@ import {
   summarizeWeeklyBudget,
 } from '../domain/weeklyBudget.js'
 import { dollarsToCents, formatCentsInput } from '../domain/money.js'
+import { countUse } from '../services/usage.js'
 import { displayAud } from '../services/amountPrivacy.js'
 import {
   expenseRepository,
@@ -460,6 +461,7 @@ export const ExpenseTracker = component(
         selectedDate.value = record.date
         filter.value = 'ALL'
         showForm.value = false
+        if (!editingId.value) countUse('funnel', 'expense_saved')
         showToast(editingId.value ? t('expenses.updated') : t('expenses.recorded'))
         editingId.value = null
       } catch (error) {
@@ -753,6 +755,7 @@ export const ExpenseTracker = component(
         selectedDate.value = record.date
         filter.value = 'ALL'
         showCash.value = false
+        countUse('funnel', 'expense_saved')
         showToast(t('expenses.recorded'))
       } catch (error) {
         // 失敗時保留輸入，讓使用者可以直接重試

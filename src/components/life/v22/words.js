@@ -500,6 +500,13 @@ export const words = {
     'ホスティング、データ、メール、非公開メディアに Render、Neon、Resend、Cloudflare R2 を利用する場合があります。期限付きのリンクは共有しないでください。換算時に open.er-api.com からレートを取得します。事業者にIPアドレスが伝わる場合があります。',
     '호스팅, 데이터, 메일, 비공개 미디어에 Render, Neon, Resend, Cloudflare R2를 사용할 수 있습니다. 업로드 및 열람 링크는 만료되며 공유하지 마세요. 환율은 open.er-api.com에서 받을 수 있습니다. 서비스 제공자에게 IP 주소가 전달될 수 있습니다.',
   ],
+  legalUsage: ['功能使用次數', 'Feature usage counts', '機能の利用回数', '기능 사용 횟수'],
+  usageDisclosure: [
+    '為了改善 App，我們會統計每個功能被使用的次數，只區分訪客或會員。不含帳號、裝置識別、金額、日期或輸入內容，無法得知是誰使用。瀏覽器開啟「不要追蹤」或 Global Privacy Control 時不會統計。',
+    'To improve the app we count how often each feature is used, split only by guest or member. The counts contain no account, device ID, amount, date or anything you type, so we cannot tell who used it. Nothing is counted if your browser sends Do Not Track or Global Privacy Control.',
+    'アプリ改善のため、各機能の利用回数をゲストと会員の区別のみで集計します。アカウント、端末識別子、金額、日付、入力内容は含まれず、個人は特定できません。ブラウザーの「トラッキング拒否」や Global Privacy Control が有効な場合は集計しません。',
+    '앱 개선을 위해 각 기능의 사용 횟수를 게스트와 회원으로만 구분해 집계합니다. 계정, 기기 식별자, 금액, 날짜, 입력 내용은 포함되지 않아 누가 사용했는지 알 수 없습니다. 브라우저의 추적 거부 또는 Global Privacy Control이 켜져 있으면 집계하지 않습니다.',
+  ],
   deleteDisclosure: [
     '這台裝置會記住登入狀態。共用裝置請登出並另行清除訪客資料。可在帳號頁刪除帳號，在日記內刪除附件。在備份輪替和檔案清理完成前，系統可能暫時保留副本。維運人員在維護時可能存取資料。',
     'This device remembers sign-in. On shared devices sign out and separately clear guest data. Use Account to delete your account or the journal to remove files. Copies may remain until backup rotation and file cleanup finish. Operators may access data for maintenance.',

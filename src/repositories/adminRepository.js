@@ -13,6 +13,8 @@ export function toQuery(params) {
 // 管理後台 API；權限一律由後端驗證（不是 SUPER_ADMIN 會收到 403）
 export const adminRepository = {
   overview: () => apiRequest('/admin/overview'),
+  /** @param {number} days */
+  usage: (days) => apiRequest(`/admin/usage${toQuery({ days })}`),
   /** @param {{ q?: string, status?: string, page?: number, size?: number }} params */
   users: (params = {}) => apiRequest(`/admin/users${toQuery(params)}`),
   /** @param {number} seq */

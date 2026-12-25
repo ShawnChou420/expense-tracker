@@ -64,6 +64,7 @@ import { resetGuestDashboardSettings } from './repositories/inMemoryDashboardSet
 import { guestDraftStore } from './services/guestDraftStore.js'
 import { guestConversion } from './services/guestConversion.js'
 import { track } from './services/analytics.js'
+import { countUse, startUsage } from './services/usage.js'
 import { isSafeReturnTab } from './domain/guestConversion.js'
 import {
   leaveBlackoutRepository,
@@ -774,9 +775,10 @@ export const App = component(
         switchingAccount = false
       }
     }
-    async function handleSignedIn({ linkGoogle = false } = {}) {
+    async function handleSignedIn({ kind = '', linkGoogle = false } = {}) {
       const token = authToken.value
       if (!token) return
+      if (kind === 'register') countUse('funnel', 'signup_completed')
       const endPhase = startPerfPhase('登入後載入資料')
       const handoff = signup.handoff.value
       appReady.value = false
@@ -911,6 +913,15 @@ export const App = component(
       if (!isSuperAdmin.value) return
       activeTab.value = 'admin'
     }
+    startUsage()
+    watch(activeTab, (tab) => countUse('page', tab), { immediate: true })
+    // 只算使用者這次真的存下的資料；開啟或登入時載入既有資料期間 appReady 是 false
+    watch(
+      () => records.value.length,
+      (count, before) => count > before && appReady.value && countUse('funnel', 'shift_saved'),
+    )
+    watch(payslipImportOpen, (open) => open && countUse('tool', 'payslip-import'))
+    watch(visaSetupOpen, (open) => open && countUse('tool', 'visa-setup'))
     watch(activeTab, (tab) => {
       // 保留 history.state，不清掉返回鍵的守門紀錄
       if (tab === 'admin' && window.location.hash !== ADMIN_HASH)
@@ -1563,6 +1574,10 @@ export const App = component(
       withholdingTaxRate,
       confirmedLoadingRates,
     })
+    watch(
+      () => workSetup.setup.value.payReady,
+      (ready) => ready && appReady.value && countUse('funnel', 'rates_saved'),
+    )
 
     // --- 當天快速調整：選班別、標記清潔日、提早／延後 ---
     // 主管每天在群組公布當天時間（常差 5–30 分鐘），清潔日也是前一天才知道，所以都在當天調整，不改每週排班

@@ -8,6 +8,11 @@
 - 前端：根目錄就是 Vue 專案（Vite、Vant、Chart.js），沒有 Router 與 Pinia，頁面切換在 `src/App.vue`。
   - 計算邏輯放 `src/domain/`（純函式、可測試），資料存取放 `src/repositories/`（訪客＝記憶體，會員＝API）。
   - 薪資核心：`src/composables/useShiftCalculator.js`、NSW 國定假日：`src/utils/holidays.js`。
+- React 改寫中：`src/next/`（TypeScript），入口是隱藏的 `/next`；Vue 版仍是正式畫面，在切換前只修錯誤、不加新功能。
+  - 用 `vite.next.config.js` 獨立建置到 `dist/next`、`dist/assets/next`，不影響 Vue 版的輸出。
+  - 計算（`src/domain/`）、資料存取與登入／主題／語言服務（`src/services/`）兩版共用，不要另寫一份；React 用 `src/next/shared.ts` 的 `useShared()` 讀服務裡的 Vue `ref`，等 Vue 版移除時再換掉。
+  - 樣式沿用 `src/assets/themes.css` 的 `.et-*`，React 專用補充放 `src/next/next.css`；新文字放 `src/next/words.ts`，四種語言都要有。
+  - 瀏覽器檢查：`scripts/qa/react-next/`；與 Vue 版的金額對照：`scripts/qa/react-parity/`。
 - 後端：`backend/`，Spring Boot 4 + Java 21 + JdbcTemplate + Flyway。`backend/gradlew` 會轉呼叫 `android/gradlew`。
 - 資料庫：正式環境是 Neon PostgreSQL；migration 在 `backend/src/main/resources/db/migration/`。
 - Android：Capacitor（`android/`）。

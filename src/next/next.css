@@ -1,0 +1,289 @@
+/* 只放 React 版需要的補充；顏色、字級與 .et-* 元件沿用 src/assets/themes.css。 */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
+/* 啟動畫面 */
+.next-boot {
+  min-height: 90dvh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 16px;
+  text-align: center;
+  color: var(--et-text);
+  font: 400 16px/1.5 var(--et-font);
+}
+.next-boot p {
+  margin: 0;
+}
+.next-boot button {
+  min-width: 180px;
+  font: inherit;
+  border: 0;
+  cursor: pointer;
+}
+
+/* 底部面板 */
+.next-sheet {
+  box-sizing: border-box;
+  position: fixed;
+  inset: auto 0 var(--keyboard-inset, 0px);
+  width: 100%;
+  max-width: none;
+  max-height: calc(95dvh - env(safe-area-inset-top, 0px) - var(--keyboard-inset, 0px));
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--et-surface);
+  color: var(--et-text);
+  border-radius: var(--et-radius) var(--et-radius) 0 0;
+}
+.next-sheet[open] {
+  animation: next-rise 0.22s ease-out;
+}
+.next-sheet::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .next-sheet[open] {
+    animation: none;
+  }
+}
+@keyframes next-rise {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+.next-sheet .et-sheet-title h2 {
+  flex: 1;
+}
+@media (min-width: 980px) {
+  .next-sheet {
+    inset: 0;
+    margin: auto;
+    width: 640px;
+    height: fit-content;
+    max-height: 88dvh;
+    border-radius: var(--et-radius);
+  }
+}
+
+/* 提示訊息：popover 預設樣式要先清掉 */
+.next-toast {
+  position: fixed;
+  inset: auto 0 calc(var(--nav-height) + 24px + env(safe-area-inset-bottom, 0px));
+  width: fit-content;
+  max-width: min(86vw, 420px);
+  margin: 0 auto;
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 14px;
+  background: #1c2733;
+  color: #fff;
+  font: 500 15px/1.45 var(--et-font);
+  text-align: center;
+  pointer-events: none;
+}
+.next-toast[data-show='false'] {
+  display: none;
+}
+
+/* 分頁外框 */
+.next-pin {
+  display: inline-flex;
+}
+.next-overview {
+  padding: 16px;
+}
+.next-overview .et-scene {
+  margin: -16px -16px 8px;
+}
+.next-overview h2 {
+  font-size: 21px;
+}
+.next-overview p {
+  margin-block: 6px 14px;
+}
+.next-date {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 650;
+}
+/* 這兩張卡片是深色底，標題要跟著卡片的字色 */
+.is-dashboard[data-theme='classic'] .next-overview h2,
+.is-finances[data-theme='passport'] .next-overview h2 {
+  color: inherit;
+}
+/* 藍底卡片裡 --et-primary 是白色，淺底按鈕改用固定的藍字 */
+.is-dashboard[data-theme='classic'] .next-overview .et-secondary {
+  background: #fff;
+  color: #1268da;
+}
+.next-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+}
+.et-settings .et-identity + .et-actions {
+  margin-top: 10px;
+}
+
+.et-board .et-section .et-note + button {
+  margin-top: 10px;
+}
+
+/* 主題選擇 */
+.next-swatches {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.next-swatches button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 3px 3px 6px !important;
+  border: 2px solid var(--et-line) !important;
+  border-radius: 11px;
+  font-size: 13px !important;
+  line-height: 1.27 !important;
+}
+.next-swatches button[aria-pressed='true'] {
+  background: var(--et-soft);
+  color: var(--et-primary);
+  border-color: var(--et-primary) !important;
+}
+.next-swatches span,
+.next-swatches .et-scene {
+  width: 100%;
+}
+.next-swatches .et-scene {
+  height: 46px;
+  border-radius: 6px;
+}
+
+/* 登入 */
+.next-auth {
+  gap: 12px;
+}
+.next-inline-link {
+  display: inline;
+  font-size: 13px !important;
+  text-decoration: underline;
+}
+.next-password {
+  position: relative;
+  display: block;
+}
+.et-sheet .next-password input {
+  padding-inline-end: 48px;
+}
+.next-password button {
+  position: absolute;
+  inset-inline-end: 1px;
+  top: 1px;
+}
+.et-sheet input.next-code {
+  min-height: 56px;
+  font-size: 28px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.4em;
+  text-align: center;
+}
+.next-rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--et-muted);
+  font-size: 13px;
+}
+.next-rules li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.next-rules li[data-ok='true'] {
+  color: var(--et-positive);
+}
+.next-rules i {
+  width: 10px;
+  height: 10px;
+  margin: 2px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+.next-sent {
+  padding: 12px 14px;
+  border-radius: var(--et-button);
+  background: var(--et-soft);
+  font-size: 14px;
+}
+.next-sent small {
+  display: block;
+}
+.next-failure {
+  padding: 10px 12px;
+  border-radius: min(var(--et-button), 14px);
+  background: color-mix(in srgb, var(--et-danger) 8%, var(--et-surface));
+  color: var(--et-danger);
+  font-size: 14px;
+}
+.next-failure button {
+  display: block;
+  text-decoration: underline;
+}
+.next-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+.next-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--et-muted);
+  font-size: 13px;
+}
+.next-divider::before,
+.next-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--et-line);
+}
+.next-google[aria-disabled='true'] {
+  opacity: 0.55;
+}
+.next-google-host {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+}
+.next-google-problem {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--et-accent);
+  font-size: 14px;
+}
+/* 短文字的按鈕也要有 44px 可按範圍 */
+.et-board .et-section-head button,
+.next-sheet .et-link:not(.next-inline-link) {
+  min-width: 44px;
+}

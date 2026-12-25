@@ -11,6 +11,8 @@ function route(server) {
       pages.some((path) => url.pathname === '/' + path || url.pathname === '/' + path + '/')
     ) {
       req.url = '/index.html' + url.search
+    } else if (['GET', 'HEAD'].includes(req.method) && url.pathname === '/next') {
+      req.url = '/next/index.html' + url.search
     }
     next()
   })

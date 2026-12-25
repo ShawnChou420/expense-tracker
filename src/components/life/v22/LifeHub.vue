@@ -515,6 +515,7 @@ defineExpose({ action })
             v-if="view === 'journey'"
             :key="date + '-' + refreshTasks"
             :date="date"
+            :today="today"
             :mood="model.journal?.mood"
             @open="action('diary')"
             @changed="loadMonth"
@@ -612,7 +613,7 @@ defineExpose({ action })
       </div>
       <div v-else-if="sheet === 'diary'" class="et-stack">
         <strong>{{ date }}</strong>
-        <DayLifeCard ref="card" :date="date" @changed="loadMonth" />
+        <DayLifeCard ref="card" :date="date" :today="today" @changed="loadMonth" />
         <button v-if="!authToken" class="et-link" @click="action('register')">
           {{ w('guestMedia') }}
         </button>

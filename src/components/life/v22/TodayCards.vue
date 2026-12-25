@@ -92,6 +92,7 @@ function focusEditor() {
       home
       :key="model.date + '-' + model.refreshTasks"
       :date="model.date"
+      :today="model.today"
       :mood="model.journal?.mood"
       :preview="preview"
       :expanded="card.expanded"

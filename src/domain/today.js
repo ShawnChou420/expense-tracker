@@ -204,3 +204,22 @@ export function addDays(/** @type {string} */ dateText, /** @type {number} */ da
   date.setDate(date.getDate() + days)
   return formatLocalDate(date)
 }
+
+/**
+ * 日曆的生活紀錄：只能記當天與之後的日期；過去的日子只能查看。
+ * @param {string} date 本地 YYYY-MM-DD
+ * @param {string} today 本地 YYYY-MM-DD
+ * @returns {'today' | 'future' | 'past'}
+ */
+export function getDayLifeMode(date, today) {
+  if (date === today) return 'today'
+  return date > today ? 'future' : 'past'
+}
+
+/**
+ * 這天是否有任何生活紀錄（待辦、心情或日記）。
+ * @param {{ tasks?: any[], mood?: string | null, content?: string | null }} day
+ */
+export function hasDayLifeRecords({ tasks = [], mood = null, content = '' }) {
+  return tasks.length > 0 || Boolean(mood) || Boolean(String(content ?? '').trim())
+}

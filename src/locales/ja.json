@@ -1094,7 +1094,11 @@
     "saveJournal": "日記を保存",
     "tasks": "タスク",
     "noTasks": "この日のタスクはありません。",
-    "addTaskPlaceholder": "この日のタスクを追加"
+    "addTaskPlaceholder": "この日のタスクを追加",
+    "pastOnly": "過去の日は閲覧のみです。記録できるのは今日以降の日付だけです。",
+    "noRecords": "この日の記録はありません。",
+    "taskDone": "完了",
+    "taskNotDone": "未完了"
   },
   "customize": {
     "switchTitle": "{mode}に切り替えますか？",
@@ -1906,7 +1910,8 @@
       "fareOf": "{name} さんの相乗り運賃",
       "badgeUnpaid": "未収",
       "badgePartial": "受取済み {amount}",
-      "badgeReceived": "受取済み"
+      "badgeReceived": "受取済み",
+      "entriesUnavailable": "一般の収入を読み込めません。以下の金額は支出・相乗り運賃・給与の入金のみです。"
     }
   },
   "incomeCategories": {

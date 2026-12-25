@@ -4,11 +4,12 @@ import { ref, onMounted, computed, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { todayRepository } from '../../../repositories/todayRepository.js'
 import { amountsHidden } from '../../../services/amountPrivacy.js'
-import { MOODS } from '../../../domain/today.js'
+import { MOODS, getDayLifeMode } from '../../../domain/today.js'
 import { useWords } from './words.js'
 import Glyph from './Glyph.vue'
 const props = defineProps({
   date: String,
+  today: String,
   mood: String,
   preview: Boolean,
   home: Boolean,
@@ -17,6 +18,10 @@ const props = defineProps({
 const emit = defineEmits(['open', 'changed', 'toggle'])
 const { t } = useI18n(),
   w = useWords()
+// 與日記卡片同一規則：過去的日子只能查看（主題預覽用固定假資料，不套用）
+const readonly = computed(
+  () => !props.preview && getDayLifeMode(props.date, props.today) === 'past',
+)
 const tasks = ref(props.preview ? [{ id: 1 }, { id: 2 }] : []),
   ready = ref(props.preview),
   adding = ref(false),
@@ -43,6 +48,7 @@ function load() {
   })
 }
 function toggle(task) {
+  if (readonly.value) return
   return run(async () => {
     const completed = !task.completed
     await todayRepository.updateTask(task.id, { completed, occurrenceDate: props.date })
@@ -50,6 +56,7 @@ function toggle(task) {
   })
 }
 function select(mood) {
+  if (readonly.value) return
   return run(async () => {
     await todayRepository.saveJournal(props.date, { mood: props.mood === mood ? null : mood })
     emit('changed')
@@ -63,6 +70,7 @@ const summary = computed(() =>
       : w('loading'),
 )
 async function startAdd() {
+  if (readonly.value) return
   if (!props.home) return emit('open')
   if (!props.expanded) emit('toggle')
   adding.value = true
@@ -71,7 +79,7 @@ async function startAdd() {
 }
 async function add() {
   const title = draft.value.trim()
-  if (!title || !ready.value) return
+  if (!title || !ready.value || readonly.value) return
   await run(async () => {
     const row = await todayRepository.createTask({
       title,
@@ -98,17 +106,24 @@ onMounted(() => {
   >
     <template #summary>{{ summary }}</template>
     <template #action>
-      <button type="button" class="et-link" :aria-label="t('today.addTask')" @click="startAdd">
+      <button
+        v-if="!readonly"
+        type="button"
+        class="et-link"
+        :aria-label="t('today.addTask')"
+        @click="startAdd"
+      >
         <Glyph name="add" :size="17" />{{ w('add') }}
       </button>
     </template>
+    <p v-if="readonly" class="et-note">{{ t('dayLife.pastOnly') }}</p>
     <small v-if="ready && tasks.length">{{
       t('today.doneOfTotal', {
         done: tasks.filter((row) => row.completed).length,
         total: tasks.length,
       })
     }}</small>
-    <form v-if="adding" @submit.prevent="add">
+    <form v-if="adding && !readonly" @submit.prevent="add">
       <input
         ref="input"
         v-model="draft"
@@ -131,7 +146,7 @@ onMounted(() => {
       :key="task.id"
       role="checkbox"
       :aria-checked="task.completed"
-      :disabled="busy"
+      :disabled="busy || readonly"
       class="et-row"
       @click="toggle(task)"
     >
@@ -151,7 +166,7 @@ onMounted(() => {
         :key="item.value"
         :aria-pressed="mood === item.value"
         :aria-label="t('today.moods.' + item.value)"
-        :disabled="busy"
+        :disabled="busy || readonly"
         @click="select(item.value)"
       >
         <svg

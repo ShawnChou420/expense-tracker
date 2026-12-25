@@ -1094,7 +1094,11 @@
     "saveJournal": "Save journal",
     "tasks": "Tasks",
     "noTasks": "No tasks on this day.",
-    "addTaskPlaceholder": "Add a task for this day"
+    "addTaskPlaceholder": "Add a task for this day",
+    "pastOnly": "Past days are view-only. You can only add life records for today or later.",
+    "noRecords": "No records for this day.",
+    "taskDone": "Done",
+    "taskNotDone": "Not done"
   },
   "customize": {
     "switchTitle": "Switch to {mode}?",
@@ -1906,7 +1910,8 @@
       "fareOf": "Fare from {name}",
       "badgeUnpaid": "Unpaid",
       "badgePartial": "Received {amount}",
-      "badgeReceived": "Received"
+      "badgeReceived": "Received",
+      "entriesUnavailable": "Other income can't be loaded right now. The amounts below only include expenses, carpool fares and pay deposits."
     }
   },
   "incomeCategories": {
